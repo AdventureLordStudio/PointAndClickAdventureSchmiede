@@ -14,6 +14,7 @@ signal stage_clicked(logical_pos: Vector2, hit_target_id: String, hit_kind: Stri
 
 var session: AdventureSession = null
 var active_verb: String = "walk"
+var show_debug_hotspots: bool = false
 var _texture_cache: Dictionary = {} # rel_path -> ImageTexture
 var _hover_screen_pos: Vector2 = Vector2(-1000, -1000)
 var _hover_tooltip: String = ""
@@ -63,8 +64,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func get_tooltip_at_logical_pos(lpos: Vector2) -> String:
-	## Ermittelt den Schwebetext (wie VB6 unsichtbare ImageBox mit Tooltip, z. B. "Wüste" / "Gemälde")
-	## unter Berücksichtigung der aktuell aktiven Hintergrund-Variante (z. B. 5.bmp vs. 5b.bmp).
+	## Ermittelt den Schwebetext unter Berücksichtigung der aktuell aktiven Hintergrund-Variante.
 	if session == null or not session.is_active:
 		return ""
 	var hit := _hit_test(lpos)
@@ -218,23 +218,31 @@ func _draw() -> void:
 	if session.cutscene_runner.screen_fade_alpha > 0.01:
 		draw_rect(rect, Color(0.0, 0.0, 0.0, clampf(session.cutscene_runner.screen_fade_alpha, 0.0, 1.0)), true)
 
-	# Klassischer Schwebetext / Tooltip (wie VB6 "Wüste" im Screenshot, farblich aus aktiver UI-Schablone!)
+	# Klassischer Schwebetext / Tooltip direkt über dem Mauszeiger (aus aktiver UI-Schablone!)
 	if not _hover_tooltip.is_empty() and not session.dialog_runner.is_active and not session.cutscene_runner.is_running:
 		var ui_style := UiStyleDocument.get_active_style(session.bundle)
-		var tw := clampf(float(_hover_tooltip.length()) * 7.8 + 18.0, 64.0, 260.0)
-		var th := 24.0
-		var tx := clampf(_hover_screen_pos.x + 12.0, rect.position.x + 4.0, rect.end.x - tw - 4.0)
-		var ty := clampf(_hover_screen_pos.y - 28.0, rect.position.y + 4.0, rect.end.y - th - 4.0)
+		var tt_font := FontManager.load_font(str(ui_style.get("ui_font_id", "")), session.bundle)
+		if tt_font == null:
+			tt_font = font
+		var tt_fsize := 13
+		var measured_w := tt_font.get_string_size(_hover_tooltip, HORIZONTAL_ALIGNMENT_LEFT, -1, tt_fsize).x
+		var tw := clampf(measured_w + 20.0, 64.0, rect.size.x - 16.0)
+		var th := 26.0
+		var tx := clampf(_hover_screen_pos.x - tw * 0.5, rect.position.x + 6.0, rect.end.x - tw - 6.0)
+		var ty := clampf(_hover_screen_pos.y - th - 10.0, rect.position.y + 6.0, rect.end.y - th - 6.0)
 		var tt_box := Rect2(tx, ty, tw, th)
 		draw_rect(tt_box, Color.html(str(ui_style.get("tooltip_bg_color", "#FFF7CC"))), true)
-		draw_rect(tt_box, Color.html(str(ui_style.get("tooltip_border_color", "#222222"))), false, 1.2)
-		draw_string(font, tt_box.position + Vector2(8, 17), _hover_tooltip, HORIZONTAL_ALIGNMENT_LEFT, tw - 12.0, 12, Color.html(str(ui_style.get("tooltip_text_color", "#111111"))))
+		draw_rect(tt_box, Color.html(str(ui_style.get("tooltip_border_color", "#222222"))), false, 1.4)
+		draw_string(tt_font, tt_box.position + Vector2(10, 18), _hover_tooltip, HORIZONTAL_ALIGNMENT_LEFT, tw - 16.0, tt_fsize, Color.html(str(ui_style.get("tooltip_text_color", "#111111"))))
 
-	# Aktive Dialogzeile oder Cutscene-Textlabel
+	# Aktive Dialogzeile oder Cutscene-Textlabel (immer strikt innerhalb der Szene!)
 	if session.dialog_runner.is_active:
 		var line := session.dialog_runner.current_line_info
+		var speaker_lpos := _find_speaker_logical_pos(str(line.get("speaker_id", "")), player_id, player_pos, room)
 		_draw_speech_overlay(
 			rect,
+			scale_f,
+			speaker_lpos,
 			"%s: %s" % [str(line.get("speaker_name", "")), str(line.get("text", ""))],
 			Color.html(str(line.get("text_color", "#FFE066"))),
 			"Klick oder „Weiter“ für nächste Zeile",
@@ -242,9 +250,9 @@ func _draw() -> void:
 		)
 	elif not session.cutscene_runner.active_text_label.is_empty():
 		var tinfo := session.cutscene_runner.active_text_label
-		_draw_speech_overlay(rect, str(tinfo.get("text", "")), Color(1.0, 0.92, 0.65), "Zwischensequenz läuft …", font)
+		_draw_speech_overlay(rect, scale_f, player_pos, str(tinfo.get("text", "")), Color(1.0, 0.92, 0.65), "Zwischensequenz läuft …", font)
 	elif session.phase == "game_completed":
-		_draw_speech_overlay(rect, "🎉 Ende des Adventures erreicht!", Color(0.5, 0.95, 0.65), "Du kannst jederzeit einen anderen Kapitel-Test starten.", font)
+		_draw_speech_overlay(rect, scale_f, player_pos, "🎉 Ende des Adventures erreicht!", Color(0.5, 0.95, 0.65), "Du kannst jederzeit einen anderen Kapitel-Test starten.", font)
 
 	# Rahmen
 	draw_rect(rect, Color(0.28, 0.35, 0.45, 0.9), false, 2.0)
@@ -260,13 +268,13 @@ func _draw_room_object(obj: Dictionary, current_state: int, stage_rect: Rect2, s
 	if tex != null:
 		var draw_size := Vector2(tex.get_width() * float(sc_arr[0]), tex.get_height() * float(sc_arr[1])) * scale_f
 		draw_texture_rect(tex, Rect2(pos, draw_size), false, Color(1, 1, 1, opacity))
-	elif str(obj.get("category", "")) != "hotspot":
-		var hr: Array = obj.get("hotspot_rect", [])
-		var box_size := Vector2(float(hr[2]), float(hr[3])) * scale_f if hr.size() == 4 else Vector2(110, 75) * scale_f
-		var box := Rect2(pos, box_size)
-		draw_rect(box, Color(0.24, 0.34, 0.48, 0.38 * opacity), true)
-		draw_rect(box, Color(0.55, 0.72, 0.92, 0.75 * opacity), false, 1.5)
-		draw_string(font, pos + Vector2(6, 20), str(obj.get("name", obj.get("id", ""))), HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 10, 12, Color(0.92, 0.95, 1.0, opacity))
+	elif show_debug_hotspots:
+		# Nur im explizit eingeschalteten Testmodus-Debug sichtbar – im Spiel & Player IMMER unsichtbar!
+		var lrect := _get_object_hit_rect(obj)
+		var box := Rect2(stage_rect.position + lrect.position * scale_f, lrect.size * scale_f)
+		draw_rect(box, Color(0.24, 0.52, 0.85, 0.22), true)
+		draw_rect(box, Color(0.55, 0.78, 1.0, 0.75), false, 1.5)
+		draw_string(font, box.position + Vector2(6, 18), str(obj.get("name", obj.get("id", ""))), HORIZONTAL_ALIGNMENT_LEFT, maxf(20.0, box.size.x - 10), 12, Color(0.92, 0.95, 1.0, 0.9))
 
 
 func _draw_room_item(entry: Dictionary, stage_rect: Rect2, scale_f: float, font: Font) -> void:
@@ -316,21 +324,98 @@ func _draw_character(info: Dictionary, is_player: bool, stage_rect: Rect2, scale
 		draw_string(font, Vector2(spos.x - 45, body_rect.position.y - 6), label, HORIZONTAL_ALIGNMENT_LEFT, 130, 12, col)
 
 
-func _draw_speech_overlay(stage_rect: Rect2, text: String, color: Color, hint: String, font: Font) -> void:
+func _find_speaker_logical_pos(speaker_id: String, player_id: String, player_pos: Vector2, room: Dictionary) -> Vector2:
+	if speaker_id.is_empty() or speaker_id == player_id:
+		return player_pos
+	for pc in room.get("placed_characters", []):
+		if typeof(pc) == TYPE_DICTIONARY and str(pc.get("character_id", "")) == speaker_id:
+			var pa: Array = pc.get("position", [player_pos.x, player_pos.y])
+			if pa.size() >= 2:
+				return Vector2(float(pa[0]), float(pa[1]))
+	return player_pos
+
+
+func _wrap_text_lines(p_font: Font, text: String, font_size: int, max_width: float) -> Array[String]:
+	var lines: Array[String] = []
+	var safe_w := maxf(80.0, max_width)
+	for para in text.split("\n"):
+		var words := para.split(" ")
+		var cur := ""
+		for w in words:
+			var cand := w if cur.is_empty() else (cur + " " + w)
+			if p_font.get_string_size(cand, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= safe_w or cur.is_empty():
+				cur = cand
+			else:
+				lines.append(cur)
+				cur = w
+		if not cur.is_empty():
+			lines.append(cur)
+	if lines.is_empty():
+		lines.append("")
+	return lines
+
+
+func _draw_speech_overlay(
+	stage_rect: Rect2,
+	scale_f: float,
+	speaker_lpos: Vector2,
+	text: String,
+	color: Color,
+	hint: String,
+	font: Font
+) -> void:
 	var dlg_font := font
-	var dlg_size := 17
+	var dlg_size := 18
+	var pos_mode := "bottom"
 	if session != null and not session.bundle.is_empty():
 		var st := UiStyleDocument.get_active_style(session.bundle)
 		var loaded_f := FontManager.load_font(str(st.get("dialog_font_id", "")), session.bundle)
 		if loaded_f != null:
 			dlg_font = loaded_f
 		dlg_size = clampi(int(st.get("dialog_font_size", 18)), 12, 32)
-	var box_h := maxf(76.0, float(dlg_size) * 3.4 + 26.0)
-	var box := Rect2(stage_rect.position.x + 18, stage_rect.position.y + 14, stage_rect.size.x - 36, box_h)
-	draw_rect(box, Color(0.06, 0.08, 0.12, 0.92), true)
+		pos_mode = str(st.get("dialog_position_mode", "bottom"))
+
+	var pad_x := 16.0
+	var margin := 14.0
+	var max_box_w := maxf(180.0, stage_rect.size.x - margin * 2.0)
+	if pos_mode == "above_speaker":
+		max_box_w = minf(max_box_w, maxf(260.0, stage_rect.size.x * 0.62))
+
+	var wrapped := _wrap_text_lines(dlg_font, text, dlg_size, max_box_w - pad_x * 2.0)
+	var line_h := float(dlg_size) + 6.0
+	var box_w := max_box_w
+	if pos_mode == "above_speaker":
+		var longest := 180.0
+		for ln in wrapped:
+			longest = maxf(longest, dlg_font.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, dlg_size).x)
+		box_w = clampf(longest + pad_x * 2.0, 220.0, max_box_w)
+
+	var box_h := minf(stage_rect.size.y - margin * 2.0, 22.0 + float(wrapped.size()) * line_h + 24.0)
+	var bx := stage_rect.position.x + (stage_rect.size.x - box_w) * 0.5
+	var by := stage_rect.end.y - box_h - margin # Standard "bottom": direkt oberhalb des Inventars!
+
+	if pos_mode == "top":
+		by = stage_rect.position.y + margin
+	elif pos_mode == "above_speaker":
+		var sp_screen := stage_rect.position + speaker_lpos * scale_f
+		bx = sp_screen.x - box_w * 0.5
+		by = sp_screen.y - 125.0 * scale_f - box_h
+
+	# Strikt innerhalb der Szene einpassen – verlässt niemals links/rechts/oben/unten oder das Inventar!
+	bx = clampf(bx, stage_rect.position.x + margin, stage_rect.end.x - box_w - margin)
+	by = clampf(by, stage_rect.position.y + margin, stage_rect.end.y - box_h - margin)
+
+	var box := Rect2(bx, by, box_w, box_h)
+	draw_rect(box, Color(0.06, 0.08, 0.12, 0.93), true)
 	draw_rect(box, color, false, 2.0)
-	draw_string(dlg_font, box.position + Vector2(14, float(dlg_size) + 14.0), text, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 28, dlg_size, color)
-	draw_string(font, box.position + Vector2(14, box_h - 14.0), hint, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 28, 12, Color(0.68, 0.74, 0.82))
+
+	var ty := box.position.y + float(dlg_size) + 10.0
+	for ln in wrapped:
+		if ty > box.end.y - 20.0:
+			break
+		draw_string(dlg_font, Vector2(box.position.x + pad_x, ty), ln, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - pad_x * 2.0, dlg_size, color)
+		ty += line_h
+	draw_string(font, Vector2(box.position.x + pad_x, box.end.y - 8.0), hint, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - pad_x * 2.0, 12, Color(0.68, 0.74, 0.82))
 
 
 func _compute_stage_rect(lsize: Vector2i) -> Rect2:
@@ -355,6 +440,44 @@ func _screen_to_logical(screen_pos: Vector2) -> Vector2:
 		return Vector2(-1, -1)
 	var rel := (screen_pos - rect.position) / rect.size
 	return Vector2(rel.x * float(lsize.x), rel.y * float(lsize.y))
+
+
+func _get_object_hit_rect(obj: Dictionary) -> Rect2:
+	var hr: Array = obj.get("hotspot_rect", [])
+	if hr.size() == 4:
+		return Rect2(float(hr[0]), float(hr[1]), float(hr[2]), float(hr[3]))
+	var poly: Array = obj.get("interaction_polygon", [])
+	if poly.size() >= 3:
+		var min_x := 1e9
+		var min_y := 1e9
+		var max_x := -1e9
+		var max_y := -1e9
+		for pt in poly:
+			if typeof(pt) == TYPE_ARRAY and pt.size() >= 2:
+				min_x = minf(min_x, float(pt[0]))
+				min_y = minf(min_y, float(pt[1]))
+				max_x = maxf(max_x, float(pt[0]))
+				max_y = maxf(max_y, float(pt[1]))
+		if max_x > min_x and max_y > min_y:
+			return Rect2(min_x, min_y, max_x - min_x, max_y - min_y)
+	var pos_arr: Array = obj.get("position", [0, 0])
+	var sc_arr: Array = obj.get("scale", [1.0, 1.0])
+	var tex := _load_tex(str(obj.get("image", "")))
+	if tex != null:
+		return Rect2(float(pos_arr[0]), float(pos_arr[1]), float(tex.get_width()) * float(sc_arr[0]), float(tex.get_height()) * float(sc_arr[1]))
+	return Rect2(float(pos_arr[0]), float(pos_arr[1]), 110.0, 80.0)
+
+
+func _point_hits_object(obj: Dictionary, lpos: Vector2) -> bool:
+	var poly: Array = obj.get("interaction_polygon", [])
+	if poly.size() >= 3:
+		var pvec := PackedVector2Array()
+		for pt in poly:
+			if typeof(pt) == TYPE_ARRAY and pt.size() >= 2:
+				pvec.append(Vector2(float(pt[0]), float(pt[1])))
+		if pvec.size() >= 3 and Geometry2D.is_point_in_polygon(lpos, pvec):
+			return true
+	return _get_object_hit_rect(obj).has_point(lpos)
 
 
 func _hit_test(lpos: Vector2) -> Dictionary:
@@ -396,10 +519,7 @@ func _hit_test(lpos: Vector2) -> Dictionary:
 			vis = bool(obj_states[oid]["visible"])
 		if not vis:
 			continue
-		var pos_arr: Array = obj.get("position", [0, 0])
-		var hr: Array = obj.get("hotspot_rect", [])
-		var hit_rect := Rect2(float(hr[0]), float(hr[1]), float(hr[2]), float(hr[3])) if hr.size() == 4 else Rect2(float(pos_arr[0]), float(pos_arr[1]), 110.0, 80.0)
-		if hit_rect.has_point(lpos):
+		if _point_hits_object(obj, lpos):
 			return {"id": oid, "kind": "object"}
 	return {"id": "", "kind": "floor"}
 

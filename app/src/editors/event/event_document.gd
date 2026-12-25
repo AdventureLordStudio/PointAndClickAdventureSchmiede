@@ -6,9 +6,12 @@ extends RefCounted
 ## ohne Programmierkenntnisse.
 
 const TRIGGER_ACTIONS := [
+	{"id": "walk", "label": "Gehen (Durchgang / Ort betreten)"},
 	{"id": "look", "label": "Schauen"},
 	{"id": "take", "label": "Nehmen"},
 	{"id": "use", "label": "Benutzen"},
+	{"id": "open", "label": "Öffnen"},
+	{"id": "close", "label": "Schließen"},
 	{"id": "talk", "label": "Reden"},
 	{"id": "use_item_on_object", "label": "Inventargegenstand auf Objekt benutzen"},
 	{"id": "use_item_on_npc", "label": "Inventargegenstand auf NPC anwenden"},

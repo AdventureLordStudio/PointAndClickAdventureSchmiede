@@ -52,10 +52,11 @@ layout_mode = 2
 theme_override_constants/separation = 16
 
 [node name="AppBadge" type="Label" parent="MainVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
 theme_override_font_sizes/font_size = 15
-text = "Adventure Schmiede 1.0"
+text = "Adventure Schmiede 1.0 · V1.5"
 
 [node name="Sep1" type="VSeparator" parent="MainVBox/TopBar/TopHBox"]
 layout_mode = 2
@@ -97,6 +98,7 @@ size_flags_vertical = 3
 theme_override_constants/separation = 0
 
 [node name="SidebarPanel" type="PanelContainer" parent="MainVBox/BodyHBox"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(288, 0)
 layout_mode = 2
 

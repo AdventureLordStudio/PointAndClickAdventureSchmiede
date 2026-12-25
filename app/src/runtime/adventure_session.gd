@@ -35,6 +35,7 @@ var skip_prolog_in_test: bool = false
 var skip_epilog_in_test: bool = false
 var event_log: Array[String] = []
 var _last_auto_snapshot_path: String = ""
+var _pending_interaction: Dictionary = {}
 
 
 func start_normal_game(
@@ -55,6 +56,7 @@ func start_test_session(
 
 
 func stop_session() -> void:
+	_pending_interaction.clear()
 	_abort_running_actions()
 	is_active = false
 	phase = "idle"
@@ -68,6 +70,7 @@ func _start_session(
 	p_lock_manager: Node,
 	p_save_root_dir: String
 ) -> Dictionary:
+	_pending_interaction.clear()
 	_abort_running_actions()
 	bundle = project_bundle
 	lock_manager = p_lock_manager
@@ -149,6 +152,7 @@ func enter_room(
 	allow_enter_cutscene: bool = true,
 	allow_auto_save: bool = true
 ) -> Dictionary:
+	_pending_interaction.clear()
 	var rooms: Dictionary = bundle.get("rooms", {})
 	if not rooms.has(room_id):
 		return {"ok": false, "error": "Raum nicht gefunden: %s" % room_id}
@@ -220,17 +224,111 @@ func refresh_active_room_restore() -> void:
 		active_room_restore = SaveManager.build_isolated_room_restore(save_data, rid)
 
 
+func has_rule_for_target(trigger: String, target_id: String, with_item_id: String = "") -> bool:
+	if not is_active or target_id.is_empty():
+		return false
+	var room_id := str(save_data.get("current_room_id", ""))
+	for rule in EventDocument.get_rules(bundle):
+		var r_room := str(rule.get("room_id", ""))
+		if not r_room.is_empty() and r_room != room_id:
+			continue
+		if str(rule.get("trigger", "")) != trigger:
+			continue
+		var r_target := str(rule.get("target_id", ""))
+		if not r_target.is_empty() and r_target != target_id:
+			continue
+		var r_item := str(rule.get("with_item_id", ""))
+		if not r_item.is_empty() and r_item != with_item_id:
+			continue
+		return true
+	return false
+
+
+func get_target_walk_position(target_id: String, hit_kind: String, fallback_pos: Vector2) -> Vector2:
+	var room := get_current_room()
+	if hit_kind == "object":
+		var obj := RoomDocument.find_object(room, target_id)
+		if not obj.is_empty():
+			var hr: Array = obj.get("hotspot_rect", [])
+			if hr.size() == 4:
+				return Vector2(float(hr[0]) + float(hr[2]) * 0.5, float(hr[1]) + float(hr[3]))
+			var poly: Array = obj.get("interaction_polygon", [])
+			if poly.size() >= 3:
+				var sx := 0.0
+				var max_y := -1e9
+				for pt in poly:
+					if typeof(pt) == TYPE_ARRAY and pt.size() >= 2:
+						sx += float(pt[0])
+						max_y = maxf(max_y, float(pt[1]))
+				return Vector2(sx / float(poly.size()), max_y)
+			var pos_arr: Array = obj.get("position", [fallback_pos.x, fallback_pos.y])
+			return Vector2(float(pos_arr[0]), float(pos_arr[1]))
+	elif hit_kind == "npc":
+		for pc in room.get("placed_characters", []):
+			if typeof(pc) == TYPE_DICTIONARY and str(pc.get("character_id", "")) == target_id:
+				var pa: Array = pc.get("position", [fallback_pos.x, fallback_pos.y])
+				var np := Vector2(float(pa[0]), float(pa[1]))
+				var dir_x := -48.0 if mover.position.x < np.x else 48.0
+				return Vector2(np.x + dir_x, np.y)
+	elif hit_kind == "item":
+		var ist := InventoryService.get_item_state(bundle, save_data, target_id)
+		var pa: Array = ist.get("position", [fallback_pos.x, fallback_pos.y])
+		if pa.size() >= 2:
+			return Vector2(float(pa[0]), float(pa[1]))
+	return fallback_pos
+
+
 func click_walk_to(logical_pos: Vector2) -> Dictionary:
 	if not is_active or phase != "gameplay":
 		return {"ok": false, "error": "Bewegung aktuell nicht aktiv."}
 	if lock_manager != null and lock_manager.is_locked():
 		return {"ok": false, "blocked_by_lock": true, "error": "Bewegung gesperrt: %s" % lock_manager.get_active_reason()}
+	_pending_interaction.clear()
 	var path := navigation.find_path(mover.position, logical_pos)
 	if path.is_empty():
 		return {"ok": false, "error": "Kein begehbarer Weg gefunden."}
 	mover.start_path(path)
 	state_changed.emit()
 	return {"ok": true, "waypoints": path.size()}
+
+
+func walk_and_perform_verb(
+	verb: String,
+	target_id: String,
+	target_pos: Vector2,
+	with_item_id: String = ""
+) -> Dictionary:
+	## Klassisches Point-and-Click-Verhalten:
+	## - Beim Anschauen ("look") wird sofort geschaut/gesprochen.
+	## - Bei physischen Aktionen (Gehen zu Durchgang/Tunnel, Nehmen, Benutzen, Öffnen, Schließen, Reden)
+	##   läuft die Spielfigur zuerst flüssig per A* zum Zielobjekt und führt die Aktion ERST bei Ankunft aus!
+	if not is_active or phase != "gameplay":
+		return {"ok": false, "error": "Interaktion aktuell nicht aktiv."}
+	if lock_manager != null and lock_manager.is_locked():
+		return {"ok": false, "blocked_by_lock": true, "error": "Aktion gesperrt: %s" % lock_manager.get_active_reason()}
+
+	_pending_interaction.clear()
+	if verb == "look":
+		mover.stop()
+		if absf(target_pos.x - mover.position.x) > 12.0:
+			mover.facing = "right" if target_pos.x > mover.position.x else "left"
+			save_data["player"]["facing"] = mover.facing
+		return perform_verb(verb, target_id, with_item_id)
+
+	var path := navigation.find_path(mover.position, target_pos, true)
+	if path.size() >= 2:
+		var goal := path[path.size() - 1]
+		if mover.position.distance_to(goal) > 26.0:
+			_pending_interaction = {
+				"verb": verb,
+				"target_id": target_id,
+				"with_item_id": with_item_id,
+			}
+			mover.start_path(path)
+			state_changed.emit()
+			return {"ok": true, "walking_to_target": true, "waypoints": path.size()}
+
+	return perform_verb(verb, target_id, with_item_id)
 
 
 func perform_verb(verb: String, target_id: String, with_item_id: String = "") -> Dictionary:
@@ -344,7 +442,12 @@ func advance(delta: float) -> void:
 		var pos_cut := CutsceneRunner.find_matching_cutscene(bundle, save_data, "reach_position", room_id, mover.position)
 		if not pos_cut.is_empty():
 			mover.stop()
+			_pending_interaction.clear()
 			cutscene_runner.start_cutscene(bundle, save_data, str(pos_cut["id"]), lock_manager, dialog_runner)
+		elif not mover.is_moving and not _pending_interaction.is_empty():
+			var pend := _pending_interaction.duplicate()
+			_pending_interaction.clear()
+			perform_verb(str(pend.get("verb", "")), str(pend.get("target_id", "")), str(pend.get("with_item_id", "")))
 		state_changed.emit()
 
 

@@ -1,41 +1,38 @@
-# Benutzeranleitung – Point&Click Adventure Schmiede 1.0
+# Benutzeranleitung – Point&Click Adventure Schmiede 1.0 Release V1.5
 
-Willkommen bei der **Point&Click Adventure Schmiede 1.0**!  
+Willkommen bei der **Point&Click Adventure Schmiede 1.0 Release V1.5**!  
 Dieses Programm ist dafür gemacht, klassische 2D-Point-and-Click-Adventures ganz einfach mit der Maus zu bauen – **komplett ohne Programmierkenntnisse**.
 
 ---
 
-## Aktueller Stand: Version 1.0 + Updates 1.1 – 1.4 (alle 14 Arbeitsbereiche aktiv ✅)
+## Aktueller Stand: Version 1.0 Release V1.5 (alle 14 Arbeitsbereiche aktiv ✅)
 
-Alle 14 Arbeitsbereiche der **Point&Click Adventure Schmiede 1.0 (inkl. Updates 1.1 – 1.4)** sind fertig und vollständig auf Deutsch bedienbar:
-- **Stufe 1 & Update 1.4 – Projektverwaltung, Portabler Modus & Auto-Backups:** Projekte anlegen, öffnen, speichern (`Strg+S`), Auflösung (`1024×768` bis `4K`), 4:3-Schutz, Testmodus-Auto-Speichern und optionale Sprachausgabe einstellen. Alle Projekt-Unterordner (`assets/backgrounds`, `objects`, `characters`, `cursors`, `fonts`, `audio/sfx`, `music`, `voice` usw.) werden pro Projekt **automatisch angelegt** – eine Installation ist nicht nötig!
-  - **100 % portabel:** Neue Projekte landen standardmäßig im Ordner `./Projekte/` direkt neben der `.exe`, Einstellungen in `./config/`. Ein Kopieren des gesamten Ordners auf USB-Stick oder externe Festplatte sichert alles auf einmal!
-  - **Schnellstart:** Die letzten **3 geöffneten Projekte** erscheinen direkt auf dem Startbildschirm für den 1-Klick-Weiterbau.
-  - **Automatisches Speichern & rotierende Sicherungen:** Schützt vor Stromausfall oder PC-Absturz (Intervall einstellbar: Aus / 2 / 3 / 5 / 10 Min., behält automatisch die letzten 3, 5 oder 10 Sicherungskopien im Projektordner `_backups/`).
-  - **Editor-Schriftgröße & Schriftart:** Unabhängig von Windows frei einstellbar (`12–24 pt` + lizenzfreie Schriften wie *Noto Sans*, *Comic Neue*, *Courier Prime*, *Atkinson Hyperlegible* usw.) über **„⚙ Schrift & Optionen“** – und das Hauptfenster startet auf FullHD, 2K und 4K direkt maximiert!
-- **Stufe 2 – Grafik- & Zeicheneditor:** Zeichnen (Cartoon-Pinsel & Pixel-Stift) mit 5 Ebenen, Deckkraft/Transparenz, Undo/Redo sowie BMP- (`1024×768`), PNG- und `.cur`-Import (`Schaue.cur`).
-- **Stufe 2, 3 & Update 1.1 – Szenen- & Raumeditor:** Feste Einzelbild-Räume mit eigener logischer Raumgröße, **Hintergrund-Varianten** (z. B. `Raum 4.bmp → 4b.bmp → 4c.bmp` mit Verzögerung oder `Raum 5.bmp / 5b.bmp`), **unsichtbaren Kulissen-Hotspots mit Schwebetext (Tooltip)** pro Variante, frei platzierten animierten Objekten (`state_images`) mit wählbarer Zustands-Persistenz, Tiefenlinie Y, Laufbereichen, Hindernissen und Live-A*-Wegfindung.
-- **Stufe 3 – Figuren- & Animationseditor:** Spielfiguren & getrennte NPCs mit Einzelbild-Animationen für alle 4 Richtungen, Textfarben und Stimmenprofilen.
-- **Stufe 4 – Gegenstände & Inventar:** Verbrauchbare vs. wiederverwendbare Gegenstände, NPC-Übergabe, Verlieren & Wiederfinden, Dunkelheit & aufladbare Lichtquellen sowie Kombinationsrezepte.
-- **Stufe 5 – Dialogeditor & Ereignis-/Bedingungseditor:** Grafische Dialoge (Farben, Blickrichtungen, Sprechblase/Label, Wiederholung) & Wenn-Dann-Regeln (UND/ODER) inkl. verzögerter Hintergrund-/Objekt-Bildfolgen und harter zentraler Aktionssperre.
-- **Stufe 6 – Rätselleditor:** Reihenfolge-Rätsel (inkl. 2-Säulen-Vorlage & automatischer Konfliktwarnung ohne Eigenänderung) und Sockel-/Kristallrätsel (inkl. 7-Kristalle-Vorlage, Fixierung & Raum-Isolation).
-- **Stufe 7 – Zwischensequenzeditor:** Einfache Schritt-Zeitleiste (20 Handlungsschritte, 7 Auslöser, Schlüsselverlust-Vorlage) mit harter Spielerkontroll-Sperre.
-- **Stufe 8 – Kapitelverwaltung, Testmodus & 12 Spielstände:** Mehrere Kapitel (je Prolog → Adventure → Epilog → nächstes Kapitel), Direktstart in jedes Kapitel/jeden Raum, **Schnellspeichern an jeder Stelle & Auto-Save pro Szene** sowie 12 getrennte Spieler-Speicherplätze.
-- **Updates 1.1 & 1.4 – Spiel-Design, 42 Schriften & Inventar-Schablonen:**
-  - **42 fest eingebundene, 100 % lizenzfreie Schriften** (SIL OFL 1.1 / Apache 2.0, siehe `FONTS_LICENSES.txt`) für **Titel**, **Dialoge** und **Player-Oberfläche** in allen Genres: Editor/UI, Cartoon/Comic, Fantasy/Mittelalter, Horror/Grusel, Mystik/Piraten, Sci-Fi/Cyberpunk, Krimi/Western und Retro/Pixel – jederzeit änderbar!
-  - **Eigene `.ttf` / `.otf`-Schriften:** Per 1-Klick ins Projekt importieren oder einfach in den portablen Ordner `./fonts/` legen.
-  - Beliebig viele eigene **Inventar- & Aktionsleisten-Schablonen** (inkl. *„Klassisch Warm (Retro-Stil)“*, 6–16 sichtbare Fächer + `◀ / ▶`-Pfeile, Farben, Rahmenbreiten, eigene Button-Texte, Tooltip-Farben) und eigene **`.cur`-Mauszeiger** pro Aktion.
-- **Update 1.3 – Spielbares Escape-Beispiel („Flucht aus der finsteren Höhle“):** Komplett rechtefreies 3-Raum-Beispiel-Adventure direkt über *Zusätzliche Optionen* im Projekt-Assistenten (mit generierten Grafiken, Spielfigur Lukas, flackerndem Feuerzeug, Wandfackel, speziellem Höhlenöl, brennender Fackel, Felshebel & Ausgangstor).
-- **Stufe 9 & Updates 1.1 – 1.4 – Audio, Ein-Datei-Archiv (`game_data.pncpack`), reiner `AdventurePlayer.exe` & Desktop-Icon-Export:**
-  - **Audio & Stimmen:** WAV/OGG/MP3-Import, **Titelmusik vor dem Prolog**, **Prolog-Musik während des Prologs**, **3 getrennte Lautstärkeregler (Musik, Dialoge/Sprache, Geräusche)** im Editor & direkt im fertigen Spiel, 1-Klick-Basis-Geräuschpaket, automatische Audio-Text-Synchronisierung sowie erweiterbare Stimmenprofile ohne Neukompilieren.
-  - **Reiner `AdventurePlayer.exe`:** Eigenständig kompilierter Nur-Player – öffnet niemals den Editor! Wenn er ohne `game_data.pncpack` gestartet wird, zeigt er einen sauberen Spiel-Starter (*„📂 Adventure-Spiel öffnen (.pncpack / Projekt) …“*).
-  - **Windows-Export mit eigenem Spieleordner, eigenem `.ico`-Icon & Desktop-Verknüpfung:** Exportiert dein Spiel in jeden gewünschten Ordner (`<Spielname>.exe` + `game_data.pncpack`), legt auf Wunsch direkt ein **Windows-Desktop-Icon** an und erzeugt zusätzlich `Desktop_Icon_erstellen.bat` für später.
+Alle 14 Arbeitsbereiche der **Point&Click Adventure Schmiede 1.0 Release V1.5** sind fertig und vollständig auf Deutsch bedienbar:
+- **Neu in Release V1.5 – Klassisches Spielgefühl & Komfort-Verbesserungen:**
+  - **Unsichtbare Aktionsflächen:** Hotspots sind im Testmodus und im `AdventurePlayer.exe` komplett unsichtbar – beim Überfahren erscheint nur der klassische **Schwebetext (Tooltip)** über der Maus! (Im Testmodus optional über *„Hotspots anzeigen (Debug)“* kurz einblendbar.)
+  - **Echtes Hinlaufen & „Gehen“:** Bei *Gehen* auf einen Durchgang oder Tunnel (und ebenso bei *Benützen*, *Öffnen*, *Nehmen* usw.) läuft die Figur zuerst an die Stelle hin und startet erst bei Ankunft den Raumwechsel oder Dialog.
+  - **Live-Inventar im Testmodus:** Deine unter *Spiel-Design & Schriften* gewählte Inventar-Schablone wird im Testmodus sofort 1:1 angezeigt.
+  - **Optionale „Öffnen“ & „Schließen“-Schaltflächen:** Unter *Spiel-Design & Schriften* pro Schablone ein- oder ausschaltbar.
+  - **Dialog-Position wählbar:** Unter *Spiel-Design & Schriften* frei wählbar zwischen **Unten oberhalb des Inventars (Standard)**, **Oben** und **Über der sprechenden Figur** – immer automatisch umbrochen und sicher innerhalb der Szene.
+  - **Raumeditor – Sicherheitsabfrage, Einzel-Wegpunkte & Undo/Redo:** Vor dem Löschen von Räumen, Objekten oder Laufbereichen erscheint immer eine Bestätigung; einzelne Wegpunkte können per Maus verschoben, per **Rechtsklick** gelöscht und per **Doppelklick** auf eine Kante eingefügt werden; mit **Rückgängig (`Strg+Z`) / Wiederholen (`Strg+Y`)** lassen sich Raumänderungen jederzeit zurücknehmen.
+  - **Kein Abschneiden mehr:** Alle linken/rechten Seitenleisten sind sauber dimensioniert und per Ziehbalken flexibel verstellbar.
+- **Projektverwaltung, Portabler Modus & Auto-Backups:** Projekte anlegen, öffnen, speichern (`Strg+S`), Auflösung (`1024×768` bis `4K`), 4:3-Schutz, Testmodus-Auto-Speichern und optionale Sprachausgabe einstellen. Alle Projekt-Unterordner werden pro Projekt **automatisch angelegt** – keine Installation nötig!
+  - **100 % portabel:** Neue Projekte liegen in `./Projekte/` neben der `.exe`, Einstellungen in `./config/`.
+  - **Schnellstart:** Die letzten **3 geöffneten Projekte** erscheinen direkt auf dem Startbildschirm.
+  - **Automatisches Speichern & rotierende Sicherungen:** Schützt vor Stromausfall oder PC-Absturz (`_backups/`).
+  - **Editor-Schriftgröße & Schriftart:** Unabhängig von Windows frei einstellbar (`12–24 pt` + lizenzfreie Schriften) über **„⚙ Schrift & Optionen“**.
+- **Grafik- & Zeicheneditor:** Zeichnen (Cartoon-Pinsel & Pixel-Stift) mit 5 Ebenen, Deckkraft/Transparenz, Undo/Redo sowie BMP- (`1024×768`), PNG- und `.cur`-Import (`Schaue.cur`).
+- **Szenen- & Raumeditor:** Feste Einzelbild-Räume, **Hintergrund-Varianten** (`Raum 4.bmp → 4b.bmp → 4c.bmp` mit Verzögerung oder `Raum 5.bmp / 5b.bmp`), **unsichtbare Kulissen-Hotspots mit Tooltip**, frei platzierte animierte Objekte mit wählbarer Persistenz, Tiefenlinie Y, bearbeitbare Laufbereiche/Hindernisse & A*-Wegfindung.
+- **Figuren, Gegenstände, Dialoge, Rätsel, Zwischensequenzen & Kapitel:** 4-Richtungen-Animationen, verbrauchbare/wiederverwendbare/verlierbare Items & Lichtquellen, grafische Dialoge & UND/ODER-Regeln + zentrale Aktionssperre, Reihenfolge- & 7-Kristalle-Rätsel, 20-Schritte-Zwischensequenzen, mehrere Kapitel (Prolog/Epilog), Testmodus (Schnellspeichern & Auto-Save) & 12 Spielstände.
+- **Spiel-Design, 42 lizenzfreie Schriften & Inventar-Schablonen:** 42 eingebaute SIL OFL / Apache 2.0 Schriften (siehe `FONTS_LICENSES.txt`) + eigener `.ttf`/`.otf`-Import, beliebig viele Inventar-Schablonen (6–16 Fächer + `◀/▶`), eigene `.cur`-Mauszeiger.
+- **Spielbares Escape-Beispiel („Flucht aus der finsteren Höhle“):** Komplett rechtefreies 3-Raum-Beispiel-Adventure direkt über *Zusätzliche Optionen* im Projekt-Assistenten.
+- **Audio, Ein-Datei-Archiv (`game_data.pncpack`), reiner `AdventurePlayer.exe` & Desktop-Icon-Export:** WAV/OGG/MP3, Titelmusik vor Prolog, Prolog-Musik, 3 Lautstärkeregler, Audio-Text-Sync, erweiterbare Stimmenprofile, eigener Nur-Player-Build & direkter Desktop-Icon-Export.
 
 ---
 
 ## So startest du die Adventure Schmiede auf deinem Windows-PC (Portabel – ohne Installer!)
 
-1. **Mit dem fertigen Windows-Paket (`PointAndClickAdventureSchmiede_v1.4_Windows64.zip`):**
+1. **Mit dem fertigen Windows-Paket (`PointAndClickAdventureSchmiede_v1.5_Windows64.zip`):**
    - Entpacke die ZIP-Datei in einen beliebigen Ordner (z. B. `C:\AdventureSchmiede\` oder auf einen USB-Stick).
    - Starte **`PointAndClickAdventureSchmiede.exe`** per Doppelklick – kein Godot und keine Installation nötig!
    - Der reine Player `templates/windows/AdventurePlayer.exe` liegt bereits daneben, sodass dein Export sofort fertige, eigenständige `.exe`-Spiele erzeugt.

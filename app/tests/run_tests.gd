@@ -35,6 +35,7 @@ func _run_all() -> void:
 	TestStage9AudioAndExport.run(Callable(self, "_assert"), tmp_base, root)
 	TestUpdate11ComfortFeatures.run(Callable(self, "_assert"), tmp_base, root.get_node("ActionLockManager"), root)
 	TestUpdate14FontsPlayerPortable.run(Callable(self, "_assert"), tmp_base, root)
+	TestUpdate15GameplayUiPolish.run(Callable(self, "_assert"), tmp_base, root.get_node("ActionLockManager"), root)
 
 	_cleanup_dir(tmp_base)
 
@@ -44,7 +45,7 @@ func _run_all() -> void:
 			printerr("  FEHLER: " + f)
 		quit(1)
 	else:
-		print("ALLE TESTS (STUFE 1 BIS 9 + UPDATES 1.1–1.4) ERFOLGREICH BESTANDEN!")
+		print("ALLE TESTS (STUFE 1 BIS 9 + UPDATES 1.1–1.5) ERFOLGREICH BESTANDEN!")
 		quit(0)
 
 

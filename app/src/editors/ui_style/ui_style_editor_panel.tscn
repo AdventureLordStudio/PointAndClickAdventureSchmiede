@@ -229,6 +229,15 @@ max_value = 24.0
 value = 15.0
 layout_mode = 2
 
+[node name="DialogPosLbl" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/FontsGrid"]
+layout_mode = 2
+text = "Position der Dialoge im Spiel (immer vollständig im Bild):"
+
+[node name="DialogPositionOption" type="OptionButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/FontsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
 [node name="FontImportRow" type="HBoxContainer" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
 layout_mode = 2
 theme_override_constants/separation = 10
@@ -273,7 +282,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.82, 0.9, 1)
 theme_override_font_sizes/font_size = 15
-text = "Player-UI-Vorschau: Gehe  |  Nimm  |  Benütze  |  Rede  |  Schaue  |  Speichern / Laden"
+text = "Player-UI-Vorschau: Gehe  |  Nimm  |  Benütze  |  Öffne  |  Schließe  |  Rede  |  Schaue"
 autowrap_mode = 2
 
 [node name="ColorTitle" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
@@ -371,7 +380,13 @@ layout_mode = 2
 [node name="VerbTitle" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
-text = "Eigene Beschriftung der Aktions-Buttons:"
+text = "Aktions-Buttons & eigene Beschriftung:"
+
+[node name="EnableOpenCloseCheck" type="CheckBox" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Schaltflächen „Öffnen“ & „Schließen“ in der Aktionsleiste anzeigen (je nach Spiel ein-/ausschaltbar)"
 
 [node name="VerbRow" type="HBoxContainer" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
 layout_mode = 2
@@ -394,6 +409,18 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 placeholder_text = "Benütze"
+
+[node name="VerbOpenEdit" type="LineEdit" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/VerbRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Öffne"
+
+[node name="VerbCloseEdit" type="LineEdit" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/VerbRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Schließe"
 
 [node name="VerbTalkEdit" type="LineEdit" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/VerbRow"]
 unique_name_in_owner = true

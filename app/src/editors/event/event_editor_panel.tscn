@@ -41,13 +41,13 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Regeln speichern (Strg+S)"
 
-[node name="MainHBox" type="HBoxContainer" parent="RootVBox"]
+[node name="MainHBox" type="HSplitContainer" parent="RootVBox"]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 8
 
 [node name="LeftPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
-custom_minimum_size = Vector2(280, 0)
+custom_minimum_size = Vector2(380, 0)
 layout_mode = 2
 
 [node name="LeftVBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel"]
@@ -87,6 +87,7 @@ text = "✕"
 [node name="RuleScroll" type="ScrollContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
 
 [node name="RuleListBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/RuleScroll"]
 unique_name_in_owner = true

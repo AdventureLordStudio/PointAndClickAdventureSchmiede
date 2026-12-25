@@ -52,13 +52,13 @@ custom_minimum_size = Vector2(200, 42)
 layout_mode = 2
 text = "Kapitel speichern"
 
-[node name="Columns" type="HBoxContainer" parent="RootMargin/MainVBox"]
+[node name="Columns" type="HSplitContainer" parent="RootMargin/MainVBox"]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 16
 
 [node name="LeftPanel" type="PanelContainer" parent="RootMargin/MainVBox/Columns"]
-custom_minimum_size = Vector2(310, 0)
+custom_minimum_size = Vector2(340, 0)
 layout_mode = 2
 
 [node name="LeftVBox" type="VBoxContainer" parent="RootMargin/MainVBox/Columns/LeftPanel"]
@@ -109,12 +109,14 @@ text = "▼ Runter"
 [node name="TemplateButton" type="Button" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "★ Vorlage: Kapitel 1 & 2 (je Prolog + Epilog)"
+clip_text = true
+text = "★ Vorlage: Kapitel 1 & 2 (Prolog + Epilog)"
 
 [node name="RightScroll" type="ScrollContainer" parent="RootMargin/MainVBox/Columns"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
 
 [node name="RightPanel" type="PanelContainer" parent="RootMargin/MainVBox/Columns/RightScroll"]
 layout_mode = 2

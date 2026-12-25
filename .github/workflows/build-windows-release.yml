@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release Tag (z. B. v1.2)"
+        description: "Release Tag (z. B. v1.5)"
         required: true
-        default: "v1.2"
+        default: "v1.5"
   push:
     tags:
       - "v*"
@@ -89,7 +89,7 @@ jobs:
 
           python3 -c '
           import os, zipfile
-          tag = os.environ.get("RELEASE_TAG", "v1.4")
+          tag = os.environ.get("RELEASE_TAG", "v1.5")
           src = "build/windows"
           out = f"build/PointAndClickAdventureSchmiede_{tag}_Windows64.zip"
           with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:

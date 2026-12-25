@@ -45,13 +45,13 @@ theme_override_constants/separation = 6
 layout_mode = 2
 theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
 theme_override_font_sizes/font_size = 13
-text = "VERSION 1.0 (UPDATE 1.4) · 42 LIZENZFREIE SCHRIFTEN, PORTABEL, AUTO-BACKUPS, REINER PLAYER & DESKTOP-ICON"
+text = "RELEASE V1.5 · UNSICHTBARE HOTSPOTS, ECHTES GEHEN & INTERAGIEREN, LIVE-INVENTAR IM TESTMODUS, UNDO & WEGPUNKT-EDITING"
 
 [node name="TitleLabel" type="Label" parent="CenterMargin/RootVBox/HeaderBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 34
-text = "Point&Click Adventure Schmiede 1.0"
+text = "Point&Click Adventure Schmiede 1.0 Release V1.5"
 
 [node name="SubtitleLabel" type="Label" parent="CenterMargin/RootVBox/HeaderBox"]
 layout_mode = 2
@@ -182,7 +182,7 @@ theme_override_constants/separation = 8
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 0.62, 0.72, 1)
 theme_override_font_sizes/font_size = 13
-text = "Point&Click Adventure Schmiede 1.0 · Godot 4.8 · Datenformat v1 · Windows 10/11+"
+text = "Point&Click Adventure Schmiede 1.0 Release V1.5 · Godot 4.8 · Datenformat v1 · Windows 10/11+"
 
 [node name="NewProjectDialog" parent="." instance=ExtResource("2_dlg")]
 unique_name_in_owner = true

@@ -1,12 +1,14 @@
 extends Control
 
-## Deutscher Testmodus & Spielstandsverwaltung (Stufe 8).
+## Deutscher Testmodus & Spielstandsverwaltung (Stufe 8 + Update 1.5).
 ## Ermöglicht:
 ## - Direktstart in jedes Kapitel & jeden Raum (Prolog/Epilog optional überspringen)
 ## - Start mit leerem oder vorbereitetem Inventar
 ## - Schnellspeichern an JEDER Stelle + automatisches Speichern (Auto-Save) pro Szene
 ## - 12 reguläre Spieler-Speicherplätze (streng getrennt von Test-Snapshots)
-## - Live spielbare Test-Bühne mit klassischer Aktionsleiste & harter Aktionssperre
+## - Live spielbare Test-Bühne mit der aktiven Spiel-Design-Schablone (farbiges Inventar,
+##   optionale Öffnen-/Schließen-Verben, unsichtbare Hotspots im Normalbetrieb, echtes
+##   Hinlaufen vor Aktionen & konfigurierbare Dialog-Position)
 
 @onready var chapter_option: OptionButton = %TestChapterOption
 @onready var room_option: OptionButton = %TestRoomOption
@@ -28,21 +30,32 @@ extends Control
 @onready var load_slot_btn: Button = %LoadSlotButton
 
 @onready var stage_view: AdventureStageView = %AdventureStageView
+@onready var show_hotspots_debug_check: CheckBox = %ShowHotspotsDebugCheck
 @onready var lock_status_label: Label = %LockStatusLabel
 @onready var phase_status_label: Label = %PhaseStatusLabel
-@onready var verb_walk_btn: Button = %VerbWalkButton
-@onready var verb_look_btn: Button = %VerbLookButton
-@onready var verb_take_btn: Button = %VerbTakeButton
-@onready var verb_use_btn: Button = %VerbUseButton
-@onready var verb_talk_btn: Button = %VerbTalkButton
+
+@onready var action_bar_panel: PanelContainer = %TActionBarPanel
+@onready var action_grid: GridContainer = %TActionGrid
+@onready var inv_frame_panel: PanelContainer = %TInventoryFramePanel
+@onready var inv_prev_btn: Button = %TInvPrevButton
+@onready var inv_next_btn: Button = %TInvNextButton
+@onready var inv_slots_hbox: HBoxContainer = %TInvSlotsHBox
+
+@onready var verb_walk_btn: Button = %TVWalkButton
+@onready var verb_look_btn: Button = %TVLookButton
+@onready var verb_take_btn: Button = %TVTakeButton
+@onready var verb_use_btn: Button = %TVUseButton
+@onready var verb_open_btn: Button = %TVOpenButton
+@onready var verb_close_btn: Button = %TVCloseButton
+@onready var verb_talk_btn: Button = %TVTalkButton
 @onready var next_dialog_btn: Button = %NextDialogButton
 @onready var trigger_epilog_btn: Button = %TriggerEpilogButton
-@onready var inventory_list: ItemList = %LiveInventoryList
 @onready var log_label: RichTextLabel = %EventLogLabel
 
 var session: AdventureSession = AdventureSession.new()
 var _active_verb: String = "walk"
 var _selected_inventory_item_id: String = ""
+var _inv_page_offset: int = 0
 var _start_inv_checks: Dictionary = {} # item_id -> CheckBox
 
 
@@ -58,10 +71,19 @@ func _ready() -> void:
 	save_slot_btn.pressed.connect(_on_save_player_slot)
 	load_slot_btn.pressed.connect(_on_load_player_slot)
 
+	show_hotspots_debug_check.button_pressed = false
+	stage_view.show_debug_hotspots = false
+	show_hotspots_debug_check.toggled.connect(func(v: bool) -> void:
+		stage_view.show_debug_hotspots = v
+		stage_view.queue_redraw()
+	)
+
 	verb_walk_btn.pressed.connect(func() -> void: _set_verb("walk"))
 	verb_look_btn.pressed.connect(func() -> void: _set_verb("look"))
 	verb_take_btn.pressed.connect(func() -> void: _set_verb("take"))
 	verb_use_btn.pressed.connect(func() -> void: _set_verb("use"))
+	verb_open_btn.pressed.connect(func() -> void: _set_verb("open"))
+	verb_close_btn.pressed.connect(func() -> void: _set_verb("close"))
 	verb_talk_btn.pressed.connect(func() -> void: _set_verb("talk"))
 	next_dialog_btn.pressed.connect(func() -> void:
 		session.advance_dialog()
@@ -71,8 +93,13 @@ func _ready() -> void:
 		session.trigger_chapter_epilog()
 		_refresh_live_ui()
 	)
-	inventory_list.item_selected.connect(func(idx: int) -> void:
-		_selected_inventory_item_id = str(inventory_list.get_item_metadata(idx)) if idx >= 0 else ""
+	inv_prev_btn.pressed.connect(func() -> void:
+		_inv_page_offset = maxi(0, _inv_page_offset - 1)
+		_rebuild_inventory_slots()
+	)
+	inv_next_btn.pressed.connect(func() -> void:
+		_inv_page_offset += 1
+		_rebuild_inventory_slots()
 	)
 
 	stage_view.bind_session(session)
@@ -120,8 +147,132 @@ func refresh_from_project() -> void:
 		start_inv_box.add_child(cb)
 		_start_inv_checks[iid] = cb
 
+	_apply_active_ui_style(bundle)
 	_refresh_snapshots_and_slots()
 	_refresh_live_ui()
+
+
+func apply_active_ui_style_for_bundle(bundle: Dictionary) -> void:
+	_apply_active_ui_style(bundle)
+
+
+func _apply_active_ui_style(bundle: Dictionary) -> void:
+	if bundle.is_empty():
+		return
+	var st := UiStyleDocument.get_active_style(bundle)
+	var ui_font := FontManager.load_font(str(st.get("ui_font_id", FontManager.DEFAULT_PLAYER_UI_FONT_ID)), bundle)
+	var ui_size := clampi(int(st.get("ui_font_size", 15)), 12, 24)
+	var bar_theme := AppTheme.build_theme(ui_size, ui_font)
+	action_bar_panel.theme = bar_theme
+	inv_frame_panel.theme = bar_theme
+
+	var vl: Dictionary = st.get("verb_labels", {})
+	var show_oc := bool(st.get("enable_open_close_verbs", true))
+	verb_walk_btn.text = str(vl.get("walk", "Gehe"))
+	verb_take_btn.text = str(vl.get("take", "Nimm"))
+	verb_use_btn.text = str(vl.get("use", "Benütze"))
+	verb_open_btn.text = str(vl.get("open", "Öffne"))
+	verb_close_btn.text = str(vl.get("close", "Schließe"))
+	verb_talk_btn.text = str(vl.get("talk", "Rede"))
+	verb_look_btn.text = str(vl.get("look", "Schaue"))
+	verb_open_btn.visible = show_oc
+	verb_close_btn.visible = show_oc
+	action_grid.columns = 4 if show_oc else 3
+	action_bar_panel.custom_minimum_size = Vector2(360 if show_oc else 290, 0)
+	if not show_oc and (_active_verb == "open" or _active_verb == "close"):
+		_set_verb("walk")
+
+	var action_sb := StyleBoxFlat.new()
+	action_sb.bg_color = Color.html(str(st.get("action_bar_bg_color", "#DCDCDC")))
+	action_sb.set_border_width_all(2)
+	action_sb.border_color = Color(0.15, 0.15, 0.15)
+	action_sb.set_content_margin_all(6)
+	action_bar_panel.add_theme_stylebox_override("panel", action_sb)
+
+	var btn_sb := StyleBoxFlat.new()
+	btn_sb.bg_color = Color.html(str(st.get("action_button_bg_color", "#EFEFEF")))
+	btn_sb.set_border_width_all(1)
+	btn_sb.border_color = Color(0.25, 0.25, 0.25)
+	var btn_pressed_sb := StyleBoxFlat.new()
+	btn_pressed_sb.bg_color = Color.html(str(st.get("outer_frame_color", "#E5A93B")))
+	btn_pressed_sb.set_border_width_all(2)
+	btn_pressed_sb.border_color = Color(0.1, 0.1, 0.1)
+	var btn_fg := Color.html(str(st.get("action_button_text_color", "#181818")))
+	for b in [verb_walk_btn, verb_look_btn, verb_take_btn, verb_use_btn, verb_open_btn, verb_close_btn, verb_talk_btn]:
+		(b as Button).add_theme_stylebox_override("normal", btn_sb)
+		(b as Button).add_theme_stylebox_override("pressed", btn_pressed_sb)
+		(b as Button).add_theme_color_override("font_color", btn_fg)
+		(b as Button).add_theme_color_override("font_pressed_color", Color(0.08, 0.08, 0.08))
+
+	var inv_sb := StyleBoxFlat.new()
+	inv_sb.bg_color = Color.html(str(st.get("inventory_bg_color", "#0A0A0A")))
+	inv_sb.set_border_width_all(int(st.get("outer_frame_width", 3)))
+	inv_sb.border_color = Color.html(str(st.get("outer_frame_color", "#E5A93B")))
+	inv_sb.set_content_margin_all(6)
+	inv_frame_panel.add_theme_stylebox_override("panel", inv_sb)
+
+	_rebuild_inventory_slots(bundle)
+
+
+func _rebuild_inventory_slots(override_bundle: Dictionary = {}) -> void:
+	for c in inv_slots_hbox.get_children():
+		inv_slots_hbox.remove_child(c)
+		c.queue_free()
+	var bundle := override_bundle
+	if bundle.is_empty():
+		bundle = session.bundle if not session.bundle.is_empty() else ProjectManager.current_bundle
+	if bundle.is_empty():
+		return
+
+	var st := UiStyleDocument.get_active_style(bundle)
+	var visible_slots := clampi(int(st.get("inventory_slot_count", 10)), 6, 16)
+	var inv_ids: Array = session.save_data.get("player", {}).get("inventory_item_ids", []) if session.is_active else []
+	var max_offset := maxi(0, inv_ids.size() - visible_slots)
+	_inv_page_offset = clampi(_inv_page_offset, 0, max_offset)
+	inv_prev_btn.disabled = (_inv_page_offset <= 0)
+	inv_next_btn.disabled = (_inv_page_offset >= max_offset)
+
+	var slot_sb := StyleBoxFlat.new()
+	slot_sb.bg_color = Color.html(str(st.get("slot_fill_color", "#A66B4C")))
+	slot_sb.set_border_width_all(int(st.get("slot_border_width", 2)))
+	slot_sb.border_color = Color.html(str(st.get("slot_border_color", "#7A1818")))
+	var slot_sel_sb := StyleBoxFlat.new()
+	slot_sel_sb.bg_color = Color.html(str(st.get("slot_fill_color", "#A66B4C"))).lightened(0.22)
+	slot_sel_sb.set_border_width_all(int(st.get("slot_border_width", 2)) + 1)
+	slot_sel_sb.border_color = Color.html(str(st.get("outer_frame_color", "#E5A93B")))
+
+	for i in range(visible_slots):
+		var btn := Button.new()
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		btn.clip_text = true
+		btn.expand_icon = true
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		btn.add_theme_stylebox_override("normal", slot_sb)
+		btn.add_theme_stylebox_override("pressed", slot_sel_sb)
+		var item_idx := _inv_page_offset + i
+		if item_idx < inv_ids.size():
+			var iid := str(inv_ids[item_idx])
+			var item := ItemDocument.find_item(bundle, iid)
+			var icon_tex := GamePackage.load_texture_from_bundle(bundle, str(item.get("icon", item.get("scene_image", ""))))
+			if icon_tex != null:
+				btn.icon = icon_tex
+				btn.text = ""
+			else:
+				btn.text = str(item.get("name", iid))
+			btn.tooltip_text = "%s – %s" % [str(item.get("name", iid)), str(item.get("description", ""))]
+			btn.toggle_mode = true
+			btn.button_pressed = (iid == _selected_inventory_item_id)
+			btn.pressed.connect(func() -> void:
+				_selected_inventory_item_id = "" if _selected_inventory_item_id == iid else iid
+				if not _selected_inventory_item_id.is_empty():
+					_set_verb("use")
+				_rebuild_inventory_slots()
+			)
+		else:
+			btn.text = ""
+			btn.disabled = true
+		inv_slots_hbox.add_child(btn)
 
 
 func _on_start_test() -> void:
@@ -147,6 +298,9 @@ func _on_start_test() -> void:
 	if not res["ok"]:
 		ProjectManager.status_message.emit(str(res["error"]), true)
 		return
+	_selected_inventory_item_id = ""
+	_inv_page_offset = 0
+	_apply_active_ui_style(ProjectManager.current_bundle)
 	ProjectManager.status_message.emit("Testmodus gestartet (normaler Spielablauf bleibt unverändert).", false)
 	_refresh_snapshots_and_slots()
 	_refresh_live_ui()
@@ -154,6 +308,7 @@ func _on_start_test() -> void:
 
 func _on_stop_test() -> void:
 	session.stop_session()
+	_selected_inventory_item_id = ""
 	_refresh_live_ui()
 
 
@@ -183,6 +338,7 @@ func _on_load_snapshot() -> void:
 	var res := session.load_test_snapshot(path)
 	if res["ok"]:
 		ProjectManager.status_message.emit("Test-Snapshot geladen – du bist direkt wieder an dieser Stelle!", false)
+		_apply_active_ui_style(ProjectManager.current_bundle)
 		_refresh_live_ui()
 	else:
 		ProjectManager.status_message.emit(str(res["error"]), true)
@@ -225,6 +381,7 @@ func _on_load_player_slot() -> void:
 	var res := session.load_from_player_slot(slot_num)
 	if res["ok"]:
 		ProjectManager.status_message.emit("Spielstand aus Platz %02d geladen." % slot_num, false)
+		_apply_active_ui_style(ProjectManager.current_bundle)
 		_refresh_live_ui()
 	else:
 		ProjectManager.status_message.emit(str(res["error"]), true)
@@ -233,15 +390,23 @@ func _on_load_player_slot() -> void:
 func _on_stage_clicked(logical_pos: Vector2, hit_target_id: String, hit_kind: String) -> void:
 	if not session.is_active:
 		return
-	if _active_verb == "walk" or hit_target_id.is_empty():
+	if hit_target_id.is_empty():
 		session.click_walk_to(logical_pos)
+		return
+	var walk_pos := session.get_target_walk_position(hit_target_id, hit_kind, logical_pos)
+	if _active_verb == "walk":
+		if session.has_rule_for_target("walk", hit_target_id):
+			session.walk_and_perform_verb("walk", hit_target_id, walk_pos)
+		else:
+			session.click_walk_to(logical_pos)
+		_refresh_live_ui()
 		return
 	var trigger := _active_verb
 	var with_item := ""
 	if _active_verb == "use" and not _selected_inventory_item_id.is_empty():
 		trigger = "use_item_on_npc" if hit_kind == "npc" else "use_item_on_object"
 		with_item = _selected_inventory_item_id
-	session.perform_verb(trigger, hit_target_id, with_item)
+	session.walk_and_perform_verb(trigger, hit_target_id, walk_pos, with_item)
 	_refresh_live_ui()
 
 
@@ -252,7 +417,11 @@ func _set_verb(v: String) -> void:
 	verb_look_btn.button_pressed = (v == "look")
 	verb_take_btn.button_pressed = (v == "take")
 	verb_use_btn.button_pressed = (v == "use")
+	verb_open_btn.button_pressed = (v == "open")
+	verb_close_btn.button_pressed = (v == "close")
 	verb_talk_btn.button_pressed = (v == "talk")
+	if v != "use":
+		_selected_inventory_item_id = ""
 
 
 func _refresh_snapshots_and_slots() -> void:
@@ -286,7 +455,7 @@ func _refresh_live_ui() -> void:
 		lock_status_label.text = "🔓 Steuerung frei"
 		lock_status_label.add_theme_color_override("font_color", AppTheme.COLOR_SUCCESS)
 
-	for b in [verb_walk_btn, verb_look_btn, verb_take_btn, verb_use_btn, verb_talk_btn]:
+	for b in [verb_walk_btn, verb_look_btn, verb_take_btn, verb_use_btn, verb_open_btn, verb_close_btn, verb_talk_btn]:
 		(b as Button).disabled = (not session.is_active) or locked
 
 	next_dialog_btn.disabled = not session.dialog_runner.is_active
@@ -301,14 +470,7 @@ func _refresh_live_ui() -> void:
 	else:
 		phase_status_label.text = "Testmodus inaktiv – starte links ein Kapitel oder lade einen Snapshot."
 
-	inventory_list.clear()
-	if session.is_active:
-		var inv_ids: Array = session.save_data.get("player", {}).get("inventory_item_ids", [])
-		for iid in inv_ids:
-			var item := ItemDocument.find_item(session.bundle, str(iid))
-			var idx := inventory_list.item_count
-			inventory_list.add_item(str(item.get("name", iid)))
-			inventory_list.set_item_metadata(idx, str(iid))
+	_rebuild_inventory_slots()
 	_refresh_log()
 
 

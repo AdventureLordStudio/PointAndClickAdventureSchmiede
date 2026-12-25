@@ -1,6 +1,6 @@
-# Technische Architektur – Point&Click Adventure Schmiede 1.0 (Update 1.4)
+# Technische Architektur – Point&Click Adventure Schmiede 1.0 Release V1.5
 
-Stand: Version 1.0 + Updates 1.1 – 1.4 (alle 14 Arbeitsbereiche komplett)  
+Stand: Version 1.0 Release V1.5 (alle 14 Arbeitsbereiche komplett + Walk-then-Act, Live-UI im Testmodus, Einzel-Wegpunkte & Undo/Redo)  
 Engine: **Godot 4.8 (stable)**, Compatibility-Renderer (OpenGL 3.3 / Direct3D-kompatibel), GDScript  
 Zielplattform (Priorität): **Windows 10 / Windows 11+ (64-Bit)**
 

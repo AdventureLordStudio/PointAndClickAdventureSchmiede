@@ -96,11 +96,12 @@ size_flags_vertical = 3
 theme_override_constants/separation = 6
 
 [node name="ToolsPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
-custom_minimum_size = Vector2(215, 0)
+custom_minimum_size = Vector2(265, 0)
 layout_mode = 2
 
 [node name="ToolsScroll" type="ScrollContainer" parent="RootVBox/MainHBox/ToolsPanel"]
 layout_mode = 2
+horizontal_scroll_mode = 0
 
 [node name="ToolsVBox" type="VBoxContainer" parent="RootVBox/MainHBox/ToolsPanel/ToolsScroll"]
 layout_mode = 2
@@ -165,7 +166,7 @@ size_flags_vertical = 3
 script = ExtResource("2_pc")
 
 [node name="RightPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
-custom_minimum_size = Vector2(275, 0)
+custom_minimum_size = Vector2(310, 0)
 layout_mode = 2
 
 [node name="RightVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightPanel"]

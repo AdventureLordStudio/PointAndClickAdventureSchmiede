@@ -28,14 +28,18 @@ extends Control
 @onready var verb_walk_edit: LineEdit = %VerbWalkEdit
 @onready var verb_take_edit: LineEdit = %VerbTakeEdit
 @onready var verb_use_edit: LineEdit = %VerbUseEdit
+@onready var verb_open_edit: LineEdit = %VerbOpenEdit
+@onready var verb_close_edit: LineEdit = %VerbCloseEdit
 @onready var verb_talk_edit: LineEdit = %VerbTalkEdit
 @onready var verb_look_edit: LineEdit = %VerbLookEdit
+@onready var enable_open_close_check: CheckBox = %EnableOpenCloseCheck
 
 @onready var title_font_option: OptionButton = %TitleFontOption
 @onready var dialog_font_option: OptionButton = %DialogFontOption
 @onready var dialog_font_size_spin: SpinBox = %DialogFontSizeSpin
 @onready var player_ui_font_option: OptionButton = %PlayerUiFontOption
 @onready var player_ui_font_size_spin: SpinBox = %PlayerUiFontSizeSpin
+@onready var dialog_pos_option: OptionButton = %DialogPositionOption
 @onready var import_font_btn: Button = %ImportFontButton
 @onready var font_catalog_info_label: Label = %FontCatalogInfoLabel
 @onready var title_font_preview_label: Label = %TitleFontPreviewLabel
@@ -63,6 +67,12 @@ func _ready() -> void:
 		cursor_action_option.add_item(str(cs["label"]))
 		cursor_action_option.set_item_metadata(idx, str(cs["id"]))
 
+	dialog_pos_option.clear()
+	for dp in UiStyleDocument.DIALOG_POSITIONS:
+		var idx := dialog_pos_option.item_count
+		dialog_pos_option.add_item(str(dp["label"]))
+		dialog_pos_option.set_item_metadata(idx, str(dp["id"]))
+
 	style_list.item_selected.connect(func(idx: int) -> void:
 		if _rebuilding or idx < 0:
 			return
@@ -85,13 +95,15 @@ func _ready() -> void:
 	dialog_font_size_spin.value_changed.connect(func(_v: float) -> void: _apply_changes())
 	player_ui_font_option.item_selected.connect(func(_i: int) -> void: _apply_changes())
 	player_ui_font_size_spin.value_changed.connect(func(_v: float) -> void: _apply_changes())
+	dialog_pos_option.item_selected.connect(func(_i: int) -> void: _apply_changes())
+	enable_open_close_check.toggled.connect(func(_v: bool) -> void: _apply_changes())
 	import_font_btn.pressed.connect(func() -> void: font_file_dialog.popup_centered(Vector2i(780, 520)))
 	font_file_dialog.file_selected.connect(_on_font_file_picked)
 
 	for picker in [inv_bg_picker, slot_fill_picker, slot_border_picker, outer_frame_picker, action_bg_picker, action_btn_picker, action_txt_picker, tt_bg_picker, tt_txt_picker]:
 		(picker as ColorPickerButton).color_changed.connect(func(_c: Color) -> void: _apply_changes())
 
-	for edit in [verb_walk_edit, verb_take_edit, verb_use_edit, verb_talk_edit, verb_look_edit]:
+	for edit in [verb_walk_edit, verb_take_edit, verb_use_edit, verb_open_edit, verb_close_edit, verb_talk_edit, verb_look_edit]:
 		(edit as LineEdit).text_changed.connect(func(_t: String) -> void: _apply_changes())
 
 	cursor_action_option.item_selected.connect(func(_i: int) -> void: _refresh_cursor_label())
@@ -172,6 +184,10 @@ func _refresh_detail() -> void:
 	dialog_font_size_spin.value = float(st.get("dialog_font_size", 22))
 	_select_option_by_meta(player_ui_font_option, str(st.get("ui_font_id", FontManager.DEFAULT_PLAYER_UI_FONT_ID)), FontManager.DEFAULT_PLAYER_UI_FONT_ID)
 	player_ui_font_size_spin.value = float(st.get("ui_font_size", 15))
+	_select_option_by_meta(dialog_pos_option, str(st.get("dialog_position_mode", "bottom")), "bottom")
+	enable_open_close_check.button_pressed = bool(st.get("enable_open_close_verbs", true))
+	verb_open_edit.editable = enable_open_close_check.button_pressed
+	verb_close_edit.editable = enable_open_close_check.button_pressed
 	_refresh_font_previews(st)
 
 	inv_bg_picker.color = Color.html(str(st.get("inventory_bg_color", "#0A0A0A")))
@@ -188,6 +204,8 @@ func _refresh_detail() -> void:
 	verb_walk_edit.text = str(vl.get("walk", "Gehe"))
 	verb_take_edit.text = str(vl.get("take", "Nimm"))
 	verb_use_edit.text = str(vl.get("use", "Benütze"))
+	verb_open_edit.text = str(vl.get("open", "Öffne"))
+	verb_close_edit.text = str(vl.get("close", "Schließe"))
 	verb_talk_edit.text = str(vl.get("talk", "Rede"))
 	verb_look_edit.text = str(vl.get("look", "Schaue"))
 
@@ -239,6 +257,11 @@ func _apply_changes() -> void:
 	if player_ui_font_option.selected >= 0:
 		st["ui_font_id"] = str(player_ui_font_option.get_item_metadata(player_ui_font_option.selected))
 	st["ui_font_size"] = int(player_ui_font_size_spin.value)
+	if dialog_pos_option.selected >= 0:
+		st["dialog_position_mode"] = str(dialog_pos_option.get_item_metadata(dialog_pos_option.selected))
+	st["enable_open_close_verbs"] = enable_open_close_check.button_pressed
+	verb_open_edit.editable = enable_open_close_check.button_pressed
+	verb_close_edit.editable = enable_open_close_check.button_pressed
 	_refresh_font_previews(st)
 
 	st["inventory_bg_color"] = "#" + inv_bg_picker.color.to_html(false)
@@ -254,6 +277,8 @@ func _apply_changes() -> void:
 		"walk": verb_walk_edit.text.strip_edges() if not verb_walk_edit.text.strip_edges().is_empty() else "Gehe",
 		"take": verb_take_edit.text.strip_edges() if not verb_take_edit.text.strip_edges().is_empty() else "Nimm",
 		"use": verb_use_edit.text.strip_edges() if not verb_use_edit.text.strip_edges().is_empty() else "Benütze",
+		"open": verb_open_edit.text.strip_edges() if not verb_open_edit.text.strip_edges().is_empty() else "Öffne",
+		"close": verb_close_edit.text.strip_edges() if not verb_close_edit.text.strip_edges().is_empty() else "Schließe",
 		"talk": verb_talk_edit.text.strip_edges() if not verb_talk_edit.text.strip_edges().is_empty() else "Rede",
 		"look": verb_look_edit.text.strip_edges() if not verb_look_edit.text.strip_edges().is_empty() else "Schaue",
 	}

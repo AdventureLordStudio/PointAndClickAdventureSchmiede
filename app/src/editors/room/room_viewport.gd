@@ -7,6 +7,7 @@ extends Control
 ## Hindernisse (Rot) sowie Live-A*-Testlauf mit Vordergrundüberdeckung.
 
 signal object_selected(obj_id: String)
+signal about_to_modify()
 signal room_modified()
 signal cursor_moved(stage_pos: Vector2)
 signal zoom_changed(zoom_factor: float)
@@ -45,6 +46,7 @@ var _scale_origin_size: Vector2 = Vector2.ONE
 var _hotspot_start: Vector2 = Vector2.ZERO
 var _hotspot_current: Vector2 = Vector2.ZERO
 var _active_polygon: PackedVector2Array = PackedVector2Array()
+var _dragging_vertex: Dictionary = {} # {key, poly_idx, vert_idx}
 var _mouse_stage_pos: Vector2 = Vector2.ZERO
 var _pan_start_mouse: Vector2 = Vector2.ZERO
 var _pan_start_offset: Vector2 = Vector2.ZERO
@@ -71,6 +73,7 @@ func load_room(room: Dictionary, proj_dir: String, fallback_res: Vector2, p_aspe
 	aspect_mode = p_aspect_mode
 	selected_object_id = ""
 	_active_polygon = PackedVector2Array()
+	_dragging_vertex.clear()
 	_texture_cache.clear()
 	rebuild_navigation()
 	_reset_test_character()
@@ -94,6 +97,16 @@ func rebuild_navigation() -> void:
 func cancel_active_polygon() -> void:
 	_active_polygon = PackedVector2Array()
 	queue_redraw()
+
+
+func undo_last_polygon_point() -> bool:
+	## Entfernt beim Zeichnen einer Laufbereichs-/Hindernis-Fläche gezielt nur den letzten gesetzten Punkt!
+	if _active_polygon.is_empty():
+		return false
+	_active_polygon.remove_at(_active_polygon.size() - 1)
+	navigation_feedback.emit("Letzten Wegpunkt entfernt (%d Punkte verbleiben)." % _active_polygon.size())
+	queue_redraw()
+	return true
 
 
 func invalidate_textures() -> void:
@@ -135,6 +148,53 @@ func _reset_test_character() -> void:
 	test_mover.set_start_position(start_pos, "front")
 
 
+func _find_vertex_at_screen_pos(screen_pos: Vector2) -> Dictionary:
+	if not show_navigation:
+		return {}
+	var keys := ["obstacle_polygons", "walkable_polygons"]
+	for key in keys:
+		var list: Variant = room_data.get(key, [])
+		if typeof(list) != TYPE_ARRAY:
+			continue
+		for pi in range((list as Array).size()):
+			var entry: Variant = list[pi]
+			var raw_pts: Variant = entry.get("points", []) if typeof(entry) == TYPE_DICTIONARY else entry
+			if typeof(raw_pts) != TYPE_ARRAY:
+				continue
+			for vi in range((raw_pts as Array).size()):
+				var p: Variant = raw_pts[vi]
+				if typeof(p) == TYPE_ARRAY and (p as Array).size() >= 2:
+					var sp := stage_to_screen(Vector2(float(p[0]), float(p[1])))
+					if screen_pos.distance_to(sp) <= 10.0:
+						return {"key": key, "poly_idx": pi, "vert_idx": vi}
+	return {}
+
+
+func _find_edge_at_screen_pos(screen_pos: Vector2) -> Dictionary:
+	if not show_navigation:
+		return {}
+	var keys := ["obstacle_polygons", "walkable_polygons"]
+	for key in keys:
+		var list: Variant = room_data.get(key, [])
+		if typeof(list) != TYPE_ARRAY:
+			continue
+		for pi in range((list as Array).size()):
+			var entry: Variant = list[pi]
+			var raw_pts: Variant = entry.get("points", []) if typeof(entry) == TYPE_DICTIONARY else entry
+			if typeof(raw_pts) != TYPE_ARRAY or (raw_pts as Array).size() < 3:
+				continue
+			var n := (raw_pts as Array).size()
+			for vi in range(n):
+				var p0: Array = raw_pts[vi]
+				var p1: Array = raw_pts[(vi + 1) % n]
+				var a := stage_to_screen(Vector2(float(p0[0]), float(p0[1])))
+				var b := stage_to_screen(Vector2(float(p1[0]), float(p1[1])))
+				var closest := Geometry2D.get_closest_point_to_segment(screen_pos, a, b)
+				if screen_pos.distance_to(closest) <= 7.0:
+					return {"key": key, "poly_idx": pi, "after_idx": vi}
+	return {}
+
+
 func _gui_input(event: InputEvent) -> void:
 	if room_data.is_empty():
 		return
@@ -156,8 +216,19 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 			return
 		if mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
-			if edit_mode in [EditMode.DRAW_WALKABLE, EditMode.DRAW_OBSTACLE]:
+			if edit_mode in [EditMode.DRAW_WALKABLE, EditMode.DRAW_OBSTACLE] and not _active_polygon.is_empty():
 				_finish_polygon()
+				accept_event()
+				return
+			# Rechtsklick auf einen bestehenden Wegpunkt entfernt gezielt nur diesen EINEN Punkt!
+			var hit_v := _find_vertex_at_screen_pos(mb.position)
+			if not hit_v.is_empty():
+				about_to_modify.emit()
+				if RoomDocument.remove_polygon_vertex(room_data, str(hit_v["key"]), int(hit_v["poly_idx"]), int(hit_v["vert_idx"])):
+					rebuild_navigation()
+					room_modified.emit()
+					navigation_feedback.emit("Einzelnen Wegpunkt entfernt (Strg+Z macht es rückgängig).")
+					queue_redraw()
 				accept_event()
 				return
 		if mb.button_index == MOUSE_BUTTON_LEFT:
@@ -178,7 +249,19 @@ func _gui_input(event: InputEvent) -> void:
 		var sp := screen_to_stage(mm.position)
 		_mouse_stage_pos = sp
 		cursor_moved.emit(sp)
-		if _is_dragging_obj and not selected_object_id.is_empty():
+		if not _dragging_vertex.is_empty():
+			var clamped_v := Vector2(clampf(sp.x, 0.0, stage_size.x), clampf(sp.y, 0.0, stage_size.y))
+			RoomDocument.move_polygon_vertex(
+				room_data,
+				str(_dragging_vertex["key"]),
+				int(_dragging_vertex["poly_idx"]),
+				int(_dragging_vertex["vert_idx"]),
+				clamped_v
+			)
+			rebuild_navigation()
+			room_modified.emit()
+			queue_redraw()
+		elif _is_dragging_obj and not selected_object_id.is_empty():
 			RoomDocument.move_object(room_data, selected_object_id, sp - _drag_offset)
 			room_modified.emit()
 			queue_redraw()
@@ -212,12 +295,32 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 		return
 
 	if edit_mode in [EditMode.DRAW_WALKABLE, EditMode.DRAW_OBSTACLE]:
+		if _active_polygon.is_empty():
+			# Bestehenden Wegpunkt greifen & verschieben!
+			var hit_v := _find_vertex_at_screen_pos(screen_pos)
+			if not hit_v.is_empty():
+				about_to_modify.emit()
+				_dragging_vertex = hit_v
+				navigation_feedback.emit("Wegpunkt wird verschoben (Rechtsklick auf Punkt löscht ihn).")
+				return
+			# Doppelklick auf eine Kante fügt einen neuen Wegpunkt dazwischen ein!
+			if is_double_click:
+				var hit_e := _find_edge_at_screen_pos(screen_pos)
+				if not hit_e.is_empty():
+					about_to_modify.emit()
+					var clamped_e := Vector2(clampf(stage_pos.x, 0.0, stage_size.x), clampf(stage_pos.y, 0.0, stage_size.y))
+					RoomDocument.insert_polygon_vertex(room_data, str(hit_e["key"]), int(hit_e["poly_idx"]), int(hit_e["after_idx"]), clamped_e)
+					rebuild_navigation()
+					room_modified.emit()
+					navigation_feedback.emit("Neuen Wegpunkt auf der Kante eingefügt.")
+					queue_redraw()
+					return
 		if is_double_click and _active_polygon.size() >= 3:
 			_finish_polygon()
 			return
 		var clamped := Vector2(clampf(stage_pos.x, 0.0, stage_size.x), clampf(stage_pos.y, 0.0, stage_size.y))
 		_active_polygon.append(clamped)
-		navigation_feedback.emit("Punkt %d gesetzt – Rechtsklick (oder Doppelklick) schließt die Fläche." % _active_polygon.size())
+		navigation_feedback.emit("Punkt %d gesetzt – Backspace entfernt letzten Punkt, Rechtsklick schließt die Fläche." % _active_polygon.size())
 		queue_redraw()
 		return
 
@@ -234,9 +337,18 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 			var bounds := _get_object_stage_rect(sel)
 			var handle_screen := stage_to_screen(bounds.end)
 			if screen_pos.distance_to(handle_screen) <= 12.0:
+				about_to_modify.emit()
 				_is_scaling_obj = true
 				_scale_origin_size = _get_object_base_size(sel)
 				return
+
+	# Auch im Auswählen-Modus: bestehenden Wegpunkt greifen & verschieben!
+	var hit_v_sel := _find_vertex_at_screen_pos(screen_pos)
+	if not hit_v_sel.is_empty():
+		about_to_modify.emit()
+		_dragging_vertex = hit_v_sel
+		navigation_feedback.emit("Wegpunkt wird verschoben (Rechtsklick auf Punkt löscht ihn).")
+		return
 
 	var sorted := RoomDocument.get_objects_sorted(room_data)
 	var hit_id := ""
@@ -253,16 +365,22 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 	object_selected.emit(selected_object_id)
 	if not selected_object_id.is_empty():
 		var hit_obj := RoomDocument.find_object(room_data, selected_object_id)
+		about_to_modify.emit()
 		_is_dragging_obj = true
 		_drag_offset = stage_pos - RoomDocument.get_object_position(hit_obj)
 	queue_redraw()
 
 
 func _on_left_up(stage_pos: Vector2) -> void:
+	if not _dragging_vertex.is_empty():
+		_dragging_vertex.clear()
+		rebuild_navigation()
+		navigation_feedback.emit("Wegpunkt angepasst.")
 	if _is_drawing_hotspot:
 		_is_drawing_hotspot = false
 		var r := Rect2(_hotspot_start, stage_pos - _hotspot_start).abs()
 		if r.size.x >= 8.0 and r.size.y >= 8.0:
+			about_to_modify.emit()
 			if selected_object_id.is_empty():
 				var created := RoomDocument.add_object(
 					room_data,
@@ -289,12 +407,13 @@ func _finish_polygon() -> void:
 		_active_polygon = PackedVector2Array()
 		queue_redraw()
 		return
+	about_to_modify.emit()
 	if edit_mode == EditMode.DRAW_WALKABLE:
 		RoomDocument.add_walkable_polygon(room_data, _active_polygon, "Laufbereich")
-		navigation_feedback.emit("Begehbarer Laufbereich gespeichert (%d Punkte)." % _active_polygon.size())
+		navigation_feedback.emit("Begehbarer Laufbereich gespeichert (%d Punkte). Ziehe Punkte zum Ändern oder Rechtsklick zum Entfernen." % _active_polygon.size())
 	elif edit_mode == EditMode.DRAW_OBSTACLE:
 		RoomDocument.add_obstacle_polygon(room_data, _active_polygon, "Hindernis")
-		navigation_feedback.emit("Hindernis-Sperrfläche gespeichert (%d Punkte)." % _active_polygon.size())
+		navigation_feedback.emit("Hindernis-Sperrfläche gespeichert (%d Punkte). Ziehe Punkte zum Ändern oder Rechtsklick zum Entfernen." % _active_polygon.size())
 	_active_polygon = PackedVector2Array()
 	rebuild_navigation()
 	room_modified.emit()
@@ -492,3 +611,6 @@ func _draw_polygon_list(raw_list: Variant, fill_col: Color, border_col: Color) -
 			var closed := screen_pts.duplicate()
 			closed.append(screen_pts[0])
 			draw_polyline(closed, border_col, 2.0)
+			for sp in screen_pts:
+				draw_circle(sp, 5.5, border_col)
+				draw_circle(sp, 3.0, Color("#FFFFFF"))

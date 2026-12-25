@@ -34,24 +34,29 @@ func _draw() -> void:
 	draw_rect(action_rect, Color(0.15, 0.15, 0.15, 0.8), false, 1.5)
 
 	var vlabels: Dictionary = style_data.get("verb_labels", {})
-	var verbs := [
+	var show_oc := bool(style_data.get("enable_open_close_verbs", true))
+	var verbs: Array[String] = [
 		str(vlabels.get("walk", "Gehe")),
 		str(vlabels.get("take", "Nimm")),
 		str(vlabels.get("use", "Benütze")),
 		str(vlabels.get("talk", "Rede")),
 		str(vlabels.get("look", "Schaue")),
 	]
+	if show_oc:
+		verbs.append(str(vlabels.get("open", "Öffne")))
+		verbs.append(str(vlabels.get("close", "Schließe")))
+	var cols := 4 if show_oc else 3
 	var btn_bg := Color.html(str(style_data.get("action_button_bg_color", "#EFEFEF")))
 	var btn_fg := Color.html(str(style_data.get("action_button_text_color", "#181818")))
-	var bw := (action_w - 24.0) / 3.0
+	var bw := (action_w - 6.0 * float(cols + 1)) / float(cols)
 	var bh := (bar_h - 18.0) / 2.0
 	for i in range(verbs.size()):
-		var col := i % 3
-		var row := int(i / 3)
+		var col := i % cols
+		var row := int(i / cols)
 		var br := Rect2(action_rect.position.x + 6 + col * (bw + 6), action_rect.position.y + 6 + row * (bh + 6), bw, bh)
 		draw_rect(br, btn_bg, true)
 		draw_rect(br, Color(0.25, 0.25, 0.25, 0.7), false, 1.0)
-		draw_string(font, br.position + Vector2(6, bh * 0.65), verbs[i], HORIZONTAL_ALIGNMENT_LEFT, bw - 8, 11, btn_fg)
+		draw_string(font, br.position + Vector2(4, bh * 0.65), verbs[i], HORIZONTAL_ALIGNMENT_LEFT, bw - 6, 10, btn_fg)
 
 	# Inventar-Kasten rechts
 	var inv_x := action_rect.end.x + 10.0

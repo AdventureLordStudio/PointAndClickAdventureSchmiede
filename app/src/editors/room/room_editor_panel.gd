@@ -54,20 +54,28 @@ extends Control
 @onready var obj_hotspot_label: Label = %ObjHotspotLabel
 @onready var del_obj_btn: Button = %DelObjButton
 @onready var save_room_btn: Button = %SaveRoomButton
+@onready var undo_btn: Button = %RoomUndoButton
+@onready var redo_btn: Button = %RoomRedoButton
+@onready var pop_poly_btn: Button = %PopPolyPointButton
 @onready var feedback_label: Label = %FeedbackLabel
 @onready var image_file_dialog: FileDialog = %ImageFileDialog
+@onready var confirm_delete_dialog: ConfirmationDialog = %ConfirmDeleteDialog
 
 const LOGICAL_SIZE_PRESETS := [
 	{"id": "1024x768", "label": "1024 × 768 (4:3 Klassik)", "size": Vector2i(1024, 768)},
 	{"id": "1280x720", "label": "1280 × 720 (HD 16:9)", "size": Vector2i(1280, 720)},
 	{"id": "1920x1080", "label": "1920 × 1080 (Full HD 16:9)", "size": Vector2i(1920, 1080)},
 ]
+const MAX_UNDO_STEPS := 40
 
 var _active_room_id: String = ""
 var _selected_obj_id: String = ""
 var _import_intent: String = "background"
 var _updating_ui: bool = false
 var _available_char_ids: Array[String] = []
+var _undo_stack: Array[Dictionary] = []
+var _redo_stack: Array[Dictionary] = []
+var _pending_confirm_action: String = ""
 
 
 func _ready() -> void:
@@ -75,7 +83,7 @@ func _ready() -> void:
 	_populate_static_options()
 
 	add_room_btn.pressed.connect(_on_add_room)
-	del_room_btn.pressed.connect(_on_delete_room)
+	del_room_btn.pressed.connect(_request_delete_room)
 	load_bg_btn.pressed.connect(func() -> void: _open_image_picker("background"))
 	add_bg_variant_btn.pressed.connect(func() -> void: _open_image_picker("background_variant"))
 	del_bg_variant_btn.pressed.connect(_on_delete_bg_variant)
@@ -83,9 +91,14 @@ func _ready() -> void:
 	add_obj_state_img_btn.pressed.connect(func() -> void: _open_image_picker("object_state_image"))
 	add_hotspot_btn.pressed.connect(_on_add_hotspot_object)
 	place_char_btn.pressed.connect(_on_place_character)
-	clear_walk_btn.pressed.connect(_on_clear_walkable)
-	clear_obs_btn.pressed.connect(_on_clear_obstacles)
+	clear_walk_btn.pressed.connect(_request_clear_walkable)
+	clear_obs_btn.pressed.connect(_request_clear_obstacles)
 	image_file_dialog.file_selected.connect(_on_image_picked)
+	confirm_delete_dialog.confirmed.connect(_on_confirm_delete_accepted)
+
+	undo_btn.pressed.connect(undo_room_edit)
+	redo_btn.pressed.connect(redo_room_edit)
+	pop_poly_btn.pressed.connect(func() -> void: room_viewport.undo_last_polygon_point())
 
 	mode_select_btn.pressed.connect(func() -> void: _set_edit_mode(RoomViewport.EditMode.SELECT_MOVE))
 	mode_hotspot_btn.pressed.connect(func() -> void: _set_edit_mode(RoomViewport.EditMode.DRAW_HOTSPOT))
@@ -97,6 +110,7 @@ func _ready() -> void:
 	%ZoomFitButton.pressed.connect(func() -> void: room_viewport.fit_to_view())
 
 	room_viewport.object_selected.connect(_on_viewport_object_selected)
+	room_viewport.about_to_modify.connect(_push_undo_snapshot)
 	room_viewport.room_modified.connect(_on_viewport_room_modified)
 	room_viewport.cursor_moved.connect(func(p: Vector2) -> void: coord_label.text = "Raum-Position: %d × %d" % [int(p.x), int(p.y)])
 	room_viewport.zoom_changed.connect(func(z: float) -> void: zoom_label.text = "%d%%" % int(round(z * 100.0)))
@@ -120,10 +134,12 @@ func _ready() -> void:
 	z_index_spin.value_changed.connect(func(_v: float) -> void: _apply_object_props())
 	baseline_y_spin.value_changed.connect(func(_v: float) -> void: _apply_object_props())
 	z_front_btn.pressed.connect(func() -> void:
+		_push_undo_snapshot()
 		z_index_spin.value += 5
 		_apply_object_props()
 	)
 	z_back_btn.pressed.connect(func() -> void:
+		_push_undo_snapshot()
 		z_index_spin.value -= 5
 		_apply_object_props()
 	)
@@ -132,11 +148,76 @@ func _ready() -> void:
 		_apply_object_props()
 	)
 	obj_visible_check.toggled.connect(func(_v: bool) -> void: _apply_object_props())
-	del_obj_btn.pressed.connect(_on_delete_object)
+	del_obj_btn.pressed.connect(_request_delete_object)
 	save_room_btn.pressed.connect(func() -> void: ProjectManager.save_current_project())
 
 	_set_edit_mode(RoomViewport.EditMode.SELECT_MOVE)
 	refresh_from_project()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not ProjectManager.is_project_open:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.ctrl_pressed and event.keycode == KEY_Z:
+			undo_room_edit()
+			get_viewport().set_input_as_handled()
+		elif event.ctrl_pressed and event.keycode == KEY_Y:
+			redo_room_edit()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_BACKSPACE:
+			if room_viewport.undo_last_polygon_point():
+				get_viewport().set_input_as_handled()
+
+
+func _push_undo_snapshot() -> void:
+	var room := _get_active_room()
+	if room.is_empty():
+		return
+	_undo_stack.append(room.duplicate(true))
+	if _undo_stack.size() > MAX_UNDO_STEPS:
+		_undo_stack.remove_at(0)
+	_redo_stack.clear()
+	_update_undo_redo_buttons()
+
+
+func undo_room_edit() -> bool:
+	if _undo_stack.is_empty() or not ProjectManager.is_project_open:
+		return false
+	var rooms: Dictionary = ProjectManager.current_bundle.get("rooms", {})
+	if not rooms.has(_active_room_id):
+		return false
+	_redo_stack.append((rooms[_active_room_id] as Dictionary).duplicate(true))
+	var prev: Dictionary = _undo_stack.pop_back()
+	rooms[_active_room_id] = prev
+	ProjectManager.mark_dirty()
+	_load_active_room_into_view()
+	_update_undo_redo_buttons()
+	_set_feedback("↶ Letzte Änderung im Raum rückgängig gemacht.")
+	return true
+
+
+func redo_room_edit() -> bool:
+	if _redo_stack.is_empty() or not ProjectManager.is_project_open:
+		return false
+	var rooms: Dictionary = ProjectManager.current_bundle.get("rooms", {})
+	if not rooms.has(_active_room_id):
+		return false
+	_undo_stack.append((rooms[_active_room_id] as Dictionary).duplicate(true))
+	var nxt: Dictionary = _redo_stack.pop_back()
+	rooms[_active_room_id] = nxt
+	ProjectManager.mark_dirty()
+	_load_active_room_into_view()
+	_update_undo_redo_buttons()
+	_set_feedback("↷ Änderung im Raum wiederhergestellt.")
+	return true
+
+
+func _update_undo_redo_buttons() -> void:
+	if undo_btn != null:
+		undo_btn.disabled = _undo_stack.is_empty()
+	if redo_btn != null:
+		redo_btn.disabled = _redo_stack.is_empty()
 
 
 func refresh_from_project() -> void:
@@ -148,7 +229,9 @@ func refresh_from_project() -> void:
 		_active_room_id = str(created["id"])
 	elif not rooms.has(_active_room_id):
 		_active_room_id = str(rooms.keys()[0])
-
+	_undo_stack.clear()
+	_redo_stack.clear()
+	_update_undo_redo_buttons()
 	_refresh_character_picker()
 	_rebuild_room_list()
 	_load_active_room_into_view()
@@ -358,6 +441,62 @@ func _on_add_room() -> void:
 	_set_feedback("Neuer Raum „%s“ angelegt." % created["name"])
 
 
+func _request_delete_room() -> void:
+	var room := _get_active_room()
+	if room.is_empty():
+		return
+	var rname := str(room.get("name", _active_room_id))
+	_pending_confirm_action = "delete_room"
+	confirm_delete_dialog.title = "Raum wirklich löschen?"
+	confirm_delete_dialog.dialog_text = "Möchtest du den Raum „%s“ wirklich dauerhaft aus dem Projekt löschen?\n(Alle Objekte und Laufbereiche in diesem Raum werden entfernt.)" % rname
+	confirm_delete_dialog.popup_centered()
+
+
+func _request_clear_walkable() -> void:
+	var room := _get_active_room()
+	if room.is_empty():
+		return
+	_pending_confirm_action = "clear_walkable"
+	confirm_delete_dialog.title = "Laufbereiche leeren?"
+	confirm_delete_dialog.dialog_text = "Alle begehbaren Laufbereiche (Grün) in diesem Raum entfernen?\n(Kann mit Strg+Z / Rückgängig wiederhergestellt werden.)"
+	confirm_delete_dialog.popup_centered()
+
+
+func _request_clear_obstacles() -> void:
+	var room := _get_active_room()
+	if room.is_empty():
+		return
+	_pending_confirm_action = "clear_obstacles"
+	confirm_delete_dialog.title = "Hindernisse leeren?"
+	confirm_delete_dialog.dialog_text = "Alle Hindernis-Sperrflächen (Rot) in diesem Raum entfernen?\n(Kann mit Strg+Z / Rückgängig wiederhergestellt werden.)"
+	confirm_delete_dialog.popup_centered()
+
+
+func _request_delete_object() -> void:
+	var room := _get_active_room()
+	var obj := RoomDocument.find_object(room, _selected_obj_id)
+	if obj.is_empty():
+		return
+	_pending_confirm_action = "delete_object"
+	confirm_delete_dialog.title = "Objekt entfernen?"
+	confirm_delete_dialog.dialog_text = "Möchtest du „%s“ wirklich aus diesem Raum entfernen?\n(Kann mit Strg+Z / Rückgängig wiederhergestellt werden.)" % str(obj.get("name", _selected_obj_id))
+	confirm_delete_dialog.popup_centered()
+
+
+func _on_confirm_delete_accepted() -> void:
+	var act := _pending_confirm_action
+	_pending_confirm_action = ""
+	match act:
+		"delete_room":
+			_on_delete_room()
+		"clear_walkable":
+			_on_clear_walkable()
+		"clear_obstacles":
+			_on_clear_obstacles()
+		"delete_object":
+			_on_delete_object()
+
+
 func _on_delete_room() -> void:
 	if RoomDocument.delete_room_from_bundle(ProjectManager.current_bundle, _active_room_id):
 		_active_room_id = ""
@@ -371,6 +510,7 @@ func _on_place_character() -> void:
 	var room := _get_active_room()
 	if room.is_empty() or _available_char_ids.is_empty():
 		return
+	_push_undo_snapshot()
 	var idx := clampi(place_char_option.selected, 0, _available_char_ids.size() - 1)
 	var cid := _available_char_ids[idx]
 	var ls := RoomDocument.get_logical_size(room)
@@ -384,22 +524,24 @@ func _on_clear_walkable() -> void:
 	var room := _get_active_room()
 	if room.is_empty():
 		return
+	_push_undo_snapshot()
 	RoomDocument.clear_walkable_polygons(room)
 	room_viewport.rebuild_navigation()
 	ProjectManager.mark_dirty()
 	room_viewport.queue_redraw()
-	_set_feedback("Laufbereiche zurückgesetzt (gesamter Raum begehbar).")
+	_set_feedback("Laufbereiche zurückgesetzt (gesamter Raum begehbar – Strg+Z stellt sie wieder her).")
 
 
 func _on_clear_obstacles() -> void:
 	var room := _get_active_room()
 	if room.is_empty():
 		return
+	_push_undo_snapshot()
 	RoomDocument.clear_obstacle_polygons(room)
 	room_viewport.rebuild_navigation()
 	ProjectManager.mark_dirty()
 	room_viewport.queue_redraw()
-	_set_feedback("Alle Hindernisse in diesem Raum entfernt.")
+	_set_feedback("Alle Hindernisse in diesem Raum entfernt (Strg+Z stellt sie wieder her).")
 
 
 func _open_image_picker(intent: String) -> void:
@@ -432,6 +574,7 @@ func _on_image_picked(file_path: String) -> void:
 			return
 		rel_path = str(imp["relative_path"])
 
+	_push_undo_snapshot()
 	if _import_intent == "background":
 		RoomDocument.set_background(room, rel_path)
 		ProjectManager.mark_dirty()
@@ -473,6 +616,7 @@ func _on_add_hotspot_object() -> void:
 	var room := _get_active_room()
 	if room.is_empty():
 		return
+	_push_undo_snapshot()
 	var obj := RoomDocument.add_object(room, "Interaktionsfläche", "", Vector2(400, 320), "hotspot", 30, 1.0, Vector2(180, 120))
 	_selected_obj_id = str(obj["id"])
 	room_viewport.selected_object_id = _selected_obj_id
@@ -503,6 +647,7 @@ func _on_logical_size_changed(index: int) -> void:
 	var room := _get_active_room()
 	if room.is_empty() or index < 0 or index >= LOGICAL_SIZE_PRESETS.size():
 		return
+	_push_undo_snapshot()
 	RoomDocument.set_logical_size(room, LOGICAL_SIZE_PRESETS[index]["size"])
 	ProjectManager.mark_dirty()
 	_load_active_room_into_view()
@@ -539,6 +684,9 @@ func _apply_object_props() -> void:
 
 func _on_delete_object() -> void:
 	var room := _get_active_room()
+	if room.is_empty():
+		return
+	_push_undo_snapshot()
 	if RoomDocument.remove_object(room, _selected_obj_id):
 		_selected_obj_id = ""
 		room_viewport.selected_object_id = ""
@@ -546,7 +694,7 @@ func _on_delete_object() -> void:
 		_rebuild_object_list()
 		_refresh_selected_object_ui()
 		room_viewport.queue_redraw()
-		_set_feedback("Objekt aus dem Raum entfernt.")
+		_set_feedback("Objekt aus dem Raum entfernt (Strg+Z stellt es wieder her).")
 
 
 func _on_viewport_object_selected(obj_id: String) -> void:

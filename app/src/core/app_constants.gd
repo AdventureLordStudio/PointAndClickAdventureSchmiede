@@ -1,8 +1,10 @@
 class_name AppConstants
 extends RefCounted
 
-const APP_TITLE := "Point&Click Adventure Schmiede 1.0"
-const APP_VERSION := "1.0.0"
+const APP_RELEASE := "V1.5"
+const APP_TITLE := "Point&Click Adventure Schmiede 1.0 Release V1.5"
+const APP_SHORT_TITLE := "Adventure Schmiede 1.0 · V1.5"
+const APP_VERSION := "1.5.0"
 const SCHEMA_VERSION := 1
 const PROJECT_FILENAME := "project.pnc.json"
 const DEFAULT_SAVE_SLOTS := 12

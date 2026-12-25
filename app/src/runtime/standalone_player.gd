@@ -29,6 +29,7 @@ extends Control
 @onready var save_menu_btn: Button = %OpenSaveMenuButton
 @onready var stage_view: AdventureStageView = %StandaloneStageView
 @onready var action_bar_panel: PanelContainer = %PActionBarPanel
+@onready var action_grid: GridContainer = %ActionGrid
 @onready var inv_frame_panel: PanelContainer = %PInventoryFramePanel
 @onready var inv_prev_btn: Button = %PInvPrevButton
 @onready var inv_next_btn: Button = %PInvNextButton
@@ -37,6 +38,8 @@ extends Control
 @onready var verb_look_btn: Button = %PVLookButton
 @onready var verb_take_btn: Button = %PVTakeButton
 @onready var verb_use_btn: Button = %PVUseButton
+@onready var verb_open_btn: Button = %PVOpenButton
+@onready var verb_close_btn: Button = %PVCloseButton
 @onready var verb_talk_btn: Button = %PVTalkButton
 @onready var next_dialog_btn: Button = %PNextDialogButton
 
@@ -86,6 +89,8 @@ func _ready() -> void:
 	verb_look_btn.pressed.connect(func() -> void: _set_verb("look"))
 	verb_take_btn.pressed.connect(func() -> void: _set_verb("take"))
 	verb_use_btn.pressed.connect(func() -> void: _set_verb("use"))
+	verb_open_btn.pressed.connect(func() -> void: _set_verb("open"))
+	verb_close_btn.pressed.connect(func() -> void: _set_verb("close"))
 	verb_talk_btn.pressed.connect(func() -> void: _set_verb("talk"))
 	next_dialog_btn.pressed.connect(_advance_dialog_line)
 	inv_prev_btn.pressed.connect(func() -> void:
@@ -97,6 +102,7 @@ func _ready() -> void:
 		_rebuild_inventory_slots()
 	)
 
+	stage_view.show_debug_hotspots = false
 	stage_view.bind_session(session)
 	stage_view.stage_clicked.connect(_on_stage_clicked)
 	session.state_changed.connect(_refresh_hud)
@@ -290,11 +296,20 @@ func _apply_active_ui_style() -> void:
 		game_title_label.remove_theme_font_override("font")
 
 	var vl: Dictionary = st.get("verb_labels", {})
+	var show_oc := bool(st.get("enable_open_close_verbs", true))
 	verb_walk_btn.text = str(vl.get("walk", "Gehe"))
 	verb_take_btn.text = str(vl.get("take", "Nimm"))
 	verb_use_btn.text = str(vl.get("use", "Benütze"))
+	verb_open_btn.text = str(vl.get("open", "Öffne"))
+	verb_close_btn.text = str(vl.get("close", "Schließe"))
 	verb_talk_btn.text = str(vl.get("talk", "Rede"))
 	verb_look_btn.text = str(vl.get("look", "Schaue"))
+	verb_open_btn.visible = show_oc
+	verb_close_btn.visible = show_oc
+	action_grid.columns = 4 if show_oc else 3
+	action_bar_panel.custom_minimum_size = Vector2(360 if show_oc else 290, 0)
+	if not show_oc and (_active_verb == "open" or _active_verb == "close"):
+		_set_verb("walk")
 
 	var action_sb := StyleBoxFlat.new()
 	action_sb.bg_color = Color.html(str(st.get("action_bar_bg_color", "#DCDCDC")))
@@ -307,10 +322,16 @@ func _apply_active_ui_style() -> void:
 	btn_sb.bg_color = Color.html(str(st.get("action_button_bg_color", "#EFEFEF")))
 	btn_sb.set_border_width_all(1)
 	btn_sb.border_color = Color(0.25, 0.25, 0.25)
+	var btn_pressed_sb := StyleBoxFlat.new()
+	btn_pressed_sb.bg_color = Color.html(str(st.get("outer_frame_color", "#E5A93B")))
+	btn_pressed_sb.set_border_width_all(2)
+	btn_pressed_sb.border_color = Color(0.1, 0.1, 0.1)
 	var btn_fg := Color.html(str(st.get("action_button_text_color", "#181818")))
-	for b in [verb_walk_btn, verb_look_btn, verb_take_btn, verb_use_btn, verb_talk_btn]:
+	for b in [verb_walk_btn, verb_look_btn, verb_take_btn, verb_use_btn, verb_open_btn, verb_close_btn, verb_talk_btn]:
 		(b as Button).add_theme_stylebox_override("normal", btn_sb)
+		(b as Button).add_theme_stylebox_override("pressed", btn_pressed_sb)
 		(b as Button).add_theme_color_override("font_color", btn_fg)
+		(b as Button).add_theme_color_override("font_pressed_color", Color(0.08, 0.08, 0.08))
 
 	var inv_sb := StyleBoxFlat.new()
 	inv_sb.bg_color = Color.html(str(st.get("inventory_bg_color", "#0A0A0A")))
@@ -325,6 +346,7 @@ func _apply_active_ui_style() -> void:
 
 func _rebuild_inventory_slots() -> void:
 	for c in inv_slots_hbox.get_children():
+		inv_slots_hbox.remove_child(c)
 		c.queue_free()
 	if loaded_bundle.is_empty():
 		return
@@ -340,22 +362,37 @@ func _rebuild_inventory_slots() -> void:
 	slot_sb.bg_color = Color.html(str(st.get("slot_fill_color", "#A66B4C")))
 	slot_sb.set_border_width_all(int(st.get("slot_border_width", 2)))
 	slot_sb.border_color = Color.html(str(st.get("slot_border_color", "#7A1818")))
+	var slot_sel_sb := StyleBoxFlat.new()
+	slot_sel_sb.bg_color = Color.html(str(st.get("slot_fill_color", "#A66B4C"))).lightened(0.22)
+	slot_sel_sb.set_border_width_all(int(st.get("slot_border_width", 2)) + 1)
+	slot_sel_sb.border_color = Color.html(str(st.get("outer_frame_color", "#E5A93B")))
 
 	for i in range(visible_slots):
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		btn.clip_text = true
+		btn.expand_icon = true
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.add_theme_stylebox_override("normal", slot_sb)
+		btn.add_theme_stylebox_override("pressed", slot_sel_sb)
 		var item_idx := _inv_page_offset + i
 		if item_idx < inv_ids.size():
 			var iid := str(inv_ids[item_idx])
 			var item := ItemDocument.find_item(loaded_bundle, iid)
-			btn.text = str(item.get("name", iid))
-			btn.tooltip_text = str(item.get("description", btn.text))
+			var icon_tex := GamePackage.load_texture_from_bundle(loaded_bundle, str(item.get("icon", item.get("scene_image", ""))))
+			if icon_tex != null:
+				btn.icon = icon_tex
+				btn.text = ""
+			else:
+				btn.text = str(item.get("name", iid))
+			btn.tooltip_text = "%s – %s" % [str(item.get("name", iid)), str(item.get("description", ""))]
 			btn.toggle_mode = true
 			btn.button_pressed = (iid == _selected_inv_item_id)
 			btn.pressed.connect(func() -> void:
-				_selected_inv_item_id = iid
+				_selected_inv_item_id = "" if _selected_inv_item_id == iid else iid
+				if not _selected_inv_item_id.is_empty():
+					_set_verb("use")
 				_rebuild_inventory_slots()
 			)
 		else:
@@ -367,15 +404,23 @@ func _rebuild_inventory_slots() -> void:
 func _on_stage_clicked(logical_pos: Vector2, hit_target_id: String, hit_kind: String) -> void:
 	if not session.is_active:
 		return
-	if _active_verb == "walk" or hit_target_id.is_empty():
+	if hit_target_id.is_empty():
 		session.click_walk_to(logical_pos)
+		return
+	var walk_pos := session.get_target_walk_position(hit_target_id, hit_kind, logical_pos)
+	if _active_verb == "walk":
+		if session.has_rule_for_target("walk", hit_target_id):
+			session.walk_and_perform_verb("walk", hit_target_id, walk_pos)
+		else:
+			session.click_walk_to(logical_pos)
+		_refresh_hud()
 		return
 	var trigger := _active_verb
 	var with_item := ""
 	if _active_verb == "use" and not _selected_inv_item_id.is_empty():
 		trigger = "use_item_on_npc" if hit_kind == "npc" else "use_item_on_object"
 		with_item = _selected_inv_item_id
-	session.perform_verb(trigger, hit_target_id, with_item)
+	session.walk_and_perform_verb(trigger, hit_target_id, walk_pos, with_item)
 	_refresh_hud()
 
 
@@ -452,7 +497,11 @@ func _set_verb(v: String) -> void:
 	verb_look_btn.button_pressed = (v == "look")
 	verb_take_btn.button_pressed = (v == "take")
 	verb_use_btn.button_pressed = (v == "use")
+	verb_open_btn.button_pressed = (v == "open")
+	verb_close_btn.button_pressed = (v == "close")
 	verb_talk_btn.button_pressed = (v == "talk")
+	if v != "use":
+		_selected_inv_item_id = ""
 	if not loaded_bundle.is_empty():
 		UiStyleDocument.apply_cursor_for_verb(loaded_bundle, v)
 
@@ -463,7 +512,7 @@ func _refresh_hud() -> void:
 	var rname := str(session.get_current_room().get("name", ""))
 	room_title_label.text = "%s – %s" % [str(loaded_bundle.get("config", {}).get("title", "")), rname]
 	var locked := ActionLockManager.is_locked()
-	for b in [verb_walk_btn, verb_look_btn, verb_take_btn, verb_use_btn, verb_talk_btn]:
+	for b in [verb_walk_btn, verb_look_btn, verb_take_btn, verb_use_btn, verb_open_btn, verb_close_btn, verb_talk_btn]:
 		(b as Button).disabled = locked
 	next_dialog_btn.disabled = not session.dialog_runner.is_active
 	_rebuild_inventory_slots()

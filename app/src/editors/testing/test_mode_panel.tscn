@@ -19,18 +19,19 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 12
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
 
-[node name="Columns" type="HBoxContainer" parent="RootMargin"]
+[node name="Columns" type="HSplitContainer" parent="RootMargin"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 
 [node name="LeftScroll" type="ScrollContainer" parent="RootMargin/Columns"]
-custom_minimum_size = Vector2(335, 0)
+custom_minimum_size = Vector2(395, 0)
 layout_mode = 2
+horizontal_scroll_mode = 0
 
 [node name="LeftVBox" type="VBoxContainer" parent="RootMargin/Columns/LeftScroll"]
 layout_mode = 2
@@ -56,6 +57,7 @@ text = "Kapitel direkt starten:"
 [node name="TestChapterOption" type="OptionButton" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+clip_text = true
 
 [node name="RoomLbl" type="Label" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox"]
 layout_mode = 2
@@ -64,6 +66,7 @@ text = "Bestimmten Raum direkt öffnen:"
 [node name="TestRoomOption" type="OptionButton" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+clip_text = true
 
 [node name="SkipPrologCheck" type="CheckBox" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox"]
 unique_name_in_owner = true
@@ -80,7 +83,8 @@ text = "Epilog überspringen"
 unique_name_in_owner = true
 layout_mode = 2
 button_pressed = true
-text = "Auto-Save bei jedem Raumwechsel / Ereignis"
+text = "Auto-Save bei Raumwechsel / Ereignis"
+autowrap_mode = 2
 
 [node name="InvLbl" type="Label" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox"]
 layout_mode = 2
@@ -120,7 +124,7 @@ text = "Test-Schnellspeicher & Auto-Saves"
 [node name="SnapshotLabelEdit" type="LineEdit" parent="RootMargin/Columns/LeftScroll/LeftVBox/SnapCard/SnapVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-placeholder_text = "Name (z. B. Vor Kristallrätsel)"
+placeholder_text = "Name (z. B. Vor Fackel-Rätsel)"
 
 [node name="QuickSaveButton" type="Button" parent="RootMargin/Columns/LeftScroll/LeftVBox/SnapCard/SnapVBox"]
 unique_name_in_owner = true
@@ -129,7 +133,7 @@ text = "📸 Jetzt Schnellspeichern (jederzeit)"
 
 [node name="SnapshotList" type="ItemList" parent="RootMargin/Columns/LeftScroll/LeftVBox/SnapCard/SnapVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 120)
+custom_minimum_size = Vector2(0, 110)
 layout_mode = 2
 
 [node name="SnapBtns" type="HBoxContainer" parent="RootMargin/Columns/LeftScroll/LeftVBox/SnapCard/SnapVBox"]
@@ -161,7 +165,7 @@ text = "12 Spieler-Speicherplätze"
 
 [node name="SaveSlotList" type="ItemList" parent="RootMargin/Columns/LeftScroll/LeftVBox/SlotsCard/SlotsVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 140)
+custom_minimum_size = Vector2(0, 130)
 layout_mode = 2
 
 [node name="SlotBtns" type="HBoxContainer" parent="RootMargin/Columns/LeftScroll/LeftVBox/SlotsCard/SlotsVBox"]
@@ -184,17 +188,25 @@ text = "Platz laden"
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="StatusRow" type="HBoxContainer" parent="RootMargin/Columns/RightVBox"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 
 [node name="PhaseStatusLabel" type="Label" parent="RootMargin/Columns/RightVBox/StatusRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+clip_text = true
 text = "Testmodus inaktiv"
+
+[node name="ShowHotspotsDebugCheck" type="CheckBox" parent="RootMargin/Columns/RightVBox/StatusRow"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = false
+text = "Hotspots anzeigen (Debug)"
+tooltip_text = "Im echten Spiel & im AdventurePlayer sind Aktionsflächen immer unsichtbar. Nur zum Überprüfen kurz einschalten."
 
 [node name="LockStatusLabel" type="Label" parent="RootMargin/Columns/RightVBox/StatusRow"]
 unique_name_in_owner = true
@@ -208,70 +220,118 @@ size_flags_horizontal = 3
 size_flags_vertical = 3
 script = ExtResource("2_stage")
 
-[node name="VerbBar" type="HBoxContainer" parent="RootMargin/Columns/RightVBox"]
+[node name="TGameBar" type="HBoxContainer" parent="RootMargin/Columns/RightVBox"]
+custom_minimum_size = Vector2(0, 96)
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="VerbWalkButton" type="Button" parent="RootMargin/Columns/RightVBox/VerbBar"]
+[node name="TActionBarPanel" type="PanelContainer" parent="RootMargin/Columns/RightVBox/TGameBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+
+[node name="TActionGrid" type="GridContainer" parent="RootMargin/Columns/RightVBox/TGameBar/TActionBarPanel"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+columns = 4
+
+[node name="TVWalkButton" type="Button" parent="RootMargin/Columns/RightVBox/TGameBar/TActionBarPanel/TActionGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 toggle_mode = true
-text = "Gehen"
+text = "Gehe"
 
-[node name="VerbLookButton" type="Button" parent="RootMargin/Columns/RightVBox/VerbBar"]
+[node name="TVTakeButton" type="Button" parent="RootMargin/Columns/RightVBox/TGameBar/TActionBarPanel/TActionGrid"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 toggle_mode = true
-text = "Schauen"
+text = "Nimm"
 
-[node name="VerbTakeButton" type="Button" parent="RootMargin/Columns/RightVBox/VerbBar"]
+[node name="TVUseButton" type="Button" parent="RootMargin/Columns/RightVBox/TGameBar/TActionBarPanel/TActionGrid"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 toggle_mode = true
-text = "Nehmen"
+text = "Benütze"
 
-[node name="VerbUseButton" type="Button" parent="RootMargin/Columns/RightVBox/VerbBar"]
+[node name="TVOpenButton" type="Button" parent="RootMargin/Columns/RightVBox/TGameBar/TActionBarPanel/TActionGrid"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 toggle_mode = true
-text = "Benutzen"
+text = "Öffne"
 
-[node name="VerbTalkButton" type="Button" parent="RootMargin/Columns/RightVBox/VerbBar"]
+[node name="TVTalkButton" type="Button" parent="RootMargin/Columns/RightVBox/TGameBar/TActionBarPanel/TActionGrid"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 toggle_mode = true
-text = "Reden"
+text = "Rede"
 
-[node name="VSep" type="VSeparator" parent="RootMargin/Columns/RightVBox/VerbBar"]
-layout_mode = 2
-
-[node name="NextDialogButton" type="Button" parent="RootMargin/Columns/RightVBox/VerbBar"]
+[node name="TVLookButton" type="Button" parent="RootMargin/Columns/RightVBox/TGameBar/TActionBarPanel/TActionGrid"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Dialog weiter ▶"
+size_flags_horizontal = 3
+size_flags_vertical = 3
+toggle_mode = true
+text = "Schaue"
 
-[node name="TriggerEpilogButton" type="Button" parent="RootMargin/Columns/RightVBox/VerbBar"]
+[node name="TVCloseButton" type="Button" parent="RootMargin/Columns/RightVBox/TGameBar/TActionBarPanel/TActionGrid"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Kapitel-Epilog testen"
+size_flags_horizontal = 3
+size_flags_vertical = 3
+toggle_mode = true
+text = "Schließe"
+
+[node name="NextDialogButton" type="Button" parent="RootMargin/Columns/RightVBox/TGameBar/TActionBarPanel/TActionGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+text = "Weiter ▶"
+
+[node name="TInventoryFramePanel" type="PanelContainer" parent="RootMargin/Columns/RightVBox/TGameBar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TInvHBox" type="HBoxContainer" parent="RootMargin/Columns/RightVBox/TGameBar/TInventoryFramePanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TInvPrevButton" type="Button" parent="RootMargin/Columns/RightVBox/TGameBar/TInventoryFramePanel/TInvHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(28, 0)
+layout_mode = 2
+text = "◀"
+
+[node name="TInvSlotsHBox" type="HBoxContainer" parent="RootMargin/Columns/RightVBox/TGameBar/TInventoryFramePanel/TInvHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 4
+
+[node name="TInvNextButton" type="Button" parent="RootMargin/Columns/RightVBox/TGameBar/TInventoryFramePanel/TInvHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(28, 0)
+layout_mode = 2
+text = "▶"
 
 [node name="BottomRow" type="HBoxContainer" parent="RootMargin/Columns/RightVBox"]
-custom_minimum_size = Vector2(0, 108)
+custom_minimum_size = Vector2(0, 74)
 layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="InvVBox" type="VBoxContainer" parent="RootMargin/Columns/RightVBox/BottomRow"]
-custom_minimum_size = Vector2(240, 0)
-layout_mode = 2
-
-[node name="InvHeader" type="Label" parent="RootMargin/Columns/RightVBox/BottomRow/InvVBox"]
-layout_mode = 2
-text = "Live-Inventar:"
-
-[node name="LiveInventoryList" type="ItemList" parent="RootMargin/Columns/RightVBox/BottomRow/InvVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
+theme_override_constants/separation = 8
 
 [node name="LogVBox" type="VBoxContainer" parent="RootMargin/Columns/RightVBox/BottomRow"]
 layout_mode = 2
@@ -279,6 +339,7 @@ size_flags_horizontal = 3
 
 [node name="LogHeader" type="Label" parent="RootMargin/Columns/RightVBox/BottomRow/LogVBox"]
 layout_mode = 2
+theme_override_font_sizes/font_size = 12
 text = "Test-Protokoll:"
 
 [node name="EventLogLabel" type="RichTextLabel" parent="RootMargin/Columns/RightVBox/BottomRow/LogVBox"]
@@ -286,3 +347,12 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 scroll_following = true
+
+[node name="ExtraVBox" type="VBoxContainer" parent="RootMargin/Columns/RightVBox/BottomRow"]
+layout_mode = 2
+alignment = 2
+
+[node name="TriggerEpilogButton" type="Button" parent="RootMargin/Columns/RightVBox/BottomRow/ExtraVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Kapitel-Epilog testen"

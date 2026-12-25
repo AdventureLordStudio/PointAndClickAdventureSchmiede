@@ -12,7 +12,15 @@ const CURSOR_SLOTS := [
 	{"id": "look", "label": "Aktion: Schauen (z. B. Schaue.cur)"},
 	{"id": "take", "label": "Aktion: Nehmen"},
 	{"id": "use", "label": "Aktion: Benutzen"},
+	{"id": "open", "label": "Aktion: Öffnen"},
+	{"id": "close", "label": "Aktion: Schließen"},
 	{"id": "talk", "label": "Aktion: Reden"},
+]
+
+const DIALOG_POSITIONS := [
+	{"id": "bottom", "label": "Unten, direkt oberhalb des Inventars (Klassisch – Empfohlen)"},
+	{"id": "top", "label": "Oben am oberen Szenenrand"},
+	{"id": "above_speaker", "label": "Über der sprechenden Figur (Sprechblase, immer im Bild)"},
 ]
 
 
@@ -71,8 +79,20 @@ static func ensure_style_defaults(st: Dictionary) -> Dictionary:
 		st["tooltip_text_color"] = "#111111"
 	if not st.has("tooltip_border_color"):
 		st["tooltip_border_color"] = "#222222"
+	if not st.has("enable_open_close_verbs"):
+		st["enable_open_close_verbs"] = true
+	if not st.has("dialog_position_mode"):
+		st["dialog_position_mode"] = "bottom"
 	if not st.has("verb_labels") or typeof(st["verb_labels"]) != TYPE_DICTIONARY:
-		st["verb_labels"] = {"walk": "Gehe", "take": "Nimm", "use": "Benütze", "talk": "Rede", "look": "Schaue"}
+		st["verb_labels"] = {}
+	var vl: Dictionary = st["verb_labels"]
+	if not vl.has("walk"): vl["walk"] = "Gehe"
+	if not vl.has("take"): vl["take"] = "Nimm"
+	if not vl.has("use"): vl["use"] = "Benütze"
+	if not vl.has("open"): vl["open"] = "Öffne"
+	if not vl.has("close"): vl["close"] = "Schließe"
+	if not vl.has("talk"): vl["talk"] = "Rede"
+	if not vl.has("look"): vl["look"] = "Schaue"
 	if not st.has("title_font_id"):
 		st["title_font_id"] = FontManager.DEFAULT_TITLE_FONT_ID
 	if not st.has("dialog_font_id"):
@@ -84,7 +104,11 @@ static func ensure_style_defaults(st: Dictionary) -> Dictionary:
 	if not st.has("ui_font_size"):
 		st["ui_font_size"] = 15
 	if not st.has("cursors") or typeof(st["cursors"]) != TYPE_DICTIONARY:
-		st["cursors"] = {"default": "", "walk": "", "look": "", "take": "", "use": "", "talk": ""}
+		st["cursors"] = {}
+	var cur: Dictionary = st["cursors"]
+	for k in ["default", "walk", "look", "take", "use", "open", "close", "talk"]:
+		if not cur.has(k):
+			cur[k] = ""
 	return st
 
 

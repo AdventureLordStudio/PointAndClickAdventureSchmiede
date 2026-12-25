@@ -263,6 +263,50 @@ static func clear_obstacle_polygons(room: Dictionary) -> void:
 	room["obstacle_polygons"] = []
 
 
+static func _get_polygon_points_array(entry: Variant) -> Array:
+	if typeof(entry) == TYPE_DICTIONARY and typeof(entry.get("points", null)) == TYPE_ARRAY:
+		return entry["points"]
+	if typeof(entry) == TYPE_ARRAY:
+		return entry
+	return []
+
+
+static func move_polygon_vertex(room: Dictionary, key: String, poly_idx: int, vert_idx: int, new_pos: Vector2) -> bool:
+	var list: Variant = room.get(key, [])
+	if typeof(list) != TYPE_ARRAY or poly_idx < 0 or poly_idx >= (list as Array).size():
+		return false
+	var pts := _get_polygon_points_array(list[poly_idx])
+	if vert_idx < 0 or vert_idx >= pts.size():
+		return false
+	pts[vert_idx] = [roundf(new_pos.x), roundf(new_pos.y)]
+	return true
+
+
+static func remove_polygon_vertex(room: Dictionary, key: String, poly_idx: int, vert_idx: int) -> bool:
+	var list: Variant = room.get(key, [])
+	if typeof(list) != TYPE_ARRAY or poly_idx < 0 or poly_idx >= (list as Array).size():
+		return false
+	var pts := _get_polygon_points_array(list[poly_idx])
+	if vert_idx < 0 or vert_idx >= pts.size():
+		return false
+	pts.remove_at(vert_idx)
+	if pts.size() < 3:
+		(list as Array).remove_at(poly_idx)
+	return true
+
+
+static func insert_polygon_vertex(room: Dictionary, key: String, poly_idx: int, after_idx: int, new_pos: Vector2) -> bool:
+	var list: Variant = room.get(key, [])
+	if typeof(list) != TYPE_ARRAY or poly_idx < 0 or poly_idx >= (list as Array).size():
+		return false
+	var pts := _get_polygon_points_array(list[poly_idx])
+	if pts.size() < 3:
+		return false
+	var insert_at := clampi(after_idx + 1, 0, pts.size())
+	pts.insert(insert_at, [roundf(new_pos.x), roundf(new_pos.y)])
+	return true
+
+
 static func place_character_in_room(room: Dictionary, character_id: String, foot_pos: Vector2, facing: String = "front") -> Dictionary:
 	if not room.has("placed_characters") or typeof(room["placed_characters"]) != TYPE_ARRAY:
 		room["placed_characters"] = []

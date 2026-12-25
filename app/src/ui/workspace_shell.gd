@@ -5,6 +5,8 @@ extends Control
 signal back_to_start_requested()
 signal open_editor_settings_requested()
 
+@onready var app_badge: Label = %AppBadge
+@onready var sidebar_panel: PanelContainer = %SidebarPanel
 @onready var project_title_label: Label = %ProjectTitleLabel
 @onready var dirty_badge_label: Label = %DirtyBadgeLabel
 @onready var editor_settings_top_button: Button = %EditorSettingsTopButton
@@ -37,6 +39,7 @@ var _max_backups: int = 5
 
 
 func _ready() -> void:
+	app_badge.text = AppConstants.APP_SHORT_TITLE
 	AppTheme.style_primary_button(save_button)
 	editor_settings_top_button.pressed.connect(func() -> void: open_editor_settings_requested.emit())
 	save_button.pressed.connect(_on_save_pressed)
@@ -61,6 +64,9 @@ func _ready() -> void:
 func apply_autosave_settings(settings: Dictionary) -> void:
 	_autosave_minutes = clampi(int(settings.get("autosave_interval_minutes", 3)), 0, 60)
 	_max_backups = clampi(int(settings.get("max_project_backups", 5)), 1, 20)
+	var fsize := clampi(int(settings.get("editor_font_size", 15)), MakerSettings.MIN_FONT_SIZE, MakerSettings.MAX_FONT_SIZE)
+	if sidebar_panel != null:
+		sidebar_panel.custom_minimum_size.x = float(maxi(270, int(roundf(float(fsize) * 18.5))))
 	if autosave_timer == null:
 		return
 	if _autosave_minutes <= 0:

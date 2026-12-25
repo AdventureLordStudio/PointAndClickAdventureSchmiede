@@ -84,6 +84,27 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Einpassen"
 
+[node name="Sep2" type="VSeparator" parent="RootVBox/TopBar/TopHBox"]
+layout_mode = 2
+
+[node name="RoomUndoButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "↶ Rückgängig"
+
+[node name="RoomRedoButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "↷ Wiederholen"
+
+[node name="PopPolyPointButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Entfernt beim Zeichnen einer Laufbereichs- oder Hindernis-Fläche nur den letzten gesetzten Punkt"
+text = "↶ Letzten Punkt entfernen"
+
 [node name="Spacer" type="Control" parent="RootVBox/TopBar/TopHBox"]
 layout_mode = 2
 size_flags_horizontal = 3
@@ -102,10 +123,10 @@ text = "Speichern"
 [node name="MainHBox" type="HBoxContainer" parent="RootVBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 6
+theme_override_constants/separation = 8
 
 [node name="LeftPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
-custom_minimum_size = Vector2(255, 0)
+custom_minimum_size = Vector2(300, 0)
 layout_mode = 2
 
 [node name="LeftVBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel"]
@@ -135,6 +156,7 @@ text = "Löschen"
 [node name="RoomScroll" type="ScrollContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
 custom_minimum_size = Vector2(0, 110)
 layout_mode = 2
+horizontal_scroll_mode = 0
 
 [node name="RoomListBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/RoomScroll"]
 unique_name_in_owner = true
@@ -198,6 +220,7 @@ text = "Hindern. leeren"
 [node name="ObjectScroll" type="ScrollContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
 
 [node name="ObjectListBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/ObjectScroll"]
 unique_name_in_owner = true
@@ -213,11 +236,12 @@ size_flags_vertical = 3
 script = ExtResource("2_rv")
 
 [node name="RightPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
-custom_minimum_size = Vector2(290, 0)
+custom_minimum_size = Vector2(365, 0)
 layout_mode = 2
 
 [node name="RightScroll" type="ScrollContainer" parent="RootVBox/MainHBox/RightPanel"]
 layout_mode = 2
+horizontal_scroll_mode = 0
 
 [node name="RightVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll"]
 layout_mode = 2
@@ -533,3 +557,10 @@ file_mode = 0
 access = 2
 filters = PackedStringArray("*.png, *.bmp, *.cur, *.jpg, *.webp ; Grafik-Dateien")
 use_native_dialog = true
+
+[node name="ConfirmDeleteDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Löschen bestätigen"
+ok_button_text = "Ja, löschen"
+cancel_button_text = "Abbrechen"
+dialog_text = "Möchtest du diesen Eintrag wirklich löschen?"
