@@ -12,6 +12,8 @@ extends Control
 @onready var title_overlay: PanelContainer = %TitleOverlay
 @onready var game_title_label: Label = %GameTitleLabel
 @onready var game_desc_label: Label = %GameDescLabel
+@onready var open_pack_btn: Button = %OpenPackButton
+@onready var open_pack_dialog: FileDialog = %OpenPackDialog
 @onready var new_game_btn: Button = %NewGameButton
 @onready var open_load_btn: Button = %OpenLoadButton
 @onready var toggle_fs_btn: Button = %ToggleFullscreenButton
@@ -62,6 +64,9 @@ var _syncing_sliders: bool = false
 
 func _ready() -> void:
 	AppTheme.style_primary_button(new_game_btn)
+	AppTheme.style_primary_button(open_pack_btn)
+	open_pack_btn.pressed.connect(func() -> void: open_pack_dialog.popup_centered(Vector2i(820, 520)))
+	open_pack_dialog.file_selected.connect(_on_pack_file_selected)
 	new_game_btn.pressed.connect(_on_new_game)
 	open_load_btn.pressed.connect(func() -> void: _open_save_overlay(false))
 	toggle_fs_btn.pressed.connect(func() -> void: DisplaySettingsHelper.toggle_fullscreen(get_window()))
@@ -128,6 +133,28 @@ func _process(delta: float) -> void:
 var preload_stats: Dictionary = {}
 
 
+func enter_launcher_mode() -> void:
+	## Reiner Player-Startbildschirm, wenn AdventurePlayer.exe direkt ohne game_data.pncpack
+	## gestartet wird – öffnet NIEMALS den Maker-Editor!
+	loaded_bundle = {}
+	title_overlay.visible = true
+	play_container.visible = false
+	save_overlay.visible = false
+	open_pack_btn.visible = true
+	new_game_btn.visible = false
+	open_load_btn.visible = false
+	game_title_label.text = "AdventurePlayer"
+	game_desc_label.text = "Reiner Spiel-Player (ohne Editor).\nWähle eine gepackte Spiel-Datei (game_data.pncpack) oder eine Projektdatei (project.pnc.json), um dein Adventure zu spielen."
+	get_window().title = "AdventurePlayer – Point&Click Adventure Schmiede"
+
+
+func _on_pack_file_selected(file_path: String) -> void:
+	var target := file_path
+	if file_path.ends_with(AppConstants.PROJECT_FILENAME):
+		target = file_path.get_base_dir()
+	boot_from_game_dir(target)
+
+
 func boot_from_game_dir(game_dir_or_pack: String, custom_save_root: String = "") -> Dictionary:
 	var res: Dictionary
 	if game_dir_or_pack.to_lower().ends_with(".pncpack") and FileAccess.file_exists(game_dir_or_pack):
@@ -140,6 +167,9 @@ func boot_from_game_dir(game_dir_or_pack: String, custom_save_root: String = "")
 	if not res["ok"]:
 		game_title_label.text = "Spiel konnte nicht geladen werden"
 		game_desc_label.text = str(res["error"])
+		open_pack_btn.visible = true
+		new_game_btn.visible = false
+		open_load_btn.visible = false
 		_show_title_menu()
 		return res
 	loaded_bundle = res["bundle"]
@@ -155,6 +185,10 @@ func boot_from_game_dir(game_dir_or_pack: String, custom_save_root: String = "")
 	game_desc_label.text = str(loaded_bundle["config"].get("description", "Ein klassisches Point-and-Click-Adventure."))
 	get_window().title = game_title_label.text
 
+	open_pack_btn.visible = RuntimeBootstrap.is_player_only_binary() and RuntimeBootstrap.resolve_standalone_game_dir().is_empty()
+	new_game_btn.visible = true
+	open_load_btn.visible = true
+
 	_sync_volume_sliders_from_bundle()
 	_apply_active_ui_style()
 	_show_title_menu()
@@ -165,7 +199,8 @@ func _show_title_menu() -> void:
 	title_overlay.visible = true
 	play_container.visible = false
 	save_overlay.visible = false
-	_play_music_by_id(AudioAssetManager.resolve_music_id_for_phase(loaded_bundle, "title"))
+	if not loaded_bundle.is_empty():
+		_play_music_by_id(AudioAssetManager.resolve_music_id_for_phase(loaded_bundle, "title"))
 
 
 func _on_new_game() -> void:
@@ -244,6 +279,16 @@ func _apply_active_ui_style() -> void:
 	if loaded_bundle.is_empty():
 		return
 	var st := UiStyleDocument.get_active_style(loaded_bundle)
+	# Player-Oberflächen-Schriftart & -Größe sowie Titel-Schriftart anwenden (Update 1.4)
+	var ui_font := FontManager.load_font(str(st.get("ui_font_id", FontManager.DEFAULT_PLAYER_UI_FONT_ID)), loaded_bundle)
+	var ui_size := clampi(int(st.get("ui_font_size", 15)), 12, 24)
+	theme = AppTheme.build_theme(ui_size, ui_font)
+	var title_font := FontManager.load_font(str(st.get("title_font_id", FontManager.DEFAULT_TITLE_FONT_ID)), loaded_bundle)
+	if title_font != null:
+		game_title_label.add_theme_font_override("font", title_font)
+	else:
+		game_title_label.remove_theme_font_override("font")
+
 	var vl: Dictionary = st.get("verb_labels", {})
 	verb_walk_btn.text = str(vl.get("walk", "Gehe"))
 	verb_take_btn.text = str(vl.get("take", "Nimm"))

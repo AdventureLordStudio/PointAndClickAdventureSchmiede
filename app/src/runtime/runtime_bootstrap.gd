@@ -7,7 +7,16 @@ extends RefCounted
 ## als auch einen offenen `game_data/`-Ordner.
 
 
+static func is_player_only_binary() -> bool:
+	if OS.has_feature("standalone_player_only"):
+		return true
+	var exe_name := OS.get_executable_path().get_file().to_lower()
+	return exe_name.begins_with("adventureplayer")
+
+
 static func is_standalone_player_mode(args: PackedStringArray = OS.get_cmdline_args()) -> bool:
+	if is_player_only_binary():
+		return true
 	for arg in args:
 		if arg == "--player-mode" or arg.begins_with("--game-dir=") or arg.begins_with("--game-pack="):
 			return true

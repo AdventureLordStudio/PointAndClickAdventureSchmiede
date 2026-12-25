@@ -184,6 +184,13 @@ text = "Klassisches 2D-Point-and-Click-Adventure"
 horizontal_alignment = 1
 autowrap_mode = 2
 
+[node name="OpenPackButton" type="Button" parent="TitleOverlay/TitleVBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "📂 Adventure-Spiel öffnen (.pncpack / Projekt) …"
+
 [node name="NewGameButton" type="Button" parent="TitleOverlay/TitleVBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
@@ -259,6 +266,14 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 text = "Spiel beenden"
+
+[node name="OpenPackDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Adventure-Spiel auswählen (.pncpack oder project.pnc.json)"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.pncpack ; Gepacktes Adventure-Archiv", "*.pnc.json ; Adventure-Projektdatei")
+use_native_dialog = true
 
 [node name="SaveLoadOverlay" type="PanelContainer" parent="."]
 unique_name_in_owner = true

@@ -11,7 +11,7 @@ signal status_message(text: String, is_error: bool)
 var current_bundle: Dictionary = {}
 var is_project_open: bool = false
 var is_dirty: bool = false
-var recent_store_path: String = RecentProjects.DEFAULT_STORE_PATH
+var recent_store_path: String = ""
 
 
 func create_project(

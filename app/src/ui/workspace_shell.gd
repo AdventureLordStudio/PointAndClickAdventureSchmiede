@@ -3,9 +3,11 @@ extends Control
 ## Haupt-Arbeitsbereich der Point&Click Adventure Schmiede 1.0.
 
 signal back_to_start_requested()
+signal open_editor_settings_requested()
 
 @onready var project_title_label: Label = %ProjectTitleLabel
 @onready var dirty_badge_label: Label = %DirtyBadgeLabel
+@onready var editor_settings_top_button: Button = %EditorSettingsTopButton
 @onready var save_button: Button = %SaveButton
 @onready var close_button: Button = %CloseButton
 @onready var nav_list: VBoxContainer = %NavList
@@ -26,16 +28,21 @@ signal back_to_start_requested()
 @onready var placeholder_panel: ScrollContainer = %StagePlaceholderPanel
 @onready var status_label: Label = %StatusLabel
 @onready var unsaved_dialog: ConfirmationDialog = %UnsavedDialog
+@onready var autosave_timer: Timer = %AutoSaveTimer
 
 var _nav_buttons: Dictionary = {}
 var _active_section_id: String = "project"
+var _autosave_minutes: int = 3
+var _max_backups: int = 5
 
 
 func _ready() -> void:
 	AppTheme.style_primary_button(save_button)
+	editor_settings_top_button.pressed.connect(func() -> void: open_editor_settings_requested.emit())
 	save_button.pressed.connect(_on_save_pressed)
 	close_button.pressed.connect(_on_close_pressed)
 	unsaved_dialog.confirmed.connect(_close_without_saving)
+	autosave_timer.timeout.connect(_on_autosave_timeout)
 
 	paint_editor_panel.asset_saved_to_project.connect(func(rel_path: String) -> void:
 		_on_status_message("Grafik gespeichert (%s) – jetzt im Raumeditor verfügbar." % rel_path, false)
@@ -46,8 +53,22 @@ func _ready() -> void:
 	ProjectManager.project_dirty_changed.connect(_update_dirty_badge)
 	ProjectManager.status_message.connect(_on_status_message)
 
+	apply_autosave_settings(MakerSettings.load_settings())
 	_build_sidebar()
 	select_section("project")
+
+
+func apply_autosave_settings(settings: Dictionary) -> void:
+	_autosave_minutes = clampi(int(settings.get("autosave_interval_minutes", 3)), 0, 60)
+	_max_backups = clampi(int(settings.get("max_project_backups", 5)), 1, 20)
+	if autosave_timer == null:
+		return
+	if _autosave_minutes <= 0:
+		autosave_timer.stop()
+	else:
+		autosave_timer.wait_time = float(_autosave_minutes * 60)
+		if autosave_timer.is_stopped():
+			autosave_timer.start()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -165,9 +186,10 @@ func _build_sidebar() -> void:
 		var btn := Button.new()
 		btn.toggle_mode = true
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.custom_minimum_size = Vector2(0, 40)
-		var tag := "Aktiv" if bool(sec["ready"]) else "Stufe %d" % int(sec["stage"])
-		btn.text = "%s  [%s]" % [str(sec["title"]), tag]
+		btn.clip_text = true
+		btn.custom_minimum_size = Vector2(0, 38)
+		btn.text = str(sec["title"])
+		btn.tooltip_text = str(sec["title"])
 		var sec_id := str(sec["id"])
 		btn.pressed.connect(func() -> void: select_section(sec_id))
 		nav_list.add_child(btn)
@@ -177,7 +199,23 @@ func _build_sidebar() -> void:
 func _on_save_pressed() -> void:
 	if _active_section_id == "project":
 		overview_panel.apply_form_to_project()
-	ProjectManager.save_current_project()
+	var res := ProjectManager.save_current_project()
+	if bool(res.get("ok", false)):
+		var bres := ProjectRepository.create_project_backup(ProjectManager.current_bundle, _max_backups)
+		if bool(bres.get("ok", false)):
+			_on_status_message("✓ Projekt gespeichert & Sicherungskopie in _backups/ aktualisiert.", false)
+
+
+func _on_autosave_timeout() -> void:
+	if not visible or not ProjectManager.is_project_open or not ProjectManager.is_dirty:
+		return
+	if _active_section_id == "project":
+		overview_panel.apply_form_to_project()
+	var res := ProjectManager.save_current_project()
+	if bool(res.get("ok", false)):
+		ProjectRepository.create_project_backup(ProjectManager.current_bundle, _max_backups)
+		var now_t := Time.get_time_string_from_system().substr(0, 5)
+		_on_status_message("✓ Automatisches Speichern & Backup erstellt (%s Uhr)." % now_t, false)
 
 
 func _on_close_pressed() -> void:

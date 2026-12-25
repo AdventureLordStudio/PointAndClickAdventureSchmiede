@@ -5,10 +5,10 @@
 [node name="NewProjectDialog" type="Window"]
 title = "Neues Adventure erstellen"
 initial_position = 2
-size = Vector2i(720, 680)
+size = Vector2i(860, 560)
 visible = false
 transient = true
-min_size = Vector2i(580, 480)
+min_size = Vector2i(700, 480)
 script = ExtResource("1_dlg")
 
 [node name="BgPanel" type="PanelContainer" parent="."]
@@ -21,9 +21,9 @@ grow_vertical = 2
 
 [node name="OuterMargin" type="MarginContainer" parent="BgPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 20
+theme_override_constants/margin_left = 22
 theme_override_constants/margin_top = 18
-theme_override_constants/margin_right = 20
+theme_override_constants/margin_right = 22
 theme_override_constants/margin_bottom = 18
 
 [node name="RootVBox" type="VBoxContainer" parent="BgPanel/OuterMargin"]
@@ -38,79 +38,124 @@ horizontal_scroll_mode = 0
 [node name="VBox" type="VBoxContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 
 [node name="IntroLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
 layout_mode = 2
-text = "Gib einfach Name, Speicherort und gewünschte Darstellung an. Alles lässt sich später jederzeit ändern."
+theme_override_colors/font_color = Color(0.75, 0.80, 0.88, 1)
+text = "Gib einfach Name, Speicherort und Darstellung an. Alle Einstellungen lassen sich später jederzeit ändern."
 autowrap_mode = 2
 
-[node name="TitleLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+[node name="TopGrid" type="GridContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 8
+
+[node name="TitleCol" type="VBoxContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/TopGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="TitleLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/TopGrid/TitleCol"]
 layout_mode = 2
 text = "Name deines Adventures:"
 
-[node name="TitleInput" type="LineEdit" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+[node name="TitleInput" type="LineEdit" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/TopGrid/TitleCol"]
 unique_name_in_owner = true
 layout_mode = 2
 placeholder_text = "z. B. Flucht aus der finsteren Höhle"
 
-[node name="AuthorLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+[node name="AuthorCol" type="VBoxContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/TopGrid"]
 layout_mode = 2
-text = "Autor / Ersteller (optional):"
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
 
-[node name="AuthorInput" type="LineEdit" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+[node name="AuthorLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/TopGrid/AuthorCol"]
+layout_mode = 2
+text = "Autor / Studio (optional):"
+
+[node name="AuthorInput" type="LineEdit" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/TopGrid/AuthorCol"]
 unique_name_in_owner = true
 layout_mode = 2
 placeholder_text = "Dein Name oder Studio-Name"
 
-[node name="DirLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+[node name="DirBox" type="VBoxContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
 layout_mode = 2
-text = "Übergeordneter Speicherordner:"
+theme_override_constants/separation = 4
 
-[node name="DirRow" type="HBoxContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+[node name="DirLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/DirBox"]
+layout_mode = 2
+text = "Speicherordner (Standard: portabel direkt neben der .exe):"
+
+[node name="DirRow" type="HBoxContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/DirBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="BaseDirInput" type="LineEdit" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/DirRow"]
+[node name="BaseDirInput" type="LineEdit" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/DirBox/DirRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="BrowseButton" type="Button" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/DirRow"]
+[node name="BrowseButton" type="Button" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/DirBox/DirRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Ordner wählen …"
 
-[node name="FolderPreviewLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+[node name="FolderPreviewLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/DirBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+theme_override_font_sizes/font_size = 13
 text = "Projektordner:"
 autowrap_mode = 3
 
-[node name="ResLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+[node name="DisplayGrid" type="GridContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 8
+
+[node name="ResCol" type="VBoxContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/DisplayGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="ResLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/DisplayGrid/ResCol"]
 layout_mode = 2
 text = "Spielauflösung:"
 
-[node name="ResolutionOption" type="OptionButton" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+[node name="ResolutionOption" type="OptionButton" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/DisplayGrid/ResCol"]
 unique_name_in_owner = true
 layout_mode = 2
+clip_text = true
 
-[node name="AspectLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+[node name="ArtCol" type="VBoxContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/DisplayGrid"]
 layout_mode = 2
-text = "Darstellung & Schutz für 4:3-Bilder (z. B. 1024×768):"
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
 
-[node name="AspectOption" type="OptionButton" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="ArtLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+[node name="ArtLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/DisplayGrid/ArtCol"]
 layout_mode = 2
 text = "Bevorzugter Zeichenstil:"
 
-[node name="ArtStyleOption" type="OptionButton" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+[node name="ArtStyleOption" type="OptionButton" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/DisplayGrid/ArtCol"]
 unique_name_in_owner = true
 layout_mode = 2
+clip_text = true
+
+[node name="AspectBox" type="VBoxContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="AspectLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/AspectBox"]
+layout_mode = 2
+text = "Darstellung & Schutz für 4:3-Bilder (z. B. 1024×768):"
+
+[node name="AspectOption" type="OptionButton" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/AspectBox"]
+unique_name_in_owner = true
+layout_mode = 2
+clip_text = true
 
 [node name="ExtraOptionsCard" type="PanelContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
 unique_name_in_owner = true
@@ -118,14 +163,14 @@ layout_mode = 2
 
 [node name="ExtraMargin" type="MarginContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/ExtraOptionsCard"]
 layout_mode = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
 
 [node name="ExtraVBox" type="VBoxContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/ExtraOptionsCard/ExtraMargin"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="ExtraTitle" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/ExtraOptionsCard/ExtraMargin/ExtraVBox"]
 layout_mode = 2
@@ -149,7 +194,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
 theme_override_font_sizes/font_size = 13
-text = "Eigenes kleines Escape-Beispiel (rechtefrei): Spielfigur Lukas sitzt in einer dunklen Höhle mit einem flackernden Feuerzeug, sucht brennbares Höhlenöl für die Wandfackel und findet mit der brennenden Fackel den Ausgang."
+text = "Eigenes rechtefreies Escape-Beispiel: Lukas sitzt in einer dunklen Höhle mit flackerndem Feuerzeug, sucht Höhlenöl für die Wandfackel und findet mit der brennenden Fackel den Ausgang."
 autowrap_mode = 2
 
 [node name="ErrorLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox"]

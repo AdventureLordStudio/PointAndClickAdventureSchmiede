@@ -73,6 +73,10 @@ static func _pack_dir_recursive(
 		var rel := item if rel_prefix.is_empty() else (rel_prefix + "/" + item)
 		var abs_item := cur_dir.path_join(item)
 		if dir.current_is_dir():
+			if rel == "_backups" or item == "_backups":
+				stats["skipped"] = int(stats["skipped"]) + 1
+				item = dir.get_next()
+				continue
 			if exclude_test_snapshots and rel == "saves/test_snapshots":
 				stats["skipped"] = int(stats["skipped"]) + 1
 				item = dir.get_next()

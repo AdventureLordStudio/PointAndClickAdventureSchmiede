@@ -39,12 +39,12 @@ size_flags_horizontal = 3
 [node name="TitleLabel" type="Label" parent="RootMargin/MainVBox/HeaderHBox/TitleVBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
-text = "Spiel-Design, Inventar-Schablonen & Mauszeiger"
+text = "Spiel-Design, Schriften, Inventar-Schablonen & Mauszeiger"
 
 [node name="SubLabel" type="Label" parent="RootMargin/MainVBox/HeaderHBox/TitleVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
-text = "Lege mehrere eigene Inventar- & Aktionsleisten-Schablonen an (Fächeranzahl, Farben, Umrandung, Schwebetext) und ordne deine eigenen .cur-Mauszeiger (z. B. Schaue.cur) per Mausklick zu."
+text = "Wähle aus 42 lizenzfreien Schriften (Fantasy, Horror, Sci-Fi, Krimi, Cartoon, Retro & Player-UI) oder importiere eigene .ttf/.otf-Schriften, gestalte Inventar-Schablonen und ordne .cur-Mauszeiger zu."
 autowrap_mode = 2
 
 [node name="SaveStylesButton" type="Button" parent="RootMargin/MainVBox/HeaderHBox"]
@@ -168,6 +168,113 @@ min_value = 1.0
 max_value = 6.0
 value = 2.0
 layout_mode = 2
+
+[node name="FontsTitle" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Schriften für Titel, Dialoge & Player-Oberfläche (jederzeit änderbar):"
+
+[node name="FontsGrid" type="GridContainer" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 6
+
+[node name="TitleFontLbl" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/FontsGrid"]
+layout_mode = 2
+text = "Titel- & Überschrift-Schrift (Startbildschirm / Prolog):"
+
+[node name="TitleFontOption" type="OptionButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/FontsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DialogFontLbl" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/FontsGrid"]
+layout_mode = 2
+text = "Dialog- & Sprechblasen-Schrift im Spiel:"
+
+[node name="DialogFontOption" type="OptionButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/FontsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DialogFontSizeLbl" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/FontsGrid"]
+layout_mode = 2
+text = "Dialog-Schriftgröße (px):"
+
+[node name="DialogFontSizeSpin" type="SpinBox" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/FontsGrid"]
+unique_name_in_owner = true
+min_value = 14.0
+max_value = 40.0
+value = 22.0
+layout_mode = 2
+
+[node name="PlayerUiFontLbl" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/FontsGrid"]
+layout_mode = 2
+text = "Player-Oberfläche (Menüs, Aktionsleiste, Inventar):"
+
+[node name="PlayerUiFontOption" type="OptionButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/FontsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PlayerUiFontSizeLbl" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/FontsGrid"]
+layout_mode = 2
+text = "Player-UI-Schriftgröße (px):"
+
+[node name="PlayerUiFontSizeSpin" type="SpinBox" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/FontsGrid"]
+unique_name_in_owner = true
+min_value = 12.0
+max_value = 24.0
+value = 15.0
+layout_mode = 2
+
+[node name="FontImportRow" type="HBoxContainer" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ImportFontButton" type="Button" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/FontImportRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Eigene Schrift importieren (.ttf / .otf) …"
+
+[node name="FontCatalogInfoLabel" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/FontImportRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+text = "42 lizenzfreie Schriften integriert"
+autowrap_mode = 2
+
+[node name="StyleFontPreviewBox" type="PanelContainer" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+layout_mode = 2
+
+[node name="StyleFontPreviewVBox" type="VBoxContainer" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/StyleFontPreviewBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TitleFontPreviewLabel" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/StyleFontPreviewBox/StyleFontPreviewVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+theme_override_font_sizes/font_size = 24
+text = "Titel-Vorschau: Das Geheimnis der alten Ruine"
+autowrap_mode = 2
+
+[node name="DialogFontPreviewLabel" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/StyleFontPreviewBox/StyleFontPreviewVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Dialog-Vorschau: „Aha! Mit dieser Fackel finde ich endlich den geheimen Ausgang!“"
+autowrap_mode = 2
+
+[node name="PlayerUiFontPreviewLabel" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/StyleFontPreviewBox/StyleFontPreviewVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.82, 0.9, 1)
+theme_override_font_sizes/font_size = 15
+text = "Player-UI-Vorschau: Gehe  |  Nimm  |  Benütze  |  Rede  |  Schaue  |  Speichern / Laden"
+autowrap_mode = 2
 
 [node name="ColorTitle" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
 layout_mode = 2
@@ -336,4 +443,12 @@ title = "Mauszeiger auswählen (.cur oder .png)"
 file_mode = 0
 access = 2
 filters = PackedStringArray("*.cur, *.png, *.bmp ; Mauszeiger-Dateien (.cur, .png, .bmp)")
+use_native_dialog = true
+
+[node name="FontFileDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Eigene Schriftart importieren (.ttf oder .otf)"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.ttf, *.otf ; Schriftdateien (.ttf, .otf)")
 use_native_dialog = true

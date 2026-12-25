@@ -1,0 +1,166 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ui/editor_settings_dialog.gd" id="1_esd"]
+
+[node name="EditorSettingsDialog" type="Window"]
+title = "Editor-Einstellungen (Schrift, Auto-Speichern & Fenster)"
+initial_position = 2
+size = Vector2i(760, 560)
+visible = false
+transient = true
+min_size = Vector2i(620, 460)
+script = ExtResource("1_esd")
+
+[node name="BgPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="BgPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 18
+
+[node name="RootVBox" type="VBoxContainer" parent="BgPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderLabel" type="Label" parent="BgPanel/Margin/RootVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "⚙ Editor-Einstellungen (Portabel gespeichert)"
+
+[node name="SubLabel" type="Label" parent="BgPanel/Margin/RootVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+text = "Schriftgröße und Schriftart gelten im gesamten Editor unabhängig von deinen Windows-Einstellungen und werden portabel neben der .exe gespeichert."
+autowrap_mode = 2
+
+[node name="FormGrid" type="GridContainer" parent="BgPanel/Margin/RootVBox"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 10
+
+[node name="FontLbl" type="Label" parent="BgPanel/Margin/RootVBox/FormGrid"]
+layout_mode = 2
+text = "Schriftart im Editor:"
+
+[node name="EditorFontOption" type="OptionButton" parent="BgPanel/Margin/RootVBox/FormGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SizeLbl" type="Label" parent="BgPanel/Margin/RootVBox/FormGrid"]
+layout_mode = 2
+text = "Schriftgröße (unabhängig von Windows):"
+
+[node name="SizeRow" type="HBoxContainer" parent="BgPanel/Margin/RootVBox/FormGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="EditorFontSizeSlider" type="HSlider" parent="BgPanel/Margin/RootVBox/FormGrid/SizeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 12.0
+max_value = 24.0
+step = 1.0
+value = 15.0
+
+[node name="EditorFontSizeValueLabel" type="Label" parent="BgPanel/Margin/RootVBox/FormGrid/SizeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+text = "15 pt"
+horizontal_alignment = 2
+
+[node name="AutoSaveLbl" type="Label" parent="BgPanel/Margin/RootVBox/FormGrid"]
+layout_mode = 2
+text = "Automatisches Speichern (Stromausfall-Schutz):"
+
+[node name="AutoSaveOption" type="OptionButton" parent="BgPanel/Margin/RootVBox/FormGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BackupLbl" type="Label" parent="BgPanel/Margin/RootVBox/FormGrid"]
+layout_mode = 2
+text = "Rotierende Projekt-Backups (_backups/):"
+
+[node name="BackupCountOption" type="OptionButton" parent="BgPanel/Margin/RootVBox/FormGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="StartMaxCheck" type="CheckBox" parent="BgPanel/Margin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Editor beim Start automatisch maximieren (Optimal für FullHD, 2K & 4K)"
+
+[node name="PreviewCard" type="PanelContainer" parent="BgPanel/Margin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="PreviewVBox" type="VBoxContainer" parent="BgPanel/Margin/RootVBox/PreviewCard"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PreviewTitle" type="Label" parent="BgPanel/Margin/RootVBox/PreviewCard/PreviewVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "Live-Schriftvorschau:"
+
+[node name="FontPreviewLabel" type="Label" parent="BgPanel/Margin/RootVBox/PreviewCard/PreviewVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Point&Click Adventure Schmiede – ÄÖÜ äöü ß · 12345 · Klar & gut lesbar!"
+autowrap_mode = 2
+
+[node name="PortableInfoLabel" type="Label" parent="BgPanel/Margin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+theme_override_font_sizes/font_size = 12
+text = "Portabler Speicherort:"
+autowrap_mode = 3
+
+[node name="Spacer" type="Control" parent="BgPanel/Margin/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Sep" type="HSeparator" parent="BgPanel/Margin/RootVBox"]
+layout_mode = 2
+
+[node name="FooterBar" type="HBoxContainer" parent="BgPanel/Margin/RootVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ResetButton" type="Button" parent="BgPanel/Margin/RootVBox/FooterBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Standard wiederherstellen"
+
+[node name="FooterSpacer" type="Control" parent="BgPanel/Margin/RootVBox/FooterBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CancelButton" type="Button" parent="BgPanel/Margin/RootVBox/FooterBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 40)
+layout_mode = 2
+text = "Abbrechen"
+
+[node name="ApplySaveButton" type="Button" parent="BgPanel/Margin/RootVBox/FooterBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(210, 40)
+layout_mode = 2
+text = "✓ Speichern & Anwenden"

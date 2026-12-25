@@ -1,6 +1,6 @@
-# Technische Architektur – Point&Click Adventure Schmiede 1.0
+# Technische Architektur – Point&Click Adventure Schmiede 1.0 (Update 1.4)
 
-Stand: Ausbaustufe 1 (Technisches Grundgerüst)  
+Stand: Version 1.0 + Updates 1.1 – 1.4 (alle 14 Arbeitsbereiche komplett)  
 Engine: **Godot 4.8 (stable)**, Compatibility-Renderer (OpenGL 3.3 / Direct3D-kompatibel), GDScript  
 Zielplattform (Priorität): **Windows 10 / Windows 11+ (64-Bit)**
 
@@ -15,16 +15,18 @@ Zielplattform (Priorität): **Windows 10 / Windows 11+ (64-Bit)**
 │                Point&Click Adventure Schmiede 1.0 (Godot 4.8)           │
 ├───────────────────────────────────┬─────────────────────────────────────┤
 │  Maker-Oberfläche (Editor, DE)    │  Spiel-Laufzeit (Runtime / Player)  │
-│  - Projekt- & Kapitelverwaltung   │  - Lädt JSON-Projektdaten & Assets  │
+│  - Projekt- & Kapitelverwaltung   │  - Lädt game_data.pncpack / JSON    │
 │  - Raum-, Grafik- & Anim.-Editor  │  - Führt Räume, A*-Wegfindung,      │
 │  - Inventar-, Dialog-, Rätsel-,   │    Dialoge, Rätsel, Sequenzen aus   │
 │    Ereignis- & Sequenz-Editor     │  - Zentrale Aktionssperre           │
-│  - Testmodus (Auto-Save/Snapshots)│  - 12 Spielstände + Test-Snapshots  │
-│  - Export-Assistent (Windows)     │  - Läuft auch eigenständig ohne UI! │
+│  - 42 lizenzfreie Schriften +     │  - 12 Spielstände + Test-Snapshots  │
+│    portabler Modus & Auto-Backups │  - Eigener Build `AdventurePlayer`  │
+│  - Export-Assistent (+ Icon/.lnk) │    (`standalone_player_only`)!      │
 ├───────────────────────────────────┴─────────────────────────────────────┤
 │                 Gemeinsame Kern-Schicht (src/core/)                     │
-│  - Versioniertes Projekt-Schema (v1) & Validierung                      │
-│  - Projekt-Repository (JSON + Asset-Ordner)                             │
+│  - Versioniertes Projekt-Schema (v1), Repository & rotierende Backups   │
+│  - FontManager (42 Schriften + ./fonts/ + assets/fonts/ + .pncpack)     │
+│  - MakerSettings (portabel in ./config/editor_settings.json)           │
 │  - Getrennte Zustandsverwaltung (Global vs. Raumbezogen)                │
 │  - Erweiterbare Audio- & Stimmenprofil-Kataloge (ohne Neukompilieren)   │
 └─────────────────────────────────────────────────────────────────────────┘
@@ -32,11 +34,13 @@ Zielplattform (Priorität): **Windows 10 / Windows 11+ (64-Bit)**
 
 ### Eigenständiges Starten fertiger Adventures (ohne Maker)
 Die **Spiel-Laufzeit (`src/runtime/`)** hängt nicht von den Editor-Modulen (`src/editors/`, `src/ui/`) ab.  
-Beim Windows-Export (Stufe 9) wird ein eigenständiger Spiel-Ordner erzeugt:
-- `<Spielname>.exe` (reine Godot-Player-Laufzeit ohne Maker-Oberfläche)
-- `game_data/` (das exportierte Adventure-Projekt inkl. JSON-Daten, Bildern und Audio)
+Über das eigene Export-Preset **`Windows AdventurePlayer (64-Bit, Nur Player)`** (`custom_features="standalone_player_only"`) entsteht eine streng getrennte **`AdventurePlayer.exe`**, die über `RuntimeBootstrap.is_player_only_binary()` **niemals den Editor öffnet** (ohne Spiel startet sie im sauberen Player-Launcher).  
+Beim Windows-Export wird ein eigenständiger Spiel-Ordner erzeugt:
+- `<Spielname>.exe` (reine `AdventurePlayer.exe`)
+- `game_data.pncpack` (komplettes Adventure inkl. JSON-Daten, Bildern, Audio & eigenen Schriften in 1 Archivdatei)
+- `Desktop_Icon_erstellen.bat` + optional direktes Windows-Desktop-Icon (`.lnk`) mit eigenem `.ico`
 
-Spieler starten das fertige Adventure per Doppelklick auf `<Spielname>.exe`, ohne die Adventure Schmiede zu besitzen oder zu installieren.
+Spieler starten das fertige Adventure per Doppelklick auf `<Spielname>.exe` oder ihr Desktop-Icon, ohne die Adventure Schmiede zu besitzen oder zu installieren.
 
 ---
 
@@ -48,20 +52,27 @@ PointAndClickAdventureSchmiede/
 ├── ARCHITEKTUR.md                   # Diese Datei (Architektur, Datenmodell, Risiken)
 ├── BENUTZERANLEITUNG.md             # Einfache deutschsprachige Anleitung für Anwender
 ├── PROJECT_STATUS.md                # Fortschritt, Tests, offene Aufgaben, bekannte Fehler
+├── FONTS_LICENSES.txt               # Lizenzübersicht der 42 integrierten Schriften (SIL OFL / Apache 2.0)
 ├── app/                             # Godot-4.8-Projekt
 │   ├── project.godot                # Projektkonfiguration (Compatibility, Deutsch)
-│   ├── icon.svg                     # Programm-Symbol
+│   ├── export_presets.cfg           # Export-Presets für Maker + reinen AdventurePlayer
+│   ├── assets/fonts/                # 42 fest eingebundene, lizenzfreie TrueType-Schriften
 │   ├── data/                        # Ohne Neukompilieren erweiterbare Vorlagen & Bibliotheken
+│   │   ├── fonts_catalog.json       # Katalog & Genre-Zuordnung der 42 Schriften
 │   │   ├── audio_categories.json    # Kategorien für Geräusche, Umgebung, Musik, Rätsel
 │   │   └── voice_profiles/
 │   │       └── default_profiles.json # Erweiterbare Stimmenprofile (v1.0 Katalog / v2.0 Generator)
 │   ├── src/
-│   │   ├── core/                    # Datenmodelle, Projekt-I/O, IDs, Zustands-Schema
-│   │   │   ├── app_constants.gd
+│   │   ├── core/                    # Datenmodelle, Projekt-I/O, Schriften, Settings, Backups
+│   │   │   ├── app_constants.gd     # Portable Pfade (./Projekte/, ./config/, ./fonts/)
+│   │   │   ├── font_manager.gd      # 42 Schriften + eigene .ttf/.otf + .pncpack-Loader
+│   │   │   ├── editor_settings.gd   # Portabel: Schriftgröße, Schrift, Auto-Save, Backups, Maximiert
+│   │   │   ├── game_package.gd      # Ein-Datei-Archiv (game_data.pncpack)
+│   │   │   ├── cave_escape_sample_builder.gd # 3-Raum-Escape-Beispiel inkl. PNG-Generator
 │   │   │   ├── id_generator.gd
 │   │   │   ├── project_schema.gd
-│   │   │   ├── project_repository.gd
-│   │   │   ├── recent_projects.gd
+│   │   │   ├── project_repository.gd # Projekt-I/O + rotierende Backups (_backups/)
+│   │   │   ├── recent_projects.gd   # Portabel: letzte Projekte für Schnellstart
 │   │   │   ├── project_manager.gd   # Autoload-Singleton
 │   │   │   └── state_schema.gd
 │   │   ├── audio/                   # Erweiterbare Audio- & Stimmenprofil-Verwaltung
@@ -69,7 +80,7 @@ PointAndClickAdventureSchmiede/
 │   │   │   └── audio_asset_manager.gd      # WAV/OGG/MP3-Loader, Text-Sync, Basis-SFX & Stimmenprofile
 │   │   ├── runtime/                 # Eigenständige Spiel-Laufzeit & Aktionssperre
 │   │   │   ├── action_lock_manager.gd
-│   │   │   ├── runtime_bootstrap.gd
+│   │   │   ├── runtime_bootstrap.gd        # Strikte Trennung Maker vs. reiner AdventurePlayer
 │   │   │   ├── display_settings_helper.gd  # 1024×768 bis 4K, Vollbild/Fenster & 4:3-Schutz
 │   │   │   ├── adventure_session.gd        # Vollständige Spielsitzung (Kapitel, Testmodus, Saves)
 │   │   │   ├── adventure_stage_view.gd     # Wiederverwendbare spielbare 2D-Adventure-Bühne

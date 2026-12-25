@@ -57,6 +57,7 @@ const PROJECT_SUBDIRS := [
 	"assets/characters",
 	"assets/cursors",
 	"assets/ui",
+	"assets/fonts",
 	"saves",
 	"saves/slots",
 	"saves/test_snapshots",
@@ -74,10 +75,10 @@ const WORKSPACE_SECTIONS := [
 	{"id": "events", "title": "Ereignisse & Bedingungen", "stage": 5, "ready": true, "summary": "Einfache Wenn-Dann-Regeln (UND/ODER) komplett ohne Programmierung und zentrale Aktionssperre."},
 	{"id": "puzzles", "title": "Rätselleditor", "stage": 6, "ready": true, "summary": "Reihenfolge-Rätsel (z. B. Säulen inkl. Regelkonflikt-Warnung) und Sockel-/Kristallrätsel mit Fixierung."},
 	{"id": "cutscenes", "title": "Zwischensequenzen", "stage": 7, "ready": true, "summary": "Einfache Schritt-Zeitleiste für Bewegungen, Dialoge, Ausblenden, Gegenstandsverlust und Soundeffekte."},
-	{"id": "ui_style", "title": "Spiel-Design & Inventar", "stage": 9, "ready": true, "summary": "Mehrere Inventar- & Aktionsleisten-Schablonen (Farben, Rahmen, 6–16 Fächer + Pfeile) und eigene .cur-Mauszeiger."},
+	{"id": "ui_style", "title": "Spiel-Design & Schriften", "stage": 9, "ready": true, "summary": "Inventar- & Aktionsleisten-Schablonen (Farben, Rahmen, 6–16 Fächer), Genre-Schriften für Titel/Dialoge/Player & eigene .cur-Mauszeiger."},
 	{"id": "audio", "title": "Audio & Stimmen", "stage": 9, "ready": true, "summary": "Titel-/Prolog-Musik, Lautstärkeregler (Musik/Dialog/Geräusche), Geräuschbibliothek & erweiterbare Stimmenprofile."},
 	{"id": "testing", "title": "Testmodus & Spielstände", "stage": 8, "ready": true, "summary": "Direktstart in jedes Kapitel/jeden Raum, Schnellspeichern an jeder Stelle, Auto-Save pro Szene und 12 Spielstände."},
-	{"id": "export", "title": "Einstellungen & Export", "stage": 9, "ready": true, "summary": "Fenster-/Vollbildmodus und Export als eigenständiges Windows-Spiel (ohne Adventure Schmiede spielbar)."},
+	{"id": "export", "title": "Einstellungen & Export", "stage": 9, "ready": true, "summary": "Fenster-/Vollbildmodus, Desktop-Icon und Export als eigenständiges Windows-Spiel (ohne Adventure Schmiede spielbar)."},
 ]
 
 
@@ -88,8 +89,54 @@ static func get_resolution_by_id(res_id: String) -> Dictionary:
 	return SUPPORTED_RESOLUTIONS[2]
 
 
+static func get_portable_app_dir() -> String:
+	## Gibt im portablen Export-Betrieb den Ordner der PointAndClickAdventureSchmiede.exe zurück
+	## (im Godot-Editor-Entwicklungsmodus den Projekt-Überordner).
+	if not OS.has_feature("editor"):
+		var exe_dir := OS.get_executable_path().get_base_dir()
+		if not exe_dir.is_empty() and _is_dir_writable(exe_dir):
+			return exe_dir
+	var dev_root := ProjectSettings.globalize_path("res://").get_base_dir()
+	if not dev_root.is_empty() and _is_dir_writable(dev_root):
+		return dev_root
+	return ""
+
+
+static func get_portable_config_dir() -> String:
+	var portable := get_portable_app_dir()
+	if not portable.is_empty():
+		var cfg := portable.path_join("config")
+		if DirAccess.make_dir_recursive_absolute(cfg) == OK:
+			return cfg
+	return ProjectSettings.globalize_path("user://config")
+
+
+static func get_portable_fonts_dir() -> String:
+	var portable := get_portable_app_dir()
+	if not portable.is_empty():
+		return portable.path_join("fonts")
+	return ProjectSettings.globalize_path("user://fonts")
+
+
 static func get_default_projects_root() -> String:
+	## Portabel: Standardmäßig im Unterordner „Projekte“ direkt neben PointAndClickAdventureSchmiede.exe!
+	## Ideal für USB-Stick und einfache Komplett-Backups.
+	var portable := get_portable_app_dir()
+	if not portable.is_empty():
+		return portable.path_join("Projekte")
 	var docs := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
 	if docs.is_empty():
-		return ProjectSettings.globalize_path("user://Adventures")
+		return ProjectSettings.globalize_path("user://Projekte")
 	return docs.path_join("AdventureSchmiede_Projekte")
+
+
+static func _is_dir_writable(dir_path: String) -> bool:
+	if dir_path.is_empty() or not DirAccess.dir_exists_absolute(dir_path):
+		return false
+	var probe := dir_path.path_join(".pnc_write_probe_%d" % Time.get_ticks_usec())
+	var f := FileAccess.open(probe, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.close()
+	DirAccess.remove_absolute(probe)
+	return true

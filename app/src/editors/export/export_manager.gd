@@ -79,6 +79,8 @@ static func export_standalone_game(
 	var exclude_player_saves := bool(options.get("exclude_player_saves", true))
 	var pack_single_file := bool(options.get("pack_single_file", true))
 	var custom_template := str(options.get("template_binary_path", ""))
+	var custom_icon_path := str(options.get("icon_path", "")).strip_edges()
+	var create_desktop_shortcut := bool(options.get("create_desktop_shortcut", false))
 
 	# Zuerst aktuellen Projektstand sauber speichern
 	var save_res := ProjectRepository.save_project(bundle)
@@ -125,6 +127,21 @@ static func export_standalone_game(
 			if FileAccess.file_exists(tpl_pck):
 				DirAccess.copy_absolute(tpl_pck, clean_target.path_join(exe_base + ".pck"))
 
+	# Optionales Spiel-Icon (.ico) mitkopieren
+	var copied_icon_path := ""
+	if not custom_icon_path.is_empty() and FileAccess.file_exists(custom_icon_path):
+		var icon_dest := clean_target.path_join("game_icon." + custom_icon_path.get_extension().to_lower())
+		if DirAccess.copy_absolute(custom_icon_path, icon_dest) == OK:
+			copied_icon_path = icon_dest
+
+	# Windows Desktop-Icon-Helfer-Batch erzeugen + optional direkt Desktop-Verknüpfung erstellen
+	var shortcut_bat_path := ""
+	var desktop_shortcut_created := false
+	if platform_id == "windows_x86_64":
+		shortcut_bat_path = _write_windows_shortcut_helper(clean_target, game_title, exe_filename, copied_icon_path.get_file())
+		if create_desktop_shortcut and bundled_executable:
+			desktop_shortcut_created = create_windows_desktop_shortcut(game_title, exe_out_path, copied_icon_path)
+
 	var manifest := {
 		"schema_version": AppConstants.SCHEMA_VERSION,
 		"exported_by": AppConstants.APP_TITLE,
@@ -135,6 +152,9 @@ static func export_standalone_game(
 		"executable_bundled": bundled_executable,
 		"packed_single_file": pack_single_file,
 		"package_filename": GamePackage.PACK_FILENAME if pack_single_file else "",
+		"icon_file": copied_icon_path.get_file(),
+		"shortcut_helper_bat": shortcut_bat_path.get_file(),
+		"desktop_shortcut_created": desktop_shortcut_created,
 		"display": cfg.get("display", {}).duplicate(true),
 		"voice_enabled": bool(cfg.get("audio_settings", {}).get("voice_enabled", false)),
 		"files_copied": files_count,
@@ -154,10 +174,53 @@ static func export_standalone_game(
 		"packed_single_file": pack_single_file,
 		"executable_path": exe_out_path if bundled_executable else "",
 		"executable_bundled": bundled_executable,
+		"shortcut_helper_bat": shortcut_bat_path,
+		"desktop_shortcut_created": desktop_shortcut_created,
 		"files_copied": files_count,
 		"manifest": manifest,
 		"error": "",
 	}
+
+
+static func create_windows_desktop_shortcut(game_title: String, exe_abs_path: String, icon_abs_path: String = "") -> bool:
+	## Erzeugt unter Windows 10/11 eine echte .lnk-Verknüpfung auf dem Benutzer-Desktop.
+	if OS.get_name() != "Windows":
+		return false
+	var safe_title := game_title.strip_edges().replace("\"", "").replace("'", "")
+	if safe_title.is_empty():
+		safe_title = "Mein Adventure"
+	var exe_win := exe_abs_path.replace("/", "\\")
+	var dir_win := exe_abs_path.get_base_dir().replace("/", "\\")
+	var ico_win := icon_abs_path.replace("/", "\\") if (not icon_abs_path.is_empty() and icon_abs_path.to_lower().ends_with(".ico")) else exe_win
+	var ps := "$s=(New-Object -COM WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop') + '\\%s.lnk'); $s.TargetPath='%s'; $s.WorkingDirectory='%s'; $s.IconLocation='%s'; $s.Save()" % [
+		safe_title, exe_win.replace("'", "''"), dir_win.replace("'", "''"), ico_win.replace("'", "''")
+	]
+	var out: Array = []
+	var code := OS.execute("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps], out, true)
+	return code == 0
+
+
+static func _write_windows_shortcut_helper(export_dir: String, game_title: String, exe_name: String, icon_file: String = "") -> String:
+	var bat_path := export_dir.path_join("Desktop_Icon_erstellen.bat")
+	var safe_title := game_title.strip_edges().replace("\"", "").replace("'", "")
+	if safe_title.is_empty():
+		safe_title = "Mein Adventure"
+	var icon_expr := "%~dp0" + icon_file if (not icon_file.is_empty() and icon_file.to_lower().ends_with(".ico")) else "%~dp0" + exe_name
+	var lines: Array[String] = [
+		"@echo off",
+		"chcp 65001 >nul",
+		"set \"TARGET=%~dp0" + exe_name + "\"",
+		"set \"WORKDIR=%~dp0\"",
+		"set \"ICON=" + icon_expr + "\"",
+		"powershell -NoProfile -ExecutionPolicy Bypass -Command \"$s=(New-Object -COM WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop') + '\\" + safe_title + ".lnk'); $s.TargetPath=$env:TARGET; $s.WorkingDirectory=$env:WORKDIR; $s.IconLocation=$env:ICON; $s.Save()\"",
+		"echo Desktop-Verknuepfung fuer '" + safe_title + "' wurde erstellt!",
+		"pause",
+	]
+	var f := FileAccess.open(bat_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string("\r\n".join(lines) + "\r\n")
+		f.close()
+	return bat_path
 
 
 static func _copy_project_dir_clean(
@@ -186,6 +249,10 @@ static func _copy_project_dir_clean(
 		var dst_path := dst_dir.path_join(item)
 
 		if dir.current_is_dir():
+			if rel == "_backups" or item == "_backups":
+				stats["skipped"] = int(stats["skipped"]) + 1
+				item = dir.get_next()
+				continue
 			if exclude_test_snapshots and rel == "saves/test_snapshots":
 				stats["skipped"] = int(stats["skipped"]) + 1
 				item = dir.get_next()
@@ -228,7 +295,8 @@ static func _write_readme(export_dir: String, game_title: String, exe_name: Stri
 		lines.append("  1. Entpacke diesen gesamten Ordner auf deinen PC.")
 		lines.append("  2. Doppelklick auf „%s“." % exe_name)
 		lines.append("     (Alle Bilder, Animationen, Sounds & Texte liegen %s.)" % data_desc)
-		lines.append("  3. Mit F11 oder Alt+Enter kannst du jederzeit zwischen Fenster und Vollbild wechseln.")
+		lines.append("  3. Optional: Doppelklick auf „Desktop_Icon_erstellen.bat“ legt dir ein Desktop-Icon an.")
+		lines.append("  4. Mit F11 oder Alt+Enter kannst du jederzeit zwischen Fenster und Vollbild wechseln.")
 	else:
 		lines.append("HINWEIS ZUM EIGENSTÄNDIGEN STARTEN:")
 		lines.append("  Alle Spieldaten liegen vollständig und sauber %s." % data_desc)

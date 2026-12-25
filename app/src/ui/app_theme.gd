@@ -14,9 +14,11 @@ const COLOR_SUCCESS := Color("#34D399")
 const COLOR_ERROR := Color("#F87171")
 
 
-static func build_theme() -> Theme:
+static func build_theme(font_size: int = 15, custom_font: Font = null) -> Theme:
 	var theme := Theme.new()
-	theme.default_font_size = 15
+	theme.default_font_size = clampi(font_size, 12, 24)
+	if custom_font != null:
+		theme.default_font = custom_font
 
 	var panel_box := _make_box(COLOR_SURFACE, COLOR_CARD_BORDER, 1, 8, 12, 12)
 	theme.set_stylebox("panel", "PanelContainer", panel_box)

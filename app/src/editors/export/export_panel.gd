@@ -14,6 +14,10 @@ extends Control
 @onready var platform_option: OptionButton = %ExpPlatformOption
 @onready var target_dir_edit: LineEdit = %ExpTargetDirEdit
 @onready var browse_dir_btn: Button = %ExpBrowseDirButton
+@onready var icon_path_edit: LineEdit = %ExpIconPathEdit
+@onready var browse_icon_btn: Button = %ExpBrowseIconButton
+@onready var clear_icon_btn: Button = %ExpClearIconButton
+@onready var desktop_shortcut_check: CheckBox = %ExpDesktopShortcutCheck
 @onready var exclude_snaps_check: CheckBox = %ExpExcludeSnapsCheck
 @onready var exclude_saves_check: CheckBox = %ExpExcludeSavesCheck
 @onready var pack_single_file_check: CheckBox = %ExpPackSingleFileCheck
@@ -22,6 +26,7 @@ extends Control
 @onready var export_btn: Button = %RunExportButton
 @onready var export_log_label: RichTextLabel = %ExportLogLabel
 @onready var dir_dialog: FileDialog = %ExportDirDialog
+@onready var icon_dialog: FileDialog = %ExportIconDialog
 
 var _rebuilding: bool = false
 
@@ -40,6 +45,9 @@ func _ready() -> void:
 	pack_single_file_check.toggled.connect(func(_v: bool) -> void: _refresh_template_status())
 	browse_dir_btn.pressed.connect(func() -> void: dir_dialog.popup_centered(Vector2i(820, 520)))
 	dir_dialog.dir_selected.connect(func(d: String) -> void: target_dir_edit.text = d)
+	browse_icon_btn.pressed.connect(func() -> void: icon_dialog.popup_centered(Vector2i(780, 500)))
+	icon_dialog.file_selected.connect(func(p: String) -> void: icon_path_edit.text = p)
+	clear_icon_btn.pressed.connect(func() -> void: icon_path_edit.text = "")
 	export_btn.pressed.connect(_on_run_export)
 
 
@@ -117,10 +125,10 @@ func _refresh_template_status() -> void:
 
 	var tpl := ExportManager.find_player_template_binary(plat)
 	if not tpl.is_empty():
-		template_status_label.text = "✓ Eigenständige Player-Vorlage gefunden (%s) – fertige %s wird direkt erzeugt!" % [tpl.get_file(), ext]
+		template_status_label.text = "✓ Reine AdventurePlayer-Vorlage gefunden (%s) – eigenständige %s wird direkt erzeugt!" % [tpl.get_file(), ext]
 		template_status_label.add_theme_color_override("font_color", AppTheme.COLOR_SUCCESS)
 	else:
-		template_status_label.text = "Hinweis: Es wird das komplette Spielpaket (%s + LIESMICH_SPIELEN.txt) erstellt. Sobald unter templates/windows/AdventurePlayer.exe die Godot-4.8-Player-Vorlage liegt, wird die %s automatisch mitgepackt." % [GamePackage.PACK_FILENAME if pack_single_file_check.button_pressed else "game_data/", ext]
+		template_status_label.text = "Hinweis: Es wird das komplette Spielpaket (%s + LIESMICH_SPIELEN.txt) erstellt. Sobald unter templates/windows/AdventurePlayer.exe die Player-Vorlage liegt, wird die %s automatisch mitgepackt." % [GamePackage.PACK_FILENAME if pack_single_file_check.button_pressed else "game_data/", ext]
 		template_status_label.add_theme_color_override("font_color", AppTheme.COLOR_ACCENT)
 
 
@@ -133,6 +141,8 @@ func _on_run_export() -> void:
 		"exclude_test_snapshots": exclude_snaps_check.button_pressed,
 		"exclude_player_saves": exclude_saves_check.button_pressed,
 		"pack_single_file": pack_single_file_check.button_pressed,
+		"icon_path": icon_path_edit.text.strip_edges(),
+		"create_desktop_shortcut": desktop_shortcut_check.button_pressed,
 	})
 	if not res["ok"]:
 		export_log_label.text = "FEHLER beim Export:\n" + str(res["error"])
@@ -140,13 +150,21 @@ func _on_run_export() -> void:
 		return
 
 	var data_line := "Gepacktes Spielarchiv: %s (%d Dateien in 1 Datei gepackt)" % [str(res["pack_path"]), int(res["files_copied"])] if bool(res["packed_single_file"]) else "Spieldaten-Ordner: %s (%d Dateien kopiert)" % [str(res["game_data_dir"]), int(res["files_copied"])]
+	var shortcut_line := ""
+	if bool(res.get("desktop_shortcut_created", false)):
+		shortcut_line = "Desktop-Icon: ✓ Direkt auf deinem Windows-Desktop erstellt (plus Desktop_Icon_erstellen.bat im Spielordner)."
+	elif not str(res.get("shortcut_helper_bat", "")).is_empty():
+		shortcut_line = "Desktop-Icon-Helfer: %s (Doppelklick legt jederzeit das Desktop-Icon an)." % str(res["shortcut_helper_bat"]).get_file()
+
 	var lines: Array[String] = [
 		"✓ Export erfolgreich abgeschlossen!",
 		"Zielordner: %s" % str(res["export_dir"]),
 		data_line,
 		"Eigenständige Programmdatei enthalten: %s" % ("Ja (%s)" % str(res["executable_path"]) if bool(res["executable_bundled"]) else "Noch nicht (Player-Vorlage fehlt – siehe LIESMICH_SPIELEN.txt)"),
-		"RAM-Optimierung: Figuren-Gehanimationen, Gegenstände & Mauszeiger werden beim Start einmalig in den Arbeitsspeicher geladen.",
-		"Windows-Hinweis: Unterstützt Windows 10 und Windows 11+ (64-Bit). Windows 7 wird von Godot 4.8 nicht unterstützt.",
 	]
+	if not shortcut_line.is_empty():
+		lines.append(shortcut_line)
+	lines.append("RAM-Optimierung: Figuren-Gehanimationen, Gegenstände & Mauszeiger werden beim Start einmalig in den Arbeitsspeicher geladen.")
+	lines.append("Windows-Hinweis: Unterstützt Windows 10 und Windows 11+ (64-Bit). Windows 7 wird von Godot 4.8 nicht unterstützt.")
 	export_log_label.text = "\n".join(lines)
 	ProjectManager.status_message.emit("Adventure erfolgreich exportiert nach: %s" % str(res["export_dir"]), false)

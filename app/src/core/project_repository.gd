@@ -229,5 +229,104 @@ static func _read_json_or_default(file_path: String, fallback: Dictionary) -> Di
 	return fallback
 
 
+static func create_project_backup(bundle: Dictionary, max_backups: int = 5) -> Dictionary:
+	## Erstellt eine schnelle, vollständige Sicherung aller Projekt-JSON-Dateien unter
+	## `<Projektordner>/_backups/backup_YYYY-MM-DD_HH-MM-SS/` (Schutz gegen Stromausfall/Absturz).
+	var project_dir := str(bundle.get("project_dir", "")).strip_edges()
+	if project_dir.is_empty() or not DirAccess.dir_exists_absolute(project_dir):
+		return {"ok": false, "backup_dir": "", "error": "Kein gültiger Projektordner für Backup."}
+
+	var backups_root := project_dir.path_join("_backups")
+	if DirAccess.make_dir_recursive_absolute(backups_root) != OK:
+		return {"ok": false, "backup_dir": "", "error": "Backup-Ordner konnte nicht erstellt werden."}
+
+	var stamp := Time.get_datetime_string_from_system(false, false).replace(":", "-").replace("T", "_")
+	var backup_dir := backups_root.path_join("backup_%s_%d" % [stamp, Time.get_ticks_msec() % 1000])
+	DirAccess.make_dir_recursive_absolute(backup_dir)
+
+	var json_files := [
+		AppConstants.PROJECT_FILENAME,
+		"chapters/chapters.json",
+		"items/items.json",
+		"characters/characters.json",
+		"dialogs/dialogs.json",
+		"events/events.json",
+		"puzzles/puzzles.json",
+		"cutscenes/cutscenes.json",
+		"variables/variables.json",
+		"audio/audio_library.json",
+		"audio/voice_profiles.json",
+		"ui_styles/ui_styles.json",
+	]
+	var copied := 0
+	for rel in json_files:
+		var src := project_dir.path_join(rel)
+		if FileAccess.file_exists(src):
+			var dst := backup_dir.path_join(rel)
+			DirAccess.make_dir_recursive_absolute(dst.get_base_dir())
+			if DirAccess.copy_absolute(src, dst) == OK:
+				copied += 1
+
+	var rooms_src := project_dir.path_join("rooms")
+	var rdir := DirAccess.open(rooms_src)
+	if rdir != null:
+		DirAccess.make_dir_recursive_absolute(backup_dir.path_join("rooms"))
+		rdir.list_dir_begin()
+		var rf := rdir.get_next()
+		while not rf.is_empty():
+			if not rdir.current_is_dir() and rf.ends_with(".json"):
+				if DirAccess.copy_absolute(rooms_src.path_join(rf), backup_dir.path_join("rooms").path_join(rf)) == OK:
+					copied += 1
+			rf = rdir.get_next()
+		rdir.list_dir_end()
+
+	_prune_old_backups(backups_root, clampi(max_backups, 1, 20))
+	return {"ok": true, "backup_dir": backup_dir, "files_copied": copied, "error": ""}
+
+
+static func list_project_backups(project_dir: String) -> Array[String]:
+	var out: Array[String] = []
+	var backups_root := project_dir.path_join("_backups")
+	var d := DirAccess.open(backups_root)
+	if d == null:
+		return out
+	d.list_dir_begin()
+	var item := d.get_next()
+	while not item.is_empty():
+		if d.current_is_dir() and item.begins_with("backup_"):
+			out.append(backups_root.path_join(item))
+		item = d.get_next()
+	d.list_dir_end()
+	out.sort()
+	out.reverse() # Neuestes zuerst
+	return out
+
+
+static func _prune_old_backups(backups_root: String, max_keep: int) -> void:
+	var list := list_project_backups(backups_root.get_base_dir())
+	for i in range(max_keep, list.size()):
+		_remove_dir_recursive(list[i])
+
+
+static func _remove_dir_recursive(dir_path: String) -> void:
+	var d := DirAccess.open(dir_path)
+	if d == null:
+		return
+	d.list_dir_begin()
+	var item := d.get_next()
+	while not item.is_empty():
+		if item == "." or item == "..":
+			item = d.get_next()
+			continue
+		var full := dir_path.path_join(item)
+		if d.current_is_dir():
+			_remove_dir_recursive(full)
+		else:
+			DirAccess.remove_absolute(full)
+		item = d.get_next()
+	d.list_dir_end()
+	DirAccess.remove_absolute(dir_path)
+
+
 static func _fail(message: String) -> Dictionary:
 	return {"ok": false, "bundle": {}, "error": message}

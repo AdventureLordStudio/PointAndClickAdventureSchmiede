@@ -1,0 +1,553 @@
+{
+  "schema_version": 1,
+  "description": "100% lizenzfreie Schriften (SIL Open Font License 1.1 & Apache 2.0) für Editor, Player-Oberfläche und alle Adventure-Genres.",
+  "categories": [
+    {
+      "id": "editor_ui",
+      "label": "Editor & Player (Gut lesbar)"
+    },
+    {
+      "id": "cartoon",
+      "label": "Cartoon / Klassisch / Humor"
+    },
+    {
+      "id": "fantasy",
+      "label": "Fantasy / Mittelalter / Märchen"
+    },
+    {
+      "id": "horror",
+      "label": "Horror / Grusel / Psycho"
+    },
+    {
+      "id": "mystik",
+      "label": "Mystik / Magie / Piraten"
+    },
+    {
+      "id": "scifi",
+      "label": "Science-Fiction / Cyberpunk"
+    },
+    {
+      "id": "krimi",
+      "label": "Krimi / Detektiv / Western"
+    },
+    {
+      "id": "retro",
+      "label": "Retro / Pixel-Adventure"
+    }
+  ],
+  "fonts": [
+    {
+      "id": "noto_sans",
+      "name": "Noto Sans (Standard – sehr klar)",
+      "category": "editor_ui",
+      "roles": [
+        "editor",
+        "player_ui",
+        "dialog"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/noto_sans.ttf",
+      "file": "noto_sans.ttf"
+    },
+    {
+      "id": "inter",
+      "name": "Inter (Modern – gestochen scharf)",
+      "category": "editor_ui",
+      "roles": [
+        "editor",
+        "player_ui",
+        "dialog"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/inter.ttf",
+      "file": "inter.ttf"
+    },
+    {
+      "id": "nunito",
+      "name": "Nunito (Weich & freundlich)",
+      "category": "editor_ui",
+      "roles": [
+        "editor",
+        "player_ui",
+        "dialog"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/nunito.ttf",
+      "file": "nunito.ttf"
+    },
+    {
+      "id": "comic_neue",
+      "name": "Comic Neue (Locker & handfreundlich)",
+      "category": "editor_ui",
+      "roles": [
+        "editor",
+        "player_ui",
+        "dialog"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/comic_neue.ttf",
+      "file": "comic_neue.ttf"
+    },
+    {
+      "id": "courier_prime",
+      "name": "Courier Prime (Schreibmaschine – feste Breite)",
+      "category": "editor_ui",
+      "roles": [
+        "editor",
+        "player_ui",
+        "dialog"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/courier_prime.ttf",
+      "file": "courier_prime.ttf"
+    },
+    {
+      "id": "jetbrains_mono",
+      "name": "JetBrains Mono (Technik / Monospace)",
+      "category": "editor_ui",
+      "roles": [
+        "editor",
+        "player_ui",
+        "dialog"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/jetbrains_mono.ttf",
+      "file": "jetbrains_mono.ttf"
+    },
+    {
+      "id": "merriweather",
+      "name": "Merriweather (Klassische Buchschrift)",
+      "category": "editor_ui",
+      "roles": [
+        "editor",
+        "player_ui",
+        "dialog"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/merriweather.ttf",
+      "file": "merriweather.ttf"
+    },
+    {
+      "id": "fredoka",
+      "name": "Fredoka (Cartoon / Rund & freundlich)",
+      "category": "cartoon",
+      "roles": [
+        "title",
+        "dialog",
+        "player_ui"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/fredoka.ttf",
+      "file": "fredoka.ttf"
+    },
+    {
+      "id": "patrick_hand",
+      "name": "Patrick Hand (Comic-Sprechblase)",
+      "category": "cartoon",
+      "roles": [
+        "dialog",
+        "title",
+        "player_ui"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/patrick_hand.ttf",
+      "file": "patrick_hand.ttf"
+    },
+    {
+      "id": "bangers",
+      "name": "Bangers (Comic-Titel / Lautmalerei)",
+      "category": "cartoon",
+      "roles": [
+        "title"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/bangers.ttf",
+      "file": "bangers.ttf"
+    },
+    {
+      "id": "luckiest_guy",
+      "name": "Luckiest Guy (Cartoon-Plakat)",
+      "category": "cartoon",
+      "roles": [
+        "title"
+      ],
+      "license": "Apache-2.0",
+      "res_path": "res://assets/fonts/luckiest_guy.ttf",
+      "file": "luckiest_guy.ttf"
+    },
+    {
+      "id": "chewy",
+      "name": "Chewy (Verspielt & lustig)",
+      "category": "cartoon",
+      "roles": [
+        "title",
+        "dialog"
+      ],
+      "license": "Apache-2.0",
+      "res_path": "res://assets/fonts/chewy.ttf",
+      "file": "chewy.ttf"
+    },
+    {
+      "id": "baloo2",
+      "name": "Baloo 2 (Bunt & weich)",
+      "category": "cartoon",
+      "roles": [
+        "title",
+        "dialog",
+        "player_ui"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/baloo2.ttf",
+      "file": "baloo2.ttf"
+    },
+    {
+      "id": "cinzel",
+      "name": "Cinzel (Epische Fantasy / Tempel)",
+      "category": "fantasy",
+      "roles": [
+        "title",
+        "player_ui"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/cinzel.ttf",
+      "file": "cinzel.ttf"
+    },
+    {
+      "id": "medieval_sharp",
+      "name": "MedievalSharp (Mittelalter / Pergament)",
+      "category": "fantasy",
+      "roles": [
+        "title",
+        "dialog",
+        "player_ui"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/medieval_sharp.ttf",
+      "file": "medieval_sharp.ttf"
+    },
+    {
+      "id": "uncial_antiqua",
+      "name": "Uncial Antiqua (Keltisch / Runen)",
+      "category": "fantasy",
+      "roles": [
+        "title"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/uncial_antiqua.ttf",
+      "file": "uncial_antiqua.ttf"
+    },
+    {
+      "id": "almendra",
+      "name": "Almendra (Märchen & Zauberbuch)",
+      "category": "fantasy",
+      "roles": [
+        "title",
+        "dialog"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/almendra.ttf",
+      "file": "almendra.ttf"
+    },
+    {
+      "id": "grenze_gotisch",
+      "name": "Grenze Gotisch (Mittelalter-Chronik)",
+      "category": "fantasy",
+      "roles": [
+        "title",
+        "dialog"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/grenze_gotisch.ttf",
+      "file": "grenze_gotisch.ttf"
+    },
+    {
+      "id": "caudex",
+      "name": "Caudex (Antike / Historisch)",
+      "category": "fantasy",
+      "roles": [
+        "dialog",
+        "player_ui",
+        "title"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/caudex.ttf",
+      "file": "caudex.ttf"
+    },
+    {
+      "id": "creepster",
+      "name": "Creepster (Klassischer Grusel / Horror)",
+      "category": "horror",
+      "roles": [
+        "title"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/creepster.ttf",
+      "file": "creepster.ttf"
+    },
+    {
+      "id": "nosifer",
+      "name": "Nosifer (Tropfender Psycho-Horror)",
+      "category": "horror",
+      "roles": [
+        "title"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/nosifer.ttf",
+      "file": "nosifer.ttf"
+    },
+    {
+      "id": "eater",
+      "name": "Eater (Zerrissener Monster-Horror)",
+      "category": "horror",
+      "roles": [
+        "title"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/eater.ttf",
+      "file": "eater.ttf"
+    },
+    {
+      "id": "butcherman",
+      "name": "Butcherman (Düsterer Slasher-Horror)",
+      "category": "horror",
+      "roles": [
+        "title"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/butcherman.ttf",
+      "file": "butcherman.ttf"
+    },
+    {
+      "id": "metal_mania",
+      "name": "Metal Mania (Dunkler Kult / Okkult)",
+      "category": "horror",
+      "roles": [
+        "title"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/metal_mania.ttf",
+      "file": "metal_mania.ttf"
+    },
+    {
+      "id": "jolly_lodger",
+      "name": "Jolly Lodger (Schauer-Villa)",
+      "category": "horror",
+      "roles": [
+        "title",
+        "dialog"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/jolly_lodger.ttf",
+      "file": "jolly_lodger.ttf"
+    },
+    {
+      "id": "berkshire_swash",
+      "name": "Berkshire Swash (Magisch & geschwungen)",
+      "category": "mystik",
+      "roles": [
+        "title"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/berkshire_swash.ttf",
+      "file": "berkshire_swash.ttf"
+    },
+    {
+      "id": "macondo",
+      "name": "Macondo (Geheimnisvoll / Mystik)",
+      "category": "mystik",
+      "roles": [
+        "title",
+        "dialog"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/macondo.ttf",
+      "file": "macondo.ttf"
+    },
+    {
+      "id": "philosopher",
+      "name": "Philosopher (Rätsel & Geheimnis)",
+      "category": "mystik",
+      "roles": [
+        "dialog",
+        "player_ui",
+        "title"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/philosopher.ttf",
+      "file": "philosopher.ttf"
+    },
+    {
+      "id": "pirata_one",
+      "name": "Pirata One (Piraten & Schatzsuche)",
+      "category": "mystik",
+      "roles": [
+        "title"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/pirata_one.ttf",
+      "file": "pirata_one.ttf"
+    },
+    {
+      "id": "im_fell_english",
+      "name": "IM Fell English (Alte Schatzkarte)",
+      "category": "mystik",
+      "roles": [
+        "title",
+        "dialog"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/im_fell_english.ttf",
+      "file": "im_fell_english.ttf"
+    },
+    {
+      "id": "orbitron",
+      "name": "Orbitron (Raumschiff / Sci-Fi)",
+      "category": "scifi",
+      "roles": [
+        "title",
+        "player_ui"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/orbitron.ttf",
+      "file": "orbitron.ttf"
+    },
+    {
+      "id": "audiowide",
+      "name": "Audiowide (Futuristisch / Neon)",
+      "category": "scifi",
+      "roles": [
+        "title",
+        "player_ui"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/audiowide.ttf",
+      "file": "audiowide.ttf"
+    },
+    {
+      "id": "exo2",
+      "name": "Exo 2 (Modernes Sci-Fi-HUD)",
+      "category": "scifi",
+      "roles": [
+        "editor",
+        "player_ui",
+        "dialog",
+        "title"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/exo2.ttf",
+      "file": "exo2.ttf"
+    },
+    {
+      "id": "chakra_petch",
+      "name": "Chakra Petch (Cyberpunk / Technik)",
+      "category": "scifi",
+      "roles": [
+        "player_ui",
+        "dialog",
+        "title"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/chakra_petch.ttf",
+      "file": "chakra_petch.ttf"
+    },
+    {
+      "id": "share_tech_mono",
+      "name": "Share Tech Mono (Computer-Terminal)",
+      "category": "scifi",
+      "roles": [
+        "player_ui",
+        "dialog",
+        "editor"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/share_tech_mono.ttf",
+      "file": "share_tech_mono.ttf"
+    },
+    {
+      "id": "special_elite",
+      "name": "Special Elite (Detektiv-Schreibmaschine)",
+      "category": "krimi",
+      "roles": [
+        "title",
+        "dialog",
+        "player_ui"
+      ],
+      "license": "Apache-2.0",
+      "res_path": "res://assets/fonts/special_elite.ttf",
+      "file": "special_elite.ttf"
+    },
+    {
+      "id": "playfair_display",
+      "name": "Playfair Display (Klassischer Krimi)",
+      "category": "krimi",
+      "roles": [
+        "title",
+        "dialog"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/playfair_display.ttf",
+      "file": "playfair_display.ttf"
+    },
+    {
+      "id": "oswald",
+      "name": "Oswald (Thriller-Schlagzeile)",
+      "category": "krimi",
+      "roles": [
+        "title",
+        "player_ui"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/oswald.ttf",
+      "file": "oswald.ttf"
+    },
+    {
+      "id": "rye",
+      "name": "Rye (Wilder Westen / Saloon)",
+      "category": "krimi",
+      "roles": [
+        "title"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/rye.ttf",
+      "file": "rye.ttf"
+    },
+    {
+      "id": "press_start_2p",
+      "name": "Press Start 2P (8-Bit Pixel-Retro)",
+      "category": "retro",
+      "roles": [
+        "title",
+        "player_ui"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/press_start_2p.ttf",
+      "file": "press_start_2p.ttf"
+    },
+    {
+      "id": "vt323",
+      "name": "VT323 (DOS / Retro-Adventure)",
+      "category": "retro",
+      "roles": [
+        "dialog",
+        "player_ui",
+        "title"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/vt323.ttf",
+      "file": "vt323.ttf"
+    },
+    {
+      "id": "silkscreen",
+      "name": "Silkscreen (Knackige Pixel-UI)",
+      "category": "retro",
+      "roles": [
+        "player_ui",
+        "dialog",
+        "title"
+      ],
+      "license": "OFL-1.1",
+      "res_path": "res://assets/fonts/silkscreen.ttf",
+      "file": "silkscreen.ttf"
+    }
+  ]
+}

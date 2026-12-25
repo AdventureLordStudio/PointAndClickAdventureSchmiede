@@ -47,22 +47,41 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          mkdir -p build/windows/templates/windows
+          mkdir -p build/windows/templates/windows build/windows/Projekte build/windows/fonts build/windows/config
           "$HOME/.local/bin/godot" --headless --path app --export-release "Windows Desktop (64-Bit)" "$PWD/build/windows/PointAndClickAdventureSchmiede.exe"
-          cp build/windows/PointAndClickAdventureSchmiede.exe build/windows/templates/windows/AdventurePlayer.exe
-          cp BENUTZERANLEITUNG.md ARCHITEKTUR.md PROJECT_STATUS.md LICENSE build/windows/
+          "$HOME/.local/bin/godot" --headless --path app --export-release "Windows AdventurePlayer (64-Bit, Nur Player)" "$PWD/build/windows/templates/windows/AdventurePlayer.exe"
+          cp BENUTZERANLEITUNG.md ARCHITEKTUR.md PROJECT_STATUS.md LICENSE FONTS_LICENSES.txt build/windows/
+
+          cat << 'EOF' > build/windows/fonts/HINWEIS_SCHRIFTEN.txt
+          Hier kannst du jederzeit weitere eigene TrueType- (.ttf) oder OpenType-Schriften (.otf) ablegen!
+          Alle hier gespeicherten Schriften erscheinen automatisch in der Adventure Schmiede
+          (sowohl unter "Editor-Einstellungen" als auch unter "Spiel-Design & Schriften").
+          42 lizenzfreie Schriften sind bereits fest eingebaut (siehe FONTS_LICENSES.txt).
+          EOF
+
+          cat << 'EOF' > build/windows/Projekte/HINWEIS_PROJEKTE.txt
+          Alle neu erstellten Adventures werden portabel direkt in diesem Ordner abgelegt.
+          Wenn du den gesamten Ordner der Adventure Schmiede auf einen USB-Stick oder eine externe
+          Festplatte kopierst, nimmst du deine Einstellungen, eigenen Schriften und alle Projekte mit!
+          EOF
 
           cat << EOF > build/windows/LIESMICH_ZUERST.txt
           ========================================================================
             Point&Click Adventure Schmiede 1.0 (${RELEASE_TAG}) – Windows 10/11 (64-Bit)
           ========================================================================
 
-          KEINE INSTALLATION NÖTIG (PORTABEL):
-            1. Entpacke diesen gesamten ZIP-Ordner auf deinen PC.
+          KEINE INSTALLATION NÖTIG (100 % PORTABEL):
+            1. Entpacke diesen gesamten ZIP-Ordner auf deinen PC (oder USB-Stick).
             2. Starte „PointAndClickAdventureSchmiede.exe“ per Doppelklick!
-            3. „templates\\windows\\AdventurePlayer.exe“ liegt bereits daneben,
-               sodass du sofort fertige, eigenständige Windows-Spiele exportieren kannst.
-            4. Tipp: Über „Beispiel-Adventure: Flucht aus der Höhle“ kannst du sofort
+            3. „templates\\windows\\AdventurePlayer.exe“ ist der REINE AdventurePlayer
+               (öffnet niemals den Editor!) und wird beim Export automatisch für dein
+               fertiges Spiel verwendet.
+            4. 42 lizenzfreie Schriften für Editor, Player-Oberfläche & alle
+               Adventure-Genres sind bereits fest eingebaut (siehe FONTS_LICENSES.txt).
+               Eigene .ttf/.otf-Schriften kannst du jederzeit in den Ordner „fonts\\“ legen!
+            5. Deine Einstellungen (Schriftgröße, Auto-Save, Backups) liegen portabel
+               in „config\\“, deine Projekte standardmäßig in „Projekte\\“.
+            6. Tipp: Über „Beispiel-Adventure: Flucht aus der Höhle“ kannst du sofort
                ein komplettes 3-Raum-Escape-Adventure anlegen, testen & verändern!
 
           Systemvoraussetzung: Windows 10 oder Windows 11+ (64-Bit).
@@ -70,7 +89,7 @@ jobs:
 
           python3 -c '
           import os, zipfile
-          tag = os.environ.get("RELEASE_TAG", "v1.3")
+          tag = os.environ.get("RELEASE_TAG", "v1.4")
           src = "build/windows"
           out = f"build/PointAndClickAdventureSchmiede_{tag}_Windows64.zip"
           with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:

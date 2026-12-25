@@ -32,6 +32,7 @@ func _ready() -> void:
 	title = "Neues Adventure erstellen"
 	var bg_sb := StyleBoxFlat.new()
 	bg_sb.bg_color = AppTheme.COLOR_BG
+	bg_sb.set_content_margin_all(0)
 	bg_panel.add_theme_stylebox_override("panel", bg_sb)
 	AppTheme.style_card_panel(extra_options_card)
 	AppTheme.style_primary_button(create_button)
@@ -57,13 +58,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func open_wizard(default_sample: bool = false) -> void:
 	_reset_defaults(default_sample)
-	# Fensterhöhe sicher an die verfügbare Bildschirmgröße anpassen
-	var win_size := Vector2i(720, 680)
+	var win_size := Vector2i(860, 580)
 	var parent_win := get_parent().get_window() if get_parent() != null else null
 	if parent_win != null:
-		var max_h := maxi(500, parent_win.size.y - 60)
-		var max_w := maxi(600, parent_win.size.x - 60)
-		win_size = Vector2i(mini(720, max_w), mini(680, max_h))
+		var max_w := maxi(680, parent_win.size.x - 40)
+		var max_h := maxi(500, parent_win.size.y - 40)
+		win_size = Vector2i(mini(860, max_w), mini(600, max_h))
 	popup_centered(win_size)
 	title_input.grab_focus()
 

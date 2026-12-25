@@ -45,7 +45,7 @@ theme_override_constants/separation = 6
 layout_mode = 2
 theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
 theme_override_font_sizes/font_size = 13
-text = "VERSION 1.0 (UPDATE 1.3) · ALLE 14 EDITOREN, ESCAPE-BEISPIEL, TESTMODUS, AUDIO & WINDOWS-EXPORT"
+text = "VERSION 1.0 (UPDATE 1.4) · 42 LIZENZFREIE SCHRIFTEN, PORTABEL, AUTO-BACKUPS, REINER PLAYER & DESKTOP-ICON"
 
 [node name="TitleLabel" type="Label" parent="CenterMargin/RootVBox/HeaderBox"]
 unique_name_in_owner = true
@@ -79,7 +79,7 @@ size_flags_stretch_ratio = 1.0
 
 [node name="ActionsVBox" type="VBoxContainer" parent="CenterMargin/RootVBox/Columns/ActionsCard"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 
 [node name="ActionsTitle" type="Label" parent="CenterMargin/RootVBox/Columns/ActionsCard/ActionsVBox"]
 layout_mode = 2
@@ -89,26 +89,51 @@ text = "Schnellstart"
 [node name="ActionsDesc" type="Label" parent="CenterMargin/RootVBox/Columns/ActionsCard/ActionsVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
-text = "Lege ein neues Adventure-Projekt an oder öffne ein bestehendes Projekt auf deinem Computer."
+text = "Lege ein neues Adventure-Projekt an oder öffne direkt eines deiner letzten Projekte."
 autowrap_mode = 2
 
 [node name="NewProjectButton" type="Button" parent="CenterMargin/RootVBox/Columns/ActionsCard/ActionsVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 text = "+ Neues Adventure erstellen"
 
 [node name="OpenProjectButton" type="Button" parent="CenterMargin/RootVBox/Columns/ActionsCard/ActionsVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 46)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 text = "Vorhandenes Projekt öffnen …"
 
 [node name="SampleProjectButton" type="Button" parent="CenterMargin/RootVBox/Columns/ActionsCard/ActionsVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 46)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 text = "Beispiel-Adventure: Flucht aus der Höhle (Schnellstart)"
+
+[node name="EditorSettingsButton" type="Button" parent="CenterMargin/RootVBox/Columns/ActionsCard/ActionsVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "⚙ Editor-Einstellungen (Schriftgröße, Schriften & Auto-Speichern)"
+
+[node name="QuickRecentSep" type="HSeparator" parent="CenterMargin/RootVBox/Columns/ActionsCard/ActionsVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="QuickRecentHeader" type="Label" parent="CenterMargin/RootVBox/Columns/ActionsCard/ActionsVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+theme_override_font_sizes/font_size = 14
+text = "Direkt weiterarbeiten (letzte Projekte):"
+
+[node name="QuickRecentBox" type="VBoxContainer" parent="CenterMargin/RootVBox/Columns/ActionsCard/ActionsVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
 
 [node name="Spacer" type="Control" parent="CenterMargin/RootVBox/Columns/ActionsCard/ActionsVBox"]
 layout_mode = 2
@@ -118,7 +143,7 @@ size_flags_vertical = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
 theme_override_font_sizes/font_size = 13
-text = "Tipp: Alle Spieldaten werden übersichtlich als JSON in deinem Projektordner gespeichert. Sprachdateien und Geräusche können jederzeit später ergänzt werden."
+text = "Portabel: Projekte liegen standardmäßig direkt im Ordner ./Projekte/ neben der .exe – ideal für USB-Stick & einfache Komplett-Backups."
 autowrap_mode = 2
 
 [node name="RecentCard" type="PanelContainer" parent="CenterMargin/RootVBox/Columns"]

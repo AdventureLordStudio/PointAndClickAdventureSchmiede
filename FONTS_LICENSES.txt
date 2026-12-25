@@ -1,0 +1,38 @@
+========================================================================
+  Schriften-Lizenzen – Point&Click Adventure Schmiede (Update 1.4)
+========================================================================
+
+Alle 42 in der Point&Click Adventure Schmiede mitgelieferten Schriften
+(unter app/assets/fonts/) stammen aus Google Fonts und stehen vollständig
+unter freien, kommerziell nutzbaren Open-Source-Lizenzen:
+
+1. SIL Open Font License 1.1 (OFL-1.1):
+   - Editor & Player UI:
+     Noto Sans, Inter, Nunito, Comic Neue, Courier Prime, JetBrains Mono,
+     Merriweather
+   - Cartoon / Klassisch / Humor:
+     Fredoka, Patrick Hand, Bangers, Baloo 2
+   - Fantasy / Mittelalter / Märchen:
+     Cinzel, MedievalSharp, Uncial Antiqua, Almendra, Grenze Gotisch, Caudex
+   - Horror / Grusel / Psycho:
+     Creepster, Nosifer, Eater, Butcherman, Metal Mania, Jolly Lodger
+   - Mystik / Magie / Piraten:
+     Berkshire Swash, Macondo, Philosopher, Pirata One, IM Fell English
+   - Science-Fiction / Cyberpunk:
+     Orbitron, Audiowide, Exo 2, Chakra Petch, Share Tech Mono
+   - Krimi / Detektiv / Western:
+     Playfair Display, Oswald, Rye
+   - Retro / Pixel-Adventure:
+     Press Start 2P, VT323, Silkscreen
+
+   Lizenztext: https://openfontlicense.org/
+
+2. Apache License 2.0 (Apache-2.0):
+   - Luckiest Guy, Chewy, Special Elite
+
+   Lizenztext: https://www.apache.org/licenses/LICENSE-2.0
+
+Alle diese Schriften dürfen frei weitergegeben und auch in kommerziellen
+eigenen Adventures (z. B. auf Steam oder itch.io) verwendet werden.
+Eigene zusätzliche .ttf/.otf-Schriften können jederzeit im Ordner „fonts/“
+oder pro Projekt unter „assets/fonts/“ ergänzt werden.

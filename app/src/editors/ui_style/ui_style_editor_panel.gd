@@ -31,6 +31,18 @@ extends Control
 @onready var verb_talk_edit: LineEdit = %VerbTalkEdit
 @onready var verb_look_edit: LineEdit = %VerbLookEdit
 
+@onready var title_font_option: OptionButton = %TitleFontOption
+@onready var dialog_font_option: OptionButton = %DialogFontOption
+@onready var dialog_font_size_spin: SpinBox = %DialogFontSizeSpin
+@onready var player_ui_font_option: OptionButton = %PlayerUiFontOption
+@onready var player_ui_font_size_spin: SpinBox = %PlayerUiFontSizeSpin
+@onready var import_font_btn: Button = %ImportFontButton
+@onready var font_catalog_info_label: Label = %FontCatalogInfoLabel
+@onready var title_font_preview_label: Label = %TitleFontPreviewLabel
+@onready var dialog_font_preview_label: Label = %DialogFontPreviewLabel
+@onready var player_ui_font_preview_label: Label = %PlayerUiFontPreviewLabel
+@onready var font_file_dialog: FileDialog = %FontFileDialog
+
 @onready var cursor_action_option: OptionButton = %CursorActionOption
 @onready var pick_cursor_btn: Button = %PickCursorButton
 @onready var clear_cursor_btn: Button = %ClearCursorButton
@@ -68,6 +80,14 @@ func _ready() -> void:
 	outer_width_spin.value_changed.connect(func(_v: float) -> void: _apply_changes())
 	slot_width_spin.value_changed.connect(func(_v: float) -> void: _apply_changes())
 
+	title_font_option.item_selected.connect(func(_i: int) -> void: _apply_changes())
+	dialog_font_option.item_selected.connect(func(_i: int) -> void: _apply_changes())
+	dialog_font_size_spin.value_changed.connect(func(_v: float) -> void: _apply_changes())
+	player_ui_font_option.item_selected.connect(func(_i: int) -> void: _apply_changes())
+	player_ui_font_size_spin.value_changed.connect(func(_v: float) -> void: _apply_changes())
+	import_font_btn.pressed.connect(func() -> void: font_file_dialog.popup_centered(Vector2i(780, 520)))
+	font_file_dialog.file_selected.connect(_on_font_file_picked)
+
 	for picker in [inv_bg_picker, slot_fill_picker, slot_border_picker, outer_frame_picker, action_bg_picker, action_btn_picker, action_txt_picker, tt_bg_picker, tt_txt_picker]:
 		(picker as ColorPickerButton).color_changed.connect(func(_c: Color) -> void: _apply_changes())
 
@@ -86,8 +106,36 @@ func refresh_from_project() -> void:
 	var active := UiStyleDocument.get_active_style(ProjectManager.current_bundle)
 	if _selected_style_id.is_empty() or UiStyleDocument.find_style(ProjectManager.current_bundle, _selected_style_id).is_empty():
 		_selected_style_id = str(active["id"])
+	_populate_font_options()
 	_rebuild_list()
 	_refresh_detail()
+
+
+func _populate_font_options() -> void:
+	var bundle := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
+	var all_fonts := FontManager.get_all_fonts(bundle)
+	for opt in [title_font_option, dialog_font_option, player_ui_font_option]:
+		var o := opt as OptionButton
+		o.clear()
+		for f in all_fonts:
+			var cat_lbl := FontManager.get_category_label(str(f.get("category", "")))
+			var idx := o.item_count
+			o.add_item("[%s] %s" % [cat_lbl, str(f.get("name", f.get("id", "")))])
+			o.set_item_metadata(idx, str(f.get("id", "")))
+	font_catalog_info_label.text = "%d Schriften verfügbar (alle lizenzfrei + eigene Projekt-Schriften)" % all_fonts.size()
+
+
+func _select_option_by_meta(opt: OptionButton, target_id: String, fallback_id: String) -> void:
+	var fallback_idx := 0
+	for i in range(opt.item_count):
+		var meta := str(opt.get_item_metadata(i))
+		if meta == target_id:
+			opt.select(i)
+			return
+		if meta == fallback_id:
+			fallback_idx = i
+	if opt.item_count > 0:
+		opt.select(fallback_idx)
 
 
 func _rebuild_list() -> void:
@@ -119,6 +167,13 @@ func _refresh_detail() -> void:
 	outer_width_spin.value = float(st.get("outer_frame_width", 3))
 	slot_width_spin.value = float(st.get("slot_border_width", 2))
 
+	_select_option_by_meta(title_font_option, str(st.get("title_font_id", FontManager.DEFAULT_TITLE_FONT_ID)), FontManager.DEFAULT_TITLE_FONT_ID)
+	_select_option_by_meta(dialog_font_option, str(st.get("dialog_font_id", FontManager.DEFAULT_DIALOG_FONT_ID)), FontManager.DEFAULT_DIALOG_FONT_ID)
+	dialog_font_size_spin.value = float(st.get("dialog_font_size", 22))
+	_select_option_by_meta(player_ui_font_option, str(st.get("ui_font_id", FontManager.DEFAULT_PLAYER_UI_FONT_ID)), FontManager.DEFAULT_PLAYER_UI_FONT_ID)
+	player_ui_font_size_spin.value = float(st.get("ui_font_size", 15))
+	_refresh_font_previews(st)
+
 	inv_bg_picker.color = Color.html(str(st.get("inventory_bg_color", "#0A0A0A")))
 	slot_fill_picker.color = Color.html(str(st.get("slot_fill_color", "#A66B4C")))
 	slot_border_picker.color = Color.html(str(st.get("slot_border_color", "#7A1818")))
@@ -141,6 +196,29 @@ func _refresh_detail() -> void:
 	_rebuilding = false
 
 
+func _refresh_font_previews(st: Dictionary) -> void:
+	var bundle := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
+	var t_font := FontManager.load_font(str(st.get("title_font_id", FontManager.DEFAULT_TITLE_FONT_ID)), bundle)
+	if t_font != null:
+		title_font_preview_label.add_theme_font_override("font", t_font)
+	else:
+		title_font_preview_label.remove_theme_font_override("font")
+
+	var d_font := FontManager.load_font(str(st.get("dialog_font_id", FontManager.DEFAULT_DIALOG_FONT_ID)), bundle)
+	if d_font != null:
+		dialog_font_preview_label.add_theme_font_override("font", d_font)
+	else:
+		dialog_font_preview_label.remove_theme_font_override("font")
+	dialog_font_preview_label.add_theme_font_size_override("font_size", clampi(int(st.get("dialog_font_size", 22)), 14, 34))
+
+	var u_font := FontManager.load_font(str(st.get("ui_font_id", FontManager.DEFAULT_PLAYER_UI_FONT_ID)), bundle)
+	if u_font != null:
+		player_ui_font_preview_label.add_theme_font_override("font", u_font)
+	else:
+		player_ui_font_preview_label.remove_theme_font_override("font")
+	player_ui_font_preview_label.add_theme_font_size_override("font_size", clampi(int(st.get("ui_font_size", 15)), 12, 24))
+
+
 func _apply_changes() -> void:
 	if _rebuilding or not ProjectManager.is_project_open:
 		return
@@ -152,6 +230,17 @@ func _apply_changes() -> void:
 	st["inventory_slot_count"] = int(slot_count_spin.value)
 	st["outer_frame_width"] = int(outer_width_spin.value)
 	st["slot_border_width"] = int(slot_width_spin.value)
+
+	if title_font_option.selected >= 0:
+		st["title_font_id"] = str(title_font_option.get_item_metadata(title_font_option.selected))
+	if dialog_font_option.selected >= 0:
+		st["dialog_font_id"] = str(dialog_font_option.get_item_metadata(dialog_font_option.selected))
+	st["dialog_font_size"] = int(dialog_font_size_spin.value)
+	if player_ui_font_option.selected >= 0:
+		st["ui_font_id"] = str(player_ui_font_option.get_item_metadata(player_ui_font_option.selected))
+	st["ui_font_size"] = int(player_ui_font_size_spin.value)
+	_refresh_font_previews(st)
+
 	st["inventory_bg_color"] = "#" + inv_bg_picker.color.to_html(false)
 	st["slot_fill_color"] = "#" + slot_fill_picker.color.to_html(false)
 	st["slot_border_color"] = "#" + slot_border_picker.color.to_html(false)
@@ -171,6 +260,22 @@ func _apply_changes() -> void:
 	preview_view.set_style_data(st)
 	ProjectManager.mark_dirty()
 	_rebuild_list()
+
+
+func _on_font_file_picked(file_path: String) -> void:
+	if not ProjectManager.is_project_open:
+		return
+	var res := FontManager.import_project_font(ProjectManager.current_bundle, file_path)
+	if not bool(res.get("ok", false)):
+		ProjectManager.status_message.emit(str(res.get("error", "Schrift-Import fehlgeschlagen.")), true)
+		return
+	_populate_font_options()
+	var st := _get_selected_style()
+	if not st.is_empty():
+		st["dialog_font_id"] = str(res["font_id"])
+		ProjectManager.mark_dirty()
+		_refresh_detail()
+	ProjectManager.status_message.emit("✓ Eigene Schrift importiert (%s) – jetzt in allen Auswahlfeldern verfügbar!" % str(res["name"]), false)
 
 
 func _refresh_cursor_label() -> void:

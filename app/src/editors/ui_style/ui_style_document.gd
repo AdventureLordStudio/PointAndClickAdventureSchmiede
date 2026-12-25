@@ -73,6 +73,16 @@ static func ensure_style_defaults(st: Dictionary) -> Dictionary:
 		st["tooltip_border_color"] = "#222222"
 	if not st.has("verb_labels") or typeof(st["verb_labels"]) != TYPE_DICTIONARY:
 		st["verb_labels"] = {"walk": "Gehe", "take": "Nimm", "use": "Benütze", "talk": "Rede", "look": "Schaue"}
+	if not st.has("title_font_id"):
+		st["title_font_id"] = FontManager.DEFAULT_TITLE_FONT_ID
+	if not st.has("dialog_font_id"):
+		st["dialog_font_id"] = FontManager.DEFAULT_DIALOG_FONT_ID
+	if not st.has("dialog_font_size"):
+		st["dialog_font_size"] = 18
+	if not st.has("ui_font_id"):
+		st["ui_font_id"] = FontManager.DEFAULT_PLAYER_UI_FONT_ID
+	if not st.has("ui_font_size"):
+		st["ui_font_size"] = 15
 	if not st.has("cursors") or typeof(st["cursors"]) != TYPE_DICTIONARY:
 		st["cursors"] = {"default": "", "walk": "", "look": "", "take": "", "use": "", "talk": ""}
 	return st

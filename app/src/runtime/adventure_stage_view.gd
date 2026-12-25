@@ -317,11 +317,20 @@ func _draw_character(info: Dictionary, is_player: bool, stage_rect: Rect2, scale
 
 
 func _draw_speech_overlay(stage_rect: Rect2, text: String, color: Color, hint: String, font: Font) -> void:
-	var box := Rect2(stage_rect.position.x + 18, stage_rect.position.y + 14, stage_rect.size.x - 36, 74)
+	var dlg_font := font
+	var dlg_size := 17
+	if session != null and not session.bundle.is_empty():
+		var st := UiStyleDocument.get_active_style(session.bundle)
+		var loaded_f := FontManager.load_font(str(st.get("dialog_font_id", "")), session.bundle)
+		if loaded_f != null:
+			dlg_font = loaded_f
+		dlg_size = clampi(int(st.get("dialog_font_size", 18)), 12, 32)
+	var box_h := maxf(76.0, float(dlg_size) * 3.4 + 26.0)
+	var box := Rect2(stage_rect.position.x + 18, stage_rect.position.y + 14, stage_rect.size.x - 36, box_h)
 	draw_rect(box, Color(0.06, 0.08, 0.12, 0.92), true)
 	draw_rect(box, color, false, 2.0)
-	draw_string(font, box.position + Vector2(14, 28), text, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 28, 15, color)
-	draw_string(font, box.position + Vector2(14, 56), hint, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 28, 11, Color(0.68, 0.74, 0.82))
+	draw_string(dlg_font, box.position + Vector2(14, float(dlg_size) + 14.0), text, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 28, dlg_size, color)
+	draw_string(font, box.position + Vector2(14, box_h - 14.0), hint, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 28, 12, Color(0.68, 0.74, 0.82))
 
 
 func _compute_stage_rect(lsize: Vector2i) -> Rect2:

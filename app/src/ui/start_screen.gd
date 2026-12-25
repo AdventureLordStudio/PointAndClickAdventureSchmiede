@@ -3,11 +3,16 @@ extends Control
 ## Deutscher Startbildschirm der Point&Click Adventure Schmiede 1.0.
 
 signal open_project_selected(path_or_dir: String)
+signal open_editor_settings_requested()
 
 @onready var title_label: Label = %TitleLabel
 @onready var new_project_button: Button = %NewProjectButton
 @onready var open_project_button: Button = %OpenProjectButton
 @onready var sample_project_button: Button = %SampleProjectButton
+@onready var editor_settings_button: Button = %EditorSettingsButton
+@onready var quick_recent_sep: HSeparator = %QuickRecentSep
+@onready var quick_recent_header: Label = %QuickRecentHeader
+@onready var quick_recent_box: VBoxContainer = %QuickRecentBox
 @onready var recent_list_box: VBoxContainer = %RecentListBox
 @onready var empty_recent_label: Label = %EmptyRecentLabel
 @onready var feedback_label: Label = %FeedbackLabel
@@ -25,6 +30,7 @@ func _ready() -> void:
 
 	new_project_button.pressed.connect(func() -> void: new_project_dialog.open_wizard(false))
 	sample_project_button.pressed.connect(func() -> void: new_project_dialog.open_wizard(true))
+	editor_settings_button.pressed.connect(func() -> void: open_editor_settings_requested.emit())
 	open_project_button.pressed.connect(_on_open_project_pressed)
 	open_project_dialog.file_selected.connect(_on_project_file_selected)
 	new_project_dialog.project_requested.connect(_on_project_requested)
@@ -35,9 +41,28 @@ func _ready() -> void:
 func refresh_recent_list() -> void:
 	for child in recent_list_box.get_children():
 		child.queue_free()
+	for qchild in quick_recent_box.get_children():
+		qchild.queue_free()
 
 	var entries := ProjectManager.get_recent_projects()
 	empty_recent_label.visible = entries.is_empty()
+
+	# Letzte 3 Projekte direkt im Schnellstart anzeigen (1-Klick-Weiterarbeiten!)
+	var show_quick := not entries.is_empty()
+	quick_recent_sep.visible = show_quick
+	quick_recent_header.visible = show_quick
+	quick_recent_box.visible = show_quick
+	for qi in range(mini(3, entries.size())):
+		var qentry: Dictionary = entries[qi]
+		var qpath := str(qentry.get("path", ""))
+		var qtitle := str(qentry.get("title", qpath.get_file()))
+		var qbtn := Button.new()
+		qbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		qbtn.text = "▶ %s" % qtitle
+		qbtn.tooltip_text = qpath
+		qbtn.clip_text = true
+		qbtn.pressed.connect(func() -> void: _try_open_project(qpath))
+		quick_recent_box.add_child(qbtn)
 
 	for entry in entries:
 		var row := HBoxContainer.new()
@@ -46,9 +71,11 @@ func refresh_recent_list() -> void:
 		var open_btn := Button.new()
 		open_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		open_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		open_btn.clip_text = true
 		var proj_path := str(entry.get("path", ""))
 		var proj_title := str(entry.get("title", proj_path.get_file()))
 		open_btn.text = "%s\n%s" % [proj_title, proj_path]
+		open_btn.tooltip_text = proj_path
 		open_btn.pressed.connect(func() -> void: _try_open_project(proj_path))
 		row.add_child(open_btn)
 
