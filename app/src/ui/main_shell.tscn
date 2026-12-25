@@ -1,0 +1,29 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/ui/main_shell.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://src/ui/start_screen.tscn" id="2_start"]
+[ext_resource type="PackedScene" path="res://src/ui/workspace_shell.tscn" id="3_ws"]
+[ext_resource type="PackedScene" path="res://src/runtime/standalone_player.tscn" id="4_player"]
+
+[node name="MainShell" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_main")
+
+[node name="StartScreen" parent="." instance=ExtResource("2_start")]
+unique_name_in_owner = true
+layout_mode = 1
+
+[node name="WorkspaceShell" parent="." instance=ExtResource("3_ws")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="StandalonePlayer" parent="." instance=ExtResource("4_player")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1

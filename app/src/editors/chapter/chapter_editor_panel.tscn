@@ -1,0 +1,228 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/editors/chapter/chapter_editor_panel.gd" id="1_chap"]
+
+[node name="ChapterEditorPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_chap")
+
+[node name="RootMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="MainVBox" type="VBoxContainer" parent="RootMargin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderHBox" type="HBoxContainer" parent="RootMargin/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleVBox" type="VBoxContainer" parent="RootMargin/MainVBox/HeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TitleLabel" type="Label" parent="RootMargin/MainVBox/HeaderHBox/TitleVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Kapitelverwaltung (Prolog, Räume & Epilog)"
+
+[node name="SubLabel" type="Label" parent="RootMargin/MainVBox/HeaderHBox/TitleVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+text = "Teile dein Adventure in mehrere Kapitel auf. Jedes Kapitel hat einen eigenen Prolog, eigene Räume und einen eigenen Epilog – danach geht es nahtlos ins nächste Kapitel."
+autowrap_mode = 2
+
+[node name="SaveChaptersButton" type="Button" parent="RootMargin/MainVBox/HeaderHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 42)
+layout_mode = 2
+text = "Kapitel speichern"
+
+[node name="Columns" type="HBoxContainer" parent="RootMargin/MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="LeftPanel" type="PanelContainer" parent="RootMargin/MainVBox/Columns"]
+custom_minimum_size = Vector2(310, 0)
+layout_mode = 2
+
+[node name="LeftVBox" type="VBoxContainer" parent="RootMargin/MainVBox/Columns/LeftPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LeftTitle" type="Label" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Kapitel im Adventure"
+
+[node name="ChapterList" type="ItemList" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Row1" type="HBoxContainer" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="NewChapterButton" type="Button" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox/Row1"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "+ Neues Kapitel"
+
+[node name="DeleteChapterButton" type="Button" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox/Row1"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Löschen"
+
+[node name="Row2" type="HBoxContainer" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="UpChapterButton" type="Button" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox/Row2"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "▲ Hoch"
+
+[node name="DownChapterButton" type="Button" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox/Row2"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "▼ Runter"
+
+[node name="TemplateButton" type="Button" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "★ Vorlage: Kapitel 1 & 2 (je Prolog + Epilog)"
+
+[node name="RightScroll" type="ScrollContainer" parent="RootMargin/MainVBox/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="RightPanel" type="PanelContainer" parent="RootMargin/MainVBox/Columns/RightScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="FormVBox" type="VBoxContainer" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ChapterInfoLabel" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "Ablauf: Prolog → Adventure-Räume → Epilog"
+autowrap_mode = 2
+
+[node name="NameLabel" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+layout_mode = 2
+text = "Kapitelname:"
+
+[node name="ChapterTitleEdit" type="LineEdit" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "z. B. Kapitel 2 – Die tiefen Gänge"
+
+[node name="DescLabel" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+layout_mode = 2
+text = "Kurzbeschreibung:"
+
+[node name="ChapterDescEdit" type="TextEdit" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 68)
+layout_mode = 2
+
+[node name="StartChapterCheck" type="CheckBox" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Dieses Kapitel ist das Startkapitel bei einem normalen neuen Spiel"
+
+[node name="HSep1" type="HSeparator" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+layout_mode = 2
+
+[node name="Grid" type="GridContainer" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 8
+
+[node name="PrologLbl" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/Grid"]
+layout_mode = 2
+text = "Prolog-Zwischensequenz:"
+
+[node name="PrologOption" type="OptionButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/Grid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="StartRoomLbl" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/Grid"]
+layout_mode = 2
+text = "Startraum dieses Kapitels:"
+
+[node name="StartRoomOption" type="OptionButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/Grid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="EpilogLbl" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/Grid"]
+layout_mode = 2
+text = "Epilog-Zwischensequenz:"
+
+[node name="EpilogOption" type="OptionButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/Grid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="NextChapLbl" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/Grid"]
+layout_mode = 2
+text = "Folgekapitel nach Epilog:"
+
+[node name="NextChapterOption" type="OptionButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/Grid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MusicLbl" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/Grid"]
+layout_mode = 2
+text = "Kapitel-Musik (Audio-ID):"
+
+[node name="MusicEdit" type="LineEdit" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/Grid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "z. B. music_kapitel_2 (optional)"
+
+[node name="EndsGameCheck" type="CheckBox" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Spiel endet nach diesem Epilog (auslassen, wenn weitere Kapitel folgen!)"
+
+[node name="HSep2" type="HSeparator" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+layout_mode = 2
+
+[node name="RoomsLbl" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Zugeordnete Räume in diesem Kapitel:"
+
+[node name="RoomsCheckBoxList" type="VBoxContainer" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4

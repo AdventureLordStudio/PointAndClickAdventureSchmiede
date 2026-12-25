@@ -1,0 +1,327 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/runtime/standalone_player.gd" id="1_sp"]
+[ext_resource type="Script" path="res://src/runtime/adventure_stage_view.gd" id="2_stage"]
+
+[node name="StandalonePlayer" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_sp")
+
+[node name="BG" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.06, 0.09, 1)
+
+[node name="PlayContainer" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 6
+
+[node name="TopBar" type="HBoxContainer" parent="PlayContainer"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="PlayerRoomTitleLabel" type="Label" parent="PlayContainer/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+text = "Adventure"
+
+[node name="OpenSaveMenuButton" type="Button" parent="PlayContainer/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Speichern / Laden (12 Plätze)"
+
+[node name="InGameMenuButton" type="Button" parent="PlayContainer/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Hauptmenü & Ton"
+
+[node name="StandaloneStageView" type="Control" parent="PlayContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_stage")
+
+[node name="BottomBar" type="HBoxContainer" parent="PlayContainer"]
+custom_minimum_size = Vector2(0, 92)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PActionBarPanel" type="PanelContainer" parent="PlayContainer/BottomBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(290, 0)
+layout_mode = 2
+
+[node name="ActionGrid" type="GridContainer" parent="PlayContainer/BottomBar/PActionBarPanel"]
+layout_mode = 2
+columns = 3
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="PVWalkButton" type="Button" parent="PlayContainer/BottomBar/PActionBarPanel/ActionGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+toggle_mode = true
+text = "Gehe"
+
+[node name="PVTakeButton" type="Button" parent="PlayContainer/BottomBar/PActionBarPanel/ActionGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+toggle_mode = true
+text = "Nimm"
+
+[node name="PVUseButton" type="Button" parent="PlayContainer/BottomBar/PActionBarPanel/ActionGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+toggle_mode = true
+text = "Benütze"
+
+[node name="PVTalkButton" type="Button" parent="PlayContainer/BottomBar/PActionBarPanel/ActionGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+toggle_mode = true
+text = "Rede"
+
+[node name="PVLookButton" type="Button" parent="PlayContainer/BottomBar/PActionBarPanel/ActionGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+toggle_mode = true
+text = "Schaue"
+
+[node name="PNextDialogButton" type="Button" parent="PlayContainer/BottomBar/PActionBarPanel/ActionGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+text = "Weiter ▶"
+
+[node name="PInventoryFramePanel" type="PanelContainer" parent="PlayContainer/BottomBar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="InvHBox" type="HBoxContainer" parent="PlayContainer/BottomBar/PInventoryFramePanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PInvPrevButton" type="Button" parent="PlayContainer/BottomBar/PInventoryFramePanel/InvHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(28, 0)
+layout_mode = 2
+text = "◀"
+
+[node name="PInvSlotsHBox" type="HBoxContainer" parent="PlayContainer/BottomBar/PInventoryFramePanel/InvHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="PInvNextButton" type="Button" parent="PlayContainer/BottomBar/PInventoryFramePanel/InvHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(28, 0)
+layout_mode = 2
+text = "▶"
+
+[node name="TitleOverlay" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -280.0
+offset_top = -235.0
+offset_right = 280.0
+offset_bottom = 235.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="TitleVBox" type="VBoxContainer" parent="TitleOverlay"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="GameTitleLabel" type="Label" parent="TitleOverlay/TitleVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "Mein Adventure"
+horizontal_alignment = 1
+
+[node name="GameDescLabel" type="Label" parent="TitleOverlay/TitleVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+text = "Klassisches 2D-Point-and-Click-Adventure"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="NewGameButton" type="Button" parent="TitleOverlay/TitleVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "▶ Neues Spiel starten"
+
+[node name="OpenLoadButton" type="Button" parent="TitleOverlay/TitleVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+text = "Spielstand laden (12 Plätze)"
+
+[node name="ToggleFullscreenButton" type="Button" parent="TitleOverlay/TitleVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+text = "Vollbild / Fenstermodus umschalten (F11)"
+
+[node name="VolSep" type="HSeparator" parent="TitleOverlay/TitleVBox"]
+layout_mode = 2
+
+[node name="PTitleVolSummary" type="Label" parent="TitleOverlay/TitleVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Lautstärke – Musik: 80% · Dialoge: 100% · Geräusche: 90%"
+horizontal_alignment = 1
+
+[node name="VolGrid" type="GridContainer" parent="TitleOverlay/TitleVBox"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 4
+
+[node name="MLbl" type="Label" parent="TitleOverlay/TitleVBox/VolGrid"]
+layout_mode = 2
+text = "Musik:"
+
+[node name="PTitleMusicVolSlider" type="HSlider" parent="TitleOverlay/TitleVBox/VolGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 100.0
+value = 80.0
+
+[node name="VLbl" type="Label" parent="TitleOverlay/TitleVBox/VolGrid"]
+layout_mode = 2
+text = "Dialoge / Sprache:"
+
+[node name="PTitleVoiceVolSlider" type="HSlider" parent="TitleOverlay/TitleVBox/VolGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 100.0
+value = 100.0
+
+[node name="SLbl" type="Label" parent="TitleOverlay/TitleVBox/VolGrid"]
+layout_mode = 2
+text = "Geräusche:"
+
+[node name="PTitleSfxVolSlider" type="HSlider" parent="TitleOverlay/TitleVBox/VolGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 100.0
+value = 90.0
+
+[node name="QuitGameButton" type="Button" parent="TitleOverlay/TitleVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+text = "Spiel beenden"
+
+[node name="SaveLoadOverlay" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -280.0
+offset_top = -210.0
+offset_right = 280.0
+offset_bottom = 210.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SaveVBox" type="VBoxContainer" parent="SaveLoadOverlay"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SaveTitle" type="Label" parent="SaveLoadOverlay/SaveVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Spielstände (12 Plätze)"
+
+[node name="PSaveSlotList" type="ItemList" parent="SaveLoadOverlay/SaveVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="PSaveFeedbackLabel" type="Label" parent="SaveLoadOverlay/SaveVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+autowrap_mode = 2
+
+[node name="SaveBtnRow" type="HBoxContainer" parent="SaveLoadOverlay/SaveVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PDoSaveButton" type="Button" parent="SaveLoadOverlay/SaveVBox/SaveBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Speichern"
+
+[node name="PDoLoadButton" type="Button" parent="SaveLoadOverlay/SaveVBox/SaveBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Laden"
+
+[node name="PCloseSaveButton" type="Button" parent="SaveLoadOverlay/SaveVBox/SaveBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Schließen"
+
+[node name="MusicPlayer" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+
+[node name="VoicePlayer" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+
+[node name="SfxPlayer" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true

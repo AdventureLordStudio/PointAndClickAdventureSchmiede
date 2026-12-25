@@ -1,0 +1,171 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/ui/start_screen.gd" id="1_start"]
+[ext_resource type="PackedScene" path="res://src/ui/new_project_dialog.tscn" id="2_dlg"]
+
+[node name="StartScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_start")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.082, 0.098, 0.133, 1)
+
+[node name="CenterMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 56
+theme_override_constants/margin_top = 42
+theme_override_constants/margin_right = 56
+theme_override_constants/margin_bottom = 42
+
+[node name="RootVBox" type="VBoxContainer" parent="CenterMargin"]
+layout_mode = 2
+theme_override_constants/separation = 22
+
+[node name="HeaderBox" type="VBoxContainer" parent="CenterMargin/RootVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BadgeLabel" type="Label" parent="CenterMargin/RootVBox/HeaderBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+theme_override_font_sizes/font_size = 13
+text = "VERSION 1.0 (UPDATE 1.3) · ALLE 14 EDITOREN, ESCAPE-BEISPIEL, TESTMODUS, AUDIO & WINDOWS-EXPORT"
+
+[node name="TitleLabel" type="Label" parent="CenterMargin/RootVBox/HeaderBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 34
+text = "Point&Click Adventure Schmiede 1.0"
+
+[node name="SubtitleLabel" type="Label" parent="CenterMargin/RootVBox/HeaderBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+theme_override_font_sizes/font_size = 16
+text = "Erstelle klassische 2D-Point-and-Click-Adventures für Windows – komplett mit der Maus und ohne Programmierkenntnisse."
+autowrap_mode = 2
+
+[node name="FeedbackLabel" type="Label" parent="CenterMargin/RootVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+autowrap_mode = 2
+
+[node name="Columns" type="HBoxContainer" parent="CenterMargin/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 24
+
+[node name="ActionsCard" type="PanelContainer" parent="CenterMargin/RootVBox/Columns"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.0
+
+[node name="ActionsVBox" type="VBoxContainer" parent="CenterMargin/RootVBox/Columns/ActionsCard"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="ActionsTitle" type="Label" parent="CenterMargin/RootVBox/Columns/ActionsCard/ActionsVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Schnellstart"
+
+[node name="ActionsDesc" type="Label" parent="CenterMargin/RootVBox/Columns/ActionsCard/ActionsVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+text = "Lege ein neues Adventure-Projekt an oder öffne ein bestehendes Projekt auf deinem Computer."
+autowrap_mode = 2
+
+[node name="NewProjectButton" type="Button" parent="CenterMargin/RootVBox/Columns/ActionsCard/ActionsVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "+ Neues Adventure erstellen"
+
+[node name="OpenProjectButton" type="Button" parent="CenterMargin/RootVBox/Columns/ActionsCard/ActionsVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "Vorhandenes Projekt öffnen …"
+
+[node name="SampleProjectButton" type="Button" parent="CenterMargin/RootVBox/Columns/ActionsCard/ActionsVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "Beispiel-Adventure: Flucht aus der Höhle (Schnellstart)"
+
+[node name="Spacer" type="Control" parent="CenterMargin/RootVBox/Columns/ActionsCard/ActionsVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="TipLabel" type="Label" parent="CenterMargin/RootVBox/Columns/ActionsCard/ActionsVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = "Tipp: Alle Spieldaten werden übersichtlich als JSON in deinem Projektordner gespeichert. Sprachdateien und Geräusche können jederzeit später ergänzt werden."
+autowrap_mode = 2
+
+[node name="RecentCard" type="PanelContainer" parent="CenterMargin/RootVBox/Columns"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.25
+
+[node name="RecentVBox" type="VBoxContainer" parent="CenterMargin/RootVBox/Columns/RecentCard"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RecentTitle" type="Label" parent="CenterMargin/RootVBox/Columns/RecentCard/RecentVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Zuletzt geöffnete Projekte"
+
+[node name="EmptyRecentLabel" type="Label" parent="CenterMargin/RootVBox/Columns/RecentCard/RecentVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+text = "Noch keine Projekte geöffnet. Klicke links auf „Neues Adventure erstellen“, um loszulegen."
+autowrap_mode = 2
+
+[node name="RecentScroll" type="ScrollContainer" parent="CenterMargin/RootVBox/Columns/RecentCard/RecentVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="RecentListBox" type="VBoxContainer" parent="CenterMargin/RootVBox/Columns/RecentCard/RecentVBox/RecentScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="FooterLabel" type="Label" parent="CenterMargin/RootVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.62, 0.72, 1)
+theme_override_font_sizes/font_size = 13
+text = "Point&Click Adventure Schmiede 1.0 · Godot 4.8 · Datenformat v1 · Windows 10/11+"
+
+[node name="NewProjectDialog" parent="." instance=ExtResource("2_dlg")]
+unique_name_in_owner = true
+
+[node name="OpenProjectDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Adventure-Projekt öffnen (project.pnc.json)"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.pnc.json ; Adventure-Projektdatei")
+use_native_dialog = true

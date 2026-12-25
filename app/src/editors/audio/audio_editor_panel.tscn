@@ -1,0 +1,332 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/editors/audio/audio_editor_panel.gd" id="1_aud"]
+
+[node name="AudioEditorPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_aud")
+
+[node name="RootMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="MainVBox" type="VBoxContainer" parent="RootMargin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderHBox" type="HBoxContainer" parent="RootMargin/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleVBox" type="VBoxContainer" parent="RootMargin/MainVBox/HeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TitleLabel" type="Label" parent="RootMargin/MainVBox/HeaderHBox/TitleVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Audio, Sprachdateien & erweiterbare Stimmenprofile"
+
+[node name="SubLabel" type="Label" parent="RootMargin/MainVBox/HeaderHBox/TitleVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+text = "Beginne entspannt mit reinem Text und ergänze später jederzeit Sprachdateien (WAV, OGG, MP3), Geräusche (Schritte, Rascheln, Türen, Donner) sowie Musik und eigene Stimmenprofile – komplett ohne Neukompilieren."
+autowrap_mode = 2
+
+[node name="SaveAudioButton" type="Button" parent="RootMargin/MainVBox/HeaderHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 42)
+layout_mode = 2
+text = "Audio & Profile speichern"
+
+[node name="SettingsPanel" type="PanelContainer" parent="RootMargin/MainVBox"]
+layout_mode = 2
+
+[node name="SettingsGrid" type="GridContainer" parent="RootMargin/MainVBox/SettingsPanel"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 18
+theme_override_constants/v_separation = 6
+
+[node name="VoiceEnabledCheck" type="CheckBox" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Sprachausgabe im Spiel aktivieren (optional – auch später nachrüstbar)"
+
+[node name="SyncTextToVoiceCheck" type="CheckBox" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Textanzeigedauer automatisch an Sprachdatei-Länge anpassen"
+
+[node name="DurBox" type="HBoxContainer" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DurLbl" type="Label" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid/DurBox"]
+layout_mode = 2
+text = "Standard-Textdauer ohne Sprache (Sek.):"
+
+[node name="DefaultTextDurSpin" type="SpinBox" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid/DurBox"]
+unique_name_in_owner = true
+min_value = 0.5
+max_value = 20.0
+step = 0.5
+value = 3.5
+layout_mode = 2
+
+[node name="TitleMusicBox" type="HBoxContainer" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleMusicLbl" type="Label" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid/TitleMusicBox"]
+layout_mode = 2
+text = "Titelmusik:"
+
+[node name="TitleMusicOption" type="OptionButton" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid/TitleMusicBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PrologMusicBox" type="HBoxContainer" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PrologMusicLbl" type="Label" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid/PrologMusicBox"]
+layout_mode = 2
+text = "Prolog-Musik:"
+
+[node name="PrologMusicOption" type="OptionButton" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid/PrologMusicBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VolBox" type="HBoxContainer" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="MusicVolLabel" type="Label" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid/VolBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Musik: 80%"
+
+[node name="MusicVolSlider" type="HSlider" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid/VolBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 100.0
+value = 80.0
+
+[node name="VoiceVolLabel" type="Label" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid/VolBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Dialog: 100%"
+
+[node name="VoiceVolSlider" type="HSlider" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid/VolBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 100.0
+value = 100.0
+
+[node name="SfxVolLabel" type="Label" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid/VolBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Geräusche: 90%"
+
+[node name="SfxVolSlider" type="HSlider" parent="RootMargin/MainVBox/SettingsPanel/SettingsGrid/VolBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 100.0
+value = 90.0
+
+[node name="Columns" type="HBoxContainer" parent="RootMargin/MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 14
+
+[node name="LeftPanel" type="PanelContainer" parent="RootMargin/MainVBox/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LeftVBox" type="VBoxContainer" parent="RootMargin/MainVBox/Columns/LeftPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LibTitle" type="Label" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Geräusch-, Musik- & Sprach-Bibliothek"
+
+[node name="AudioCategoryOption" type="OptionButton" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ImportRow" type="HBoxContainer" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ImportAudioButton" type="Button" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox/ImportRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "+ Audiodatei importieren (WAV / OGG / MP3) …"
+
+[node name="StarterSfxButton" type="Button" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox/ImportRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "★ Basis-Geräusche erzeugen"
+
+[node name="AudioEntryList" type="ItemList" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="AudioInfoLabel" type="Label" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+text = "Wähle einen Eintrag aus, um ihn anzuhören."
+autowrap_mode = 2
+
+[node name="PlayRow" type="HBoxContainer" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PlayAudioButton" type="Button" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox/PlayRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "▶ Anhören"
+
+[node name="StopAudioButton" type="Button" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox/PlayRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "■ Stopp"
+
+[node name="DeleteAudioButton" type="Button" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox/PlayRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Entfernen"
+
+[node name="RightPanel" type="PanelContainer" parent="RootMargin/MainVBox/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RightVBox" type="VBoxContainer" parent="RootMargin/MainVBox/Columns/RightPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="VoiceTitle" type="Label" parent="RootMargin/MainVBox/Columns/RightPanel/RightVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Stimmenprofile (für Pinokio / KI & v2.0 Sprach-Generator)"
+
+[node name="VoiceProfileList" type="ItemList" parent="RootMargin/MainVBox/Columns/RightPanel/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="NewVoiceGrid" type="GridContainer" parent="RootMargin/MainVBox/Columns/RightPanel/RightVBox"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 6
+
+[node name="Lbl1" type="Label" parent="RootMargin/MainVBox/Columns/RightPanel/RightVBox/NewVoiceGrid"]
+layout_mode = 2
+text = "Profilname:"
+
+[node name="VoiceNameEdit" type="LineEdit" parent="RootMargin/MainVBox/Columns/RightPanel/RightVBox/NewVoiceGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "z. B. Uralter Zauberer / Alien-Krieger"
+
+[node name="Lbl2" type="Label" parent="RootMargin/MainVBox/Columns/RightPanel/RightVBox/NewVoiceGrid"]
+layout_mode = 2
+text = "Stimmenart:"
+
+[node name="VoiceCategoryOption" type="OptionButton" parent="RootMargin/MainVBox/Columns/RightPanel/RightVBox/NewVoiceGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Lbl3" type="Label" parent="RootMargin/MainVBox/Columns/RightPanel/RightVBox/NewVoiceGrid"]
+layout_mode = 2
+text = "Tonhöhe (Halbtöne):"
+
+[node name="VoicePitchSpin" type="SpinBox" parent="RootMargin/MainVBox/Columns/RightPanel/RightVBox/NewVoiceGrid"]
+unique_name_in_owner = true
+min_value = -18.0
+max_value = 18.0
+step = 0.5
+layout_mode = 2
+
+[node name="Lbl4" type="Label" parent="RootMargin/MainVBox/Columns/RightPanel/RightVBox/NewVoiceGrid"]
+layout_mode = 2
+text = "Sprechtempo:"
+
+[node name="VoiceSpeedSpin" type="SpinBox" parent="RootMargin/MainVBox/Columns/RightPanel/RightVBox/NewVoiceGrid"]
+unique_name_in_owner = true
+min_value = 0.5
+max_value = 2.0
+step = 0.05
+value = 1.0
+layout_mode = 2
+
+[node name="Lbl5" type="Label" parent="RootMargin/MainVBox/Columns/RightPanel/RightVBox/NewVoiceGrid"]
+layout_mode = 2
+text = "Notiz / Effekte:"
+
+[node name="VoiceDescEdit" type="LineEdit" parent="RootMargin/MainVBox/Columns/RightPanel/RightVBox/NewVoiceGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "z. B. Hall, tiefes Brummen, für Pinokio-Stimme X"
+
+[node name="VoiceBtnRow" type="HBoxContainer" parent="RootMargin/MainVBox/Columns/RightPanel/RightVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AddVoiceProfileButton" type="Button" parent="RootMargin/MainVBox/Columns/RightPanel/RightVBox/VoiceBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "+ Eigenes Stimmenprofil speichern"
+
+[node name="DeleteVoiceProfileButton" type="Button" parent="RootMargin/MainVBox/Columns/RightPanel/RightVBox/VoiceBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Eigenes löschen"
+
+[node name="ImportAudioDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Audiodatei importieren (WAV, OGG oder MP3)"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.wav, *.ogg, *.mp3 ; Audiodateien (WAV, OGG, MP3)")
+use_native_dialog = true
+
+[node name="AudioPreviewPlayer" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true

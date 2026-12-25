@@ -1,0 +1,233 @@
+class_name ProjectRepository
+extends RefCounted
+
+## Verantwortlich für das sichere Anlegen, Speichern und Laden von Adventure-Projekten.
+## Alle Daten werden als lesbare, versionierte JSON-Dateien gespeichert.
+
+
+static func create_new_project(
+	target_dir: String,
+	title: String,
+	author: String = "",
+	resolution: Vector2i = Vector2i(1920, 1080),
+	aspect_mode: String = "keep_with_bars",
+	art_style: String = "cartoon",
+	voice_enabled: bool = false,
+	create_starter_sample: bool = false
+) -> Dictionary:
+	var clean_dir := target_dir.strip_edges()
+	if clean_dir.is_empty():
+		return _fail("Bitte wähle einen gültigen Speicherordner aus.")
+
+	var mk_err := DirAccess.make_dir_recursive_absolute(clean_dir)
+	if mk_err != OK:
+		return _fail("Projektordner konnte nicht angelegt werden: %s" % clean_dir)
+
+	var project_file := clean_dir.path_join(AppConstants.PROJECT_FILENAME)
+	if FileAccess.file_exists(project_file):
+		return _fail("In diesem Ordner existiert bereits ein Adventure-Projekt (%s)." % AppConstants.PROJECT_FILENAME)
+
+	for sub in AppConstants.PROJECT_SUBDIRS:
+		var sub_err := DirAccess.make_dir_recursive_absolute(clean_dir.path_join(sub))
+		if sub_err != OK:
+			return _fail("Unterordner konnte nicht erstellt werden: %s" % sub)
+
+	var config := ProjectSchema.create_default_project(
+		title, author, resolution, aspect_mode, art_style, voice_enabled
+	)
+	var chapters := ProjectSchema.create_default_chapters("room_start")
+	var rooms: Dictionary = {
+		"room_start": ProjectSchema.create_default_room("room_start", "chap_01", "Startraum")
+	}
+	var characters := ProjectSchema.create_default_characters(true)
+	var items := ProjectSchema.create_empty_collection("items")
+	var dialogs := ProjectSchema.create_empty_collection("dialogs")
+	var events := ProjectSchema.create_empty_collection("events")
+	var puzzles := ProjectSchema.create_empty_collection("puzzles")
+	var cutscenes := ProjectSchema.create_empty_collection("cutscenes")
+	var variables := ProjectSchema.create_default_variables()
+
+	var bundle := {
+		"project_dir": clean_dir,
+		"config": config,
+		"chapters": chapters,
+		"rooms": rooms,
+		"items": items,
+		"characters": characters,
+		"dialogs": dialogs,
+		"events": events,
+		"puzzles": puzzles,
+		"cutscenes": cutscenes,
+		"variables": variables,
+		"audio_library": AudioCatalogSchema.create_default_project_audio_library(),
+		"voice_profiles": AudioCatalogSchema.create_default_project_voice_profiles(),
+		"ui_styles": UiStyleDocument.create_default_ui_styles(),
+	}
+
+	if create_starter_sample:
+		CaveEscapeSampleBuilder.populate_bundle(bundle)
+
+	var save_res := save_project(bundle)
+	if not save_res["ok"]:
+		return save_res
+	return {"ok": true, "bundle": bundle, "error": ""}
+
+
+static func save_project(bundle: Dictionary) -> Dictionary:
+	var project_dir := str(bundle.get("project_dir", "")).strip_edges()
+	if project_dir.is_empty():
+		return _fail("Kein Projektordner zum Speichern angegeben.")
+
+	var config: Dictionary = bundle.get("config", {})
+	var validation_errors := ProjectSchema.validate_project_config(config)
+	if not validation_errors.is_empty():
+		return _fail("Projekt konnte nicht gespeichert werden: %s" % "; ".join(validation_errors))
+
+	for sub in AppConstants.PROJECT_SUBDIRS:
+		DirAccess.make_dir_recursive_absolute(project_dir.path_join(sub))
+
+	config["updated_utc"] = Time.get_datetime_string_from_system(true, true)
+
+	var writes := [
+		[project_dir.path_join(AppConstants.PROJECT_FILENAME), config],
+		[project_dir.path_join("chapters/chapters.json"), bundle.get("chapters", ProjectSchema.create_default_chapters())],
+		[project_dir.path_join("items/items.json"), bundle.get("items", ProjectSchema.create_empty_collection("items"))],
+		[project_dir.path_join("characters/characters.json"), bundle.get("characters", ProjectSchema.create_default_characters(false))],
+		[project_dir.path_join("dialogs/dialogs.json"), bundle.get("dialogs", ProjectSchema.create_empty_collection("dialogs"))],
+		[project_dir.path_join("events/events.json"), bundle.get("events", ProjectSchema.create_empty_collection("events"))],
+		[project_dir.path_join("puzzles/puzzles.json"), bundle.get("puzzles", ProjectSchema.create_empty_collection("puzzles"))],
+		[project_dir.path_join("cutscenes/cutscenes.json"), bundle.get("cutscenes", ProjectSchema.create_empty_collection("cutscenes"))],
+		[project_dir.path_join("variables/variables.json"), bundle.get("variables", ProjectSchema.create_default_variables())],
+		[project_dir.path_join("audio/audio_library.json"), bundle.get("audio_library", AudioCatalogSchema.create_default_project_audio_library())],
+		[project_dir.path_join("audio/voice_profiles.json"), bundle.get("voice_profiles", AudioCatalogSchema.create_default_project_voice_profiles())],
+		[project_dir.path_join("ui_styles/ui_styles.json"), bundle.get("ui_styles", UiStyleDocument.create_default_ui_styles())],
+	]
+
+	for pair in writes:
+		var err_msg := _write_json_safe(pair[0], pair[1])
+		if not err_msg.is_empty():
+			return _fail(err_msg)
+
+	var rooms: Dictionary = bundle.get("rooms", {})
+	for room_id in rooms.keys():
+		var room_file := project_dir.path_join("rooms/%s.json" % str(room_id))
+		var room_err := _write_json_safe(room_file, rooms[room_id])
+		if not room_err.is_empty():
+			return _fail(room_err)
+
+	return {"ok": true, "error": ""}
+
+
+static func load_project(path_or_dir: String) -> Dictionary:
+	var project_dir := path_or_dir.strip_edges()
+	if project_dir.ends_with(AppConstants.PROJECT_FILENAME):
+		project_dir = project_dir.get_base_dir()
+
+	var project_file := project_dir.path_join(AppConstants.PROJECT_FILENAME)
+	if not FileAccess.file_exists(project_file):
+		return _fail("Keine gültige Adventure-Projektdatei gefunden in: %s" % project_dir)
+
+	var config_res := _read_json(project_file)
+	if not config_res["ok"]:
+		return _fail("Projektdatei ist beschädigt: %s" % config_res["error"])
+
+	var config: Dictionary = config_res["data"]
+	var errors := ProjectSchema.validate_project_config(config)
+	if not errors.is_empty():
+		return _fail("Ungültiges Projektformat: %s" % "; ".join(errors))
+
+	var rooms := _load_rooms_from_dir(project_dir.path_join("rooms"))
+
+	var bundle := {
+		"project_dir": project_dir,
+		"config": config,
+		"chapters": _read_json_or_default(project_dir.path_join("chapters/chapters.json"), ProjectSchema.create_default_chapters()),
+		"rooms": rooms,
+		"items": _read_json_or_default(project_dir.path_join("items/items.json"), ProjectSchema.create_empty_collection("items")),
+		"characters": _read_json_or_default(project_dir.path_join("characters/characters.json"), ProjectSchema.create_default_characters(false)),
+		"dialogs": _read_json_or_default(project_dir.path_join("dialogs/dialogs.json"), ProjectSchema.create_empty_collection("dialogs")),
+		"events": _read_json_or_default(project_dir.path_join("events/events.json"), ProjectSchema.create_empty_collection("events")),
+		"puzzles": _read_json_or_default(project_dir.path_join("puzzles/puzzles.json"), ProjectSchema.create_empty_collection("puzzles")),
+		"cutscenes": _read_json_or_default(project_dir.path_join("cutscenes/cutscenes.json"), ProjectSchema.create_empty_collection("cutscenes")),
+		"variables": _read_json_or_default(project_dir.path_join("variables/variables.json"), ProjectSchema.create_default_variables()),
+		"audio_library": _read_json_or_default(project_dir.path_join("audio/audio_library.json"), AudioCatalogSchema.create_default_project_audio_library()),
+		"voice_profiles": _read_json_or_default(project_dir.path_join("audio/voice_profiles.json"), AudioCatalogSchema.create_default_project_voice_profiles()),
+		"ui_styles": _read_json_or_default(project_dir.path_join("ui_styles/ui_styles.json"), UiStyleDocument.create_default_ui_styles()),
+	}
+
+	return {"ok": true, "bundle": bundle, "error": ""}
+
+
+static func _load_rooms_from_dir(rooms_dir: String) -> Dictionary:
+	var rooms: Dictionary = {}
+	var dir := DirAccess.open(rooms_dir)
+	if dir == null:
+		return rooms
+	dir.list_dir_begin()
+	var filename := dir.get_next()
+	while not filename.is_empty():
+		if not dir.current_is_dir() and filename.ends_with(".json"):
+			var res := _read_json(rooms_dir.path_join(filename))
+			if res["ok"] and typeof(res["data"]) == TYPE_DICTIONARY:
+				var room_data: Dictionary = res["data"]
+				var rid := str(room_data.get("id", filename.get_basename()))
+				rooms[rid] = room_data
+		filename = dir.get_next()
+	dir.list_dir_end()
+	return rooms
+
+
+static func _write_json_safe(file_path: String, data: Variant) -> String:
+	var json_text := JSON.stringify(data, "\t", false)
+	var tmp_path := file_path + ".tmp"
+	var bak_path := file_path + ".bak"
+
+	var tmp_file := FileAccess.open(tmp_path, FileAccess.WRITE)
+	if tmp_file == null:
+		return "Datei konnte nicht geschrieben werden: %s" % file_path
+	tmp_file.store_string(json_text)
+	tmp_file.flush()
+	tmp_file.close()
+
+	if FileAccess.file_exists(file_path):
+		var copy_err := DirAccess.copy_absolute(file_path, bak_path)
+		if copy_err != OK:
+			push_warning("Backup konnte nicht erstellt werden für: %s" % file_path)
+
+	var rename_err := DirAccess.rename_absolute(tmp_path, file_path)
+	if rename_err != OK:
+		# Fallback: direktes Schreiben, falls Dateisystem Rename über bestehende Datei ablehnt
+		var direct := FileAccess.open(file_path, FileAccess.WRITE)
+		if direct == null:
+			return "Datei konnte nicht aktualisiert werden: %s" % file_path
+		direct.store_string(json_text)
+		direct.flush()
+		direct.close()
+		DirAccess.remove_absolute(tmp_path)
+	return ""
+
+
+static func _read_json(file_path: String) -> Dictionary:
+	if not FileAccess.file_exists(file_path):
+		return {"ok": false, "data": null, "error": "Datei nicht gefunden: %s" % file_path}
+	var file := FileAccess.open(file_path, FileAccess.READ)
+	if file == null:
+		return {"ok": false, "data": null, "error": "Datei konnte nicht geöffnet werden: %s" % file_path}
+	var text := file.get_as_text()
+	file.close()
+	var json := JSON.new()
+	var parse_err := json.parse(text)
+	if parse_err != OK:
+		return {"ok": false, "data": null, "error": "JSON-Syntaxfehler in Zeile %d: %s" % [json.get_error_line(), json.get_error_message()]}
+	return {"ok": true, "data": json.data, "error": ""}
+
+
+static func _read_json_or_default(file_path: String, fallback: Dictionary) -> Dictionary:
+	var res := _read_json(file_path)
+	if res["ok"] and typeof(res["data"]) == TYPE_DICTIONARY:
+		return res["data"]
+	return fallback
+
+
+static func _fail(message: String) -> Dictionary:
+	return {"ok": false, "bundle": {}, "error": message}

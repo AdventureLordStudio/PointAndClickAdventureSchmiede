@@ -1,0 +1,280 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/editors/event/event_editor_panel.gd" id="1_ee"]
+
+[node name="EventEditorPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ee")
+
+[node name="RootVBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 6
+
+[node name="TopBar" type="PanelContainer" parent="RootVBox"]
+layout_mode = 2
+
+[node name="TopHBox" type="HBoxContainer" parent="RootVBox/TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLbl" type="Label" parent="RootVBox/TopBar/TopHBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Ereignis- & Bedingungseditor (Wenn … Dann …)"
+
+[node name="Spacer" type="Control" parent="RootVBox/TopBar/TopHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SaveEventsButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Regeln speichern (Strg+S)"
+
+[node name="MainHBox" type="HBoxContainer" parent="RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="LeftPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+
+[node name="LeftVBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="H1" type="Label" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "SPIELREGELN (VON OBEN NACH UNTEN)"
+
+[node name="BtnRow" type="HBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="AddRuleButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/BtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "+ Neue Regel"
+
+[node name="UpRuleButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/BtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "↑"
+
+[node name="DownRuleButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/BtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "↓"
+
+[node name="DelRuleButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/BtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "✕"
+
+[node name="RuleScroll" type="ScrollContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="RuleListBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/RuleScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="RightContainer" type="Control" parent="RootVBox/MainHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="EmptyLabel" type="Label" parent="RootVBox/MainHBox/RightContainer"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -24.0
+offset_right = 220.0
+offset_bottom = 24.0
+text = "Klicke links auf „+ Neue Regel“, um Spiellogik wie „WENN Höhlenöl mit Wandfackel benutzt DANN Fackel getränkt“ anzulegen."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="EditorScroll" type="ScrollContainer" parent="RootVBox/MainHBox/RightContainer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="VBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 14
+
+[node name="TriggerCard" type="PanelContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox"]
+layout_mode = 2
+
+[node name="TVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/TriggerCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="H1" type="Label" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/TriggerCard/TVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "1. AUSLÖSER (WAS MACHT DER SPIELER?)"
+
+[node name="RuleNameInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/TriggerCard/TVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Regelname (z. B. Müllhaufen 2. Mal anschauen)"
+
+[node name="TriggerOption" type="OptionButton" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/TriggerCard/TVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RoomOption" type="OptionButton" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/TriggerCard/TVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="TargetIdInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/TriggerCard/TVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Ziel-ID (z. B. obj_wandfackel, obj_felshebel, char_npc)"
+
+[node name="WithItemOption" type="OptionButton" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/TriggerCard/TVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="StopMatchCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/TriggerCard/TVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Nach dieser Regel stoppen (keine weiteren Regeln für diesen Klick ausführen)"
+
+[node name="CondCard" type="PanelContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox"]
+layout_mode = 2
+
+[node name="CVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/CondCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="H2" type="Label" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/CondCard/CVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "2. WENN (BEDINGUNGEN)"
+
+[node name="LogicModeOption" type="OptionButton" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/CondCard/CVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="CondListBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/CondCard/CVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="NewCondRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/CondCard/CVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="NewCondType" type="OptionButton" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/CondCard/CVBox/NewCondRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="NewCondSubject" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/CondCard/CVBox/NewCondRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Flag / Objekt- / Item-ID"
+
+[node name="NewCondOp" type="OptionButton" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/CondCard/CVBox/NewCondRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="NewCondValue" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/CondCard/CVBox/NewCondRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+placeholder_text = "ja / 1 / ..."
+
+[node name="AddCondButton" type="Button" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/CondCard/CVBox/NewCondRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ WENN"
+
+[node name="ActCard" type="PanelContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox"]
+layout_mode = 2
+
+[node name="AVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/ActCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="H3" type="Label" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/ActCard/AVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "3. DANN (AUSZUFÜHRENDE AKTIONEN)"
+
+[node name="ActListBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/ActCard/AVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="NewActRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/ActCard/AVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="NewActType" type="OptionButton" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/ActCard/AVBox/NewActRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="NewActTarget" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/ActCard/AVBox/NewActRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Ziel (Dialog-ID, Flag, NPC, Objekt)"
+
+[node name="NewActValue" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/ActCard/AVBox/NewActRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+placeholder_text = "Wert (ja/nein/2)"
+
+[node name="AddActButton" type="Button" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/ActCard/AVBox/NewActRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ DANN"
+
+[node name="FeedbackLabel" type="Label" parent="RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = "Tipp: Regeln werden von oben nach unten geprüft – spezifische Zustände (z. B. Zustand == 2) einfach über allgemeine Regeln setzen."

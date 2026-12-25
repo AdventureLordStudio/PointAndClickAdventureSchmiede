@@ -1,0 +1,339 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/editors/ui_style/ui_style_editor_panel.gd" id="1_ui"]
+[ext_resource type="Script" path="res://src/editors/ui_style/ui_style_preview.gd" id="2_prev"]
+
+[node name="UiStyleEditorPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ui")
+
+[node name="RootMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
+
+[node name="MainVBox" type="VBoxContainer" parent="RootMargin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderHBox" type="HBoxContainer" parent="RootMargin/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleVBox" type="VBoxContainer" parent="RootMargin/MainVBox/HeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TitleLabel" type="Label" parent="RootMargin/MainVBox/HeaderHBox/TitleVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Spiel-Design, Inventar-Schablonen & Mauszeiger"
+
+[node name="SubLabel" type="Label" parent="RootMargin/MainVBox/HeaderHBox/TitleVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+text = "Lege mehrere eigene Inventar- & Aktionsleisten-Schablonen an (Fächeranzahl, Farben, Umrandung, Schwebetext) und ordne deine eigenen .cur-Mauszeiger (z. B. Schaue.cur) per Mausklick zu."
+autowrap_mode = 2
+
+[node name="SaveStylesButton" type="Button" parent="RootMargin/MainVBox/HeaderHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 42)
+layout_mode = 2
+text = "Design speichern"
+
+[node name="UiStylePreview" type="Control" parent="RootMargin/MainVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 128)
+layout_mode = 2
+script = ExtResource("2_prev")
+
+[node name="Columns" type="HBoxContainer" parent="RootMargin/MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 14
+
+[node name="LeftPanel" type="PanelContainer" parent="RootMargin/MainVBox/Columns"]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+
+[node name="LeftVBox" type="VBoxContainer" parent="RootMargin/MainVBox/Columns/LeftPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ListTitle" type="Label" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Definierte Inventar-Schablonen"
+
+[node name="StyleList" type="ItemList" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="SetActiveStyleButton" type="Button" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "★ Als aktive Spiel-Schablone nutzen"
+
+[node name="BtnRow1" type="HBoxContainer" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="NewStyleButton" type="Button" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox/BtnRow1"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "+ Neu"
+
+[node name="DupStyleButton" type="Button" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox/BtnRow1"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Duplizieren"
+
+[node name="DelStyleButton" type="Button" parent="RootMargin/MainVBox/Columns/LeftPanel/LeftVBox/BtnRow1"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Löschen"
+
+[node name="RightScroll" type="ScrollContainer" parent="RootMargin/MainVBox/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="RightPanel" type="PanelContainer" parent="RootMargin/MainVBox/Columns/RightScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="FormVBox" type="VBoxContainer" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="BasicGrid" type="GridContainer" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 6
+
+[node name="NameLbl" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/BasicGrid"]
+layout_mode = 2
+text = "Schablonen-Name:"
+
+[node name="StyleNameEdit" type="LineEdit" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/BasicGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SlotsLbl" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/BasicGrid"]
+layout_mode = 2
+text = "Sichtbare Inventar-Fächer (plus ◀/▶ Pfeile):"
+
+[node name="SlotCountSpin" type="SpinBox" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/BasicGrid"]
+unique_name_in_owner = true
+min_value = 6.0
+max_value = 16.0
+value = 10.0
+layout_mode = 2
+
+[node name="OuterWLbl" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/BasicGrid"]
+layout_mode = 2
+text = "Außenrahmen-Breite (px):"
+
+[node name="OuterFrameWidthSpin" type="SpinBox" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/BasicGrid"]
+unique_name_in_owner = true
+min_value = 1.0
+max_value = 8.0
+value = 3.0
+layout_mode = 2
+
+[node name="SlotWLbl" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/BasicGrid"]
+layout_mode = 2
+text = "Fach-Umrandung (px):"
+
+[node name="SlotBorderWidthSpin" type="SpinBox" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/BasicGrid"]
+unique_name_in_owner = true
+min_value = 1.0
+max_value = 6.0
+value = 2.0
+layout_mode = 2
+
+[node name="ColorTitle" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Farben für Inventar, Rahmen, Aktionsleiste & Schwebetext:"
+
+[node name="ColorGrid" type="GridContainer" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+layout_mode = 2
+columns = 4
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 6
+
+[node name="C1" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+layout_mode = 2
+text = "Inventar-Hintergrund:"
+
+[node name="InvBgPicker" type="ColorPickerButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(70, 28)
+layout_mode = 2
+
+[node name="C2" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+layout_mode = 2
+text = "Fach-Füllfarbe:"
+
+[node name="SlotFillPicker" type="ColorPickerButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(70, 28)
+layout_mode = 2
+
+[node name="C3" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+layout_mode = 2
+text = "Fach-Umrandung:"
+
+[node name="SlotBorderPicker" type="ColorPickerButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(70, 28)
+layout_mode = 2
+
+[node name="C4" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+layout_mode = 2
+text = "Außenrahmen:"
+
+[node name="OuterFramePicker" type="ColorPickerButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(70, 28)
+layout_mode = 2
+
+[node name="C5" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+layout_mode = 2
+text = "Aktionsleiste-Hintergrund:"
+
+[node name="ActionBgPicker" type="ColorPickerButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(70, 28)
+layout_mode = 2
+
+[node name="C6" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+layout_mode = 2
+text = "Button-Farbe:"
+
+[node name="ActionBtnPicker" type="ColorPickerButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(70, 28)
+layout_mode = 2
+
+[node name="C7" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+layout_mode = 2
+text = "Button-Schriftfarbe:"
+
+[node name="ActionTxtPicker" type="ColorPickerButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(70, 28)
+layout_mode = 2
+
+[node name="C8" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+layout_mode = 2
+text = "Tooltip-Hintergrund:"
+
+[node name="TooltipBgPicker" type="ColorPickerButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(70, 28)
+layout_mode = 2
+
+[node name="C9" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+layout_mode = 2
+text = "Tooltip-Schriftfarbe:"
+
+[node name="TooltipTxtPicker" type="ColorPickerButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/ColorGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(70, 28)
+layout_mode = 2
+
+[node name="VerbTitle" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Eigene Beschriftung der Aktions-Buttons:"
+
+[node name="VerbRow" type="HBoxContainer" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="VerbWalkEdit" type="LineEdit" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/VerbRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Gehe"
+
+[node name="VerbTakeEdit" type="LineEdit" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/VerbRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Nimm"
+
+[node name="VerbUseEdit" type="LineEdit" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/VerbRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Benütze"
+
+[node name="VerbTalkEdit" type="LineEdit" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/VerbRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Rede"
+
+[node name="VerbLookEdit" type="LineEdit" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/VerbRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Schaue"
+
+[node name="CursorTitle" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Eigene Mauszeiger (.cur / .png) pro Aktion:"
+
+[node name="CursorRow" type="HBoxContainer" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CursorActionOption" type="OptionButton" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/CursorRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PickCursorButton" type="Button" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/CursorRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Mauszeiger laden (.cur/.png) …"
+
+[node name="ClearCursorButton" type="Button" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/CursorRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Zurücksetzen"
+
+[node name="CursorInfoLabel" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+autowrap_mode = 2
+
+[node name="CursorFileDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Mauszeiger auswählen (.cur oder .png)"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.cur, *.png, *.bmp ; Mauszeiger-Dateien (.cur, .png, .bmp)")
+use_native_dialog = true

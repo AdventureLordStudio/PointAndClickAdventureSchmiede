@@ -1,0 +1,192 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/editors/export/export_panel.gd" id="1_exp"]
+
+[node name="ExportPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_exp")
+
+[node name="RootScroll" type="ScrollContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="RootMargin" type="MarginContainer" parent="RootScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 18
+
+[node name="MainVBox" type="VBoxContainer" parent="RootScroll/RootMargin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="RootScroll/RootMargin/MainVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Spieleinstellungen & Eigenständiger Windows-Export"
+
+[node name="SubLabel" type="Label" parent="RootScroll/RootMargin/MainVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+text = "Stelle Auflösung (bis 4K), Vollbild/Fenstermodus und 4:3-Schutz ein und exportiere dein Adventure als eigenständiges Spiel – Spieler brauchen die Adventure Schmiede nicht!"
+autowrap_mode = 2
+
+[node name="DisplayCard" type="PanelContainer" parent="RootScroll/RootMargin/MainVBox"]
+layout_mode = 2
+
+[node name="DisplayVBox" type="VBoxContainer" parent="RootScroll/RootMargin/MainVBox/DisplayCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="DispTitle" type="Label" parent="RootScroll/RootMargin/MainVBox/DisplayCard/DisplayVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "1. Auflösung, Vollbild & 4:3-Anpassung"
+
+[node name="DispGrid" type="GridContainer" parent="RootScroll/RootMargin/MainVBox/DisplayCard/DisplayVBox"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 8
+
+[node name="ResLbl" type="Label" parent="RootScroll/RootMargin/MainVBox/DisplayCard/DisplayVBox/DispGrid"]
+layout_mode = 2
+text = "Ziel-Spielauflösung (ohne Neukompilieren änderbar):"
+
+[node name="ExpResolutionOption" type="OptionButton" parent="RootScroll/RootMargin/MainVBox/DisplayCard/DisplayVBox/DispGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="AspectLbl" type="Label" parent="RootScroll/RootMargin/MainVBox/DisplayCard/DisplayVBox/DispGrid"]
+layout_mode = 2
+text = "Seitenverhältnis (Schutz für 4:3 / 1024×768):"
+
+[node name="ExpAspectOption" type="OptionButton" parent="RootScroll/RootMargin/MainVBox/DisplayCard/DisplayVBox/DispGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ExpFullscreenCheck" type="CheckBox" parent="RootScroll/RootMargin/MainVBox/DisplayCard/DisplayVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Spiel standardmäßig im Vollbildmodus starten (F11 / Alt+Enter schaltet jederzeit um)"
+
+[node name="ExpLegacy43Check" type="CheckBox" parent="RootScroll/RootMargin/MainVBox/DisplayCard/DisplayVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Alte 4:3-Grafiken (1024×768 BMP) sauber ohne Verzerrung auf HD / Full HD / 2K / 4K hochskalieren"
+
+[node name="TestFullscreenButton" type="Button" parent="RootScroll/RootMargin/MainVBox/DisplayCard/DisplayVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Vollbild / Fenstermodus jetzt ausprobieren"
+
+[node name="ExportCard" type="PanelContainer" parent="RootScroll/RootMargin/MainVBox"]
+layout_mode = 2
+
+[node name="ExportVBox" type="VBoxContainer" parent="RootScroll/RootMargin/MainVBox/ExportCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ExpTitle" type="Label" parent="RootScroll/RootMargin/MainVBox/ExportCard/ExportVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "2. Eigenständiges Adventure exportieren"
+
+[node name="PlatRow" type="HBoxContainer" parent="RootScroll/RootMargin/MainVBox/ExportCard/ExportVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="PlatLbl" type="Label" parent="RootScroll/RootMargin/MainVBox/ExportCard/ExportVBox/PlatRow"]
+layout_mode = 2
+text = "Zielplattform:"
+
+[node name="ExpPlatformOption" type="OptionButton" parent="RootScroll/RootMargin/MainVBox/ExportCard/ExportVBox/PlatRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DirRow" type="HBoxContainer" parent="RootScroll/RootMargin/MainVBox/ExportCard/ExportVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DirLbl" type="Label" parent="RootScroll/RootMargin/MainVBox/ExportCard/ExportVBox/DirRow"]
+layout_mode = 2
+text = "Zielordner:"
+
+[node name="ExpTargetDirEdit" type="LineEdit" parent="RootScroll/RootMargin/MainVBox/ExportCard/ExportVBox/DirRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ExpBrowseDirButton" type="Button" parent="RootScroll/RootMargin/MainVBox/ExportCard/ExportVBox/DirRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Ordner wählen …"
+
+[node name="ExpExcludeSnapsCheck" type="CheckBox" parent="RootScroll/RootMargin/MainVBox/ExportCard/ExportVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Testmodus-Snapshots & Auto-Saves beim Export ausschließen (Empfohlen)"
+
+[node name="ExpExcludeSavesCheck" type="CheckBox" parent="RootScroll/RootMargin/MainVBox/ExportCard/ExportVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Eigene Entwicklungs-Spielstände nicht mitliefern (Spieler starten frisch)"
+
+[node name="ExpPackSingleFileCheck" type="CheckBox" parent="RootScroll/RootMargin/MainVBox/ExportCard/ExportVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Alle Spieldaten in eine einzige Archivdatei (game_data.pncpack) packen (Empfohlen – Figuren-Animationen werden in den RAM vorgeladen)"
+
+[node name="ExePreviewLabel" type="Label" parent="RootScroll/RootMargin/MainVBox/ExportCard/ExportVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Spiel-Programmname: MeinAdventure.exe (+ game_data.pncpack)"
+
+[node name="TemplateStatusLabel" type="Label" parent="RootScroll/RootMargin/MainVBox/ExportCard/ExportVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 2
+
+[node name="WinNote" type="Label" parent="RootScroll/RootMargin/MainVBox/ExportCard/ExportVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+text = "Kompatibilitätshinweis: Windows 10 und Windows 11+ (64-Bit) sind vollständig unterstützt. Windows 7 wird von Godot 4.8 nicht unterstützt."
+autowrap_mode = 2
+
+[node name="RunExportButton" type="Button" parent="RootScroll/RootMargin/MainVBox/ExportCard/ExportVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "🚀 Als eigenständiges Spiel exportieren"
+
+[node name="ExportLogLabel" type="RichTextLabel" parent="RootScroll/RootMargin/MainVBox/ExportCard/ExportVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+text = "Bereit für den Export."
+
+[node name="ExportDirDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Export-Zielordner wählen"
+file_mode = 2
+access = 2
+use_native_dialog = true

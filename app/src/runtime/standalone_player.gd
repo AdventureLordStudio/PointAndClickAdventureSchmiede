@@ -1,0 +1,424 @@
+extends Control
+
+## Eigenständiger Adventure-Player (Stufe 9 + Update 1.1).
+## Läuft komplett OHNE Maker-Oberfläche, wenn ein exportiertes Windows-Spiel
+## (<Spielname>.exe + game_data/) gestartet wird.
+## Enthält:
+## - Titelbildschirm mit Titelmusik VOR dem Prolog + 3 Lautstärkereglern (Musik / Dialog / Geräusche)
+## - Prolog-Musik während des Prologs & Raum-/Kapitelmusik im Spiel
+## - Anpassbare Inventar- & Aktionsleisten-Schablone (6–16 farbige Fächer mit Rahmen + ◀/▶ Pfeile)
+## - Eigene .cur/.png-Mauszeiger pro Aktion, Hover-Tooltips & 12 Speicherplätze
+
+@onready var title_overlay: PanelContainer = %TitleOverlay
+@onready var game_title_label: Label = %GameTitleLabel
+@onready var game_desc_label: Label = %GameDescLabel
+@onready var new_game_btn: Button = %NewGameButton
+@onready var open_load_btn: Button = %OpenLoadButton
+@onready var toggle_fs_btn: Button = %ToggleFullscreenButton
+@onready var quit_btn: Button = %QuitGameButton
+@onready var title_music_vol_slider: HSlider = %PTitleMusicVolSlider
+@onready var title_voice_vol_slider: HSlider = %PTitleVoiceVolSlider
+@onready var title_sfx_vol_slider: HSlider = %PTitleSfxVolSlider
+@onready var title_vol_summary: Label = %PTitleVolSummary
+
+@onready var play_container: VBoxContainer = %PlayContainer
+@onready var room_title_label: Label = %PlayerRoomTitleLabel
+@onready var menu_btn: Button = %InGameMenuButton
+@onready var save_menu_btn: Button = %OpenSaveMenuButton
+@onready var stage_view: AdventureStageView = %StandaloneStageView
+@onready var action_bar_panel: PanelContainer = %PActionBarPanel
+@onready var inv_frame_panel: PanelContainer = %PInventoryFramePanel
+@onready var inv_prev_btn: Button = %PInvPrevButton
+@onready var inv_next_btn: Button = %PInvNextButton
+@onready var inv_slots_hbox: HBoxContainer = %PInvSlotsHBox
+@onready var verb_walk_btn: Button = %PVWalkButton
+@onready var verb_look_btn: Button = %PVLookButton
+@onready var verb_take_btn: Button = %PVTakeButton
+@onready var verb_use_btn: Button = %PVUseButton
+@onready var verb_talk_btn: Button = %PVTalkButton
+@onready var next_dialog_btn: Button = %PNextDialogButton
+
+@onready var save_overlay: PanelContainer = %SaveLoadOverlay
+@onready var save_slot_list: ItemList = %PSaveSlotList
+@onready var do_save_btn: Button = %PDoSaveButton
+@onready var do_load_btn: Button = %PDoLoadButton
+@onready var close_save_btn: Button = %PCloseSaveButton
+@onready var save_feedback_label: Label = %PSaveFeedbackLabel
+
+@onready var music_player: AudioStreamPlayer = %MusicPlayer
+@onready var voice_player: AudioStreamPlayer = %VoicePlayer
+@onready var sfx_player: AudioStreamPlayer = %SfxPlayer
+
+var session: AdventureSession = AdventureSession.new()
+var loaded_bundle: Dictionary = {}
+var player_save_root: String = ""
+var current_music_id: String = ""
+var _active_verb: String = "walk"
+var _selected_inv_item_id: String = ""
+var _inv_page_offset: int = 0
+var _dialog_timer_sec: float = 0.0
+var _syncing_sliders: bool = false
+
+
+func _ready() -> void:
+	AppTheme.style_primary_button(new_game_btn)
+	new_game_btn.pressed.connect(_on_new_game)
+	open_load_btn.pressed.connect(func() -> void: _open_save_overlay(false))
+	toggle_fs_btn.pressed.connect(func() -> void: DisplaySettingsHelper.toggle_fullscreen(get_window()))
+	quit_btn.pressed.connect(func() -> void: get_tree().quit())
+
+	title_music_vol_slider.value_changed.connect(func(_v: float) -> void: _on_volume_sliders_changed())
+	title_voice_vol_slider.value_changed.connect(func(_v: float) -> void: _on_volume_sliders_changed())
+	title_sfx_vol_slider.value_changed.connect(func(_v: float) -> void: _on_volume_sliders_changed())
+
+	menu_btn.pressed.connect(_show_title_menu)
+	save_menu_btn.pressed.connect(func() -> void: _open_save_overlay(true))
+	do_save_btn.pressed.connect(_on_save_slot)
+	do_load_btn.pressed.connect(_on_load_slot)
+	close_save_btn.pressed.connect(func() -> void: save_overlay.visible = false)
+
+	verb_walk_btn.pressed.connect(func() -> void: _set_verb("walk"))
+	verb_look_btn.pressed.connect(func() -> void: _set_verb("look"))
+	verb_take_btn.pressed.connect(func() -> void: _set_verb("take"))
+	verb_use_btn.pressed.connect(func() -> void: _set_verb("use"))
+	verb_talk_btn.pressed.connect(func() -> void: _set_verb("talk"))
+	next_dialog_btn.pressed.connect(_advance_dialog_line)
+	inv_prev_btn.pressed.connect(func() -> void:
+		_inv_page_offset = maxi(0, _inv_page_offset - 1)
+		_rebuild_inventory_slots()
+	)
+	inv_next_btn.pressed.connect(func() -> void:
+		_inv_page_offset += 1
+		_rebuild_inventory_slots()
+	)
+
+	stage_view.bind_session(session)
+	stage_view.stage_clicked.connect(_on_stage_clicked)
+	session.state_changed.connect(_refresh_hud)
+	session.phase_changed.connect(_on_phase_changed)
+	session.room_entered.connect(func(_rid: String, _p: Dictionary) -> void: _sync_music_for_current_state())
+	session.dialog_runner.line_started.connect(_on_dialog_line_started)
+	_set_verb("walk")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F11 or (event.alt_pressed and event.keycode == KEY_ENTER):
+			DisplaySettingsHelper.toggle_fullscreen(get_window())
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_ESCAPE and play_container.visible:
+			if save_overlay.visible:
+				save_overlay.visible = false
+			else:
+				_open_save_overlay(true)
+			get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	if not visible or not session.is_active:
+		return
+	if session.dialog_runner.is_active and _dialog_timer_sec > 0.0:
+		_dialog_timer_sec -= delta
+		if _dialog_timer_sec <= 0.0:
+			_advance_dialog_line()
+
+
+var preload_stats: Dictionary = {}
+
+
+func boot_from_game_dir(game_dir_or_pack: String, custom_save_root: String = "") -> Dictionary:
+	var res: Dictionary
+	if game_dir_or_pack.to_lower().ends_with(".pncpack") and FileAccess.file_exists(game_dir_or_pack):
+		res = GamePackage.load_bundle_from_pack(game_dir_or_pack)
+	elif FileAccess.file_exists(game_dir_or_pack.path_join(GamePackage.PACK_FILENAME)):
+		res = GamePackage.load_bundle_from_pack(game_dir_or_pack.path_join(GamePackage.PACK_FILENAME))
+	else:
+		res = ProjectRepository.load_project(game_dir_or_pack)
+
+	if not res["ok"]:
+		game_title_label.text = "Spiel konnte nicht geladen werden"
+		game_desc_label.text = str(res["error"])
+		_show_title_menu()
+		return res
+	loaded_bundle = res["bundle"]
+	# Figuren-Gehanimationen, Items & Mauszeiger einmalig beim Spielstart in den RAM laden!
+	preload_stats = GamePackage.preload_runtime_assets(loaded_bundle)
+
+	var proj_id := str(loaded_bundle["config"].get("project_id", "adventure"))
+	player_save_root = custom_save_root if not custom_save_root.is_empty() else ProjectSettings.globalize_path("user://saves/" + proj_id)
+	DirAccess.make_dir_recursive_absolute(player_save_root)
+
+	DisplaySettingsHelper.apply_to_window(get_window(), loaded_bundle["config"].get("display", {}))
+	game_title_label.text = str(loaded_bundle["config"].get("title", "Point&Click Adventure"))
+	game_desc_label.text = str(loaded_bundle["config"].get("description", "Ein klassisches Point-and-Click-Adventure."))
+	get_window().title = game_title_label.text
+
+	_sync_volume_sliders_from_bundle()
+	_apply_active_ui_style()
+	_show_title_menu()
+	return {"ok": true, "title": game_title_label.text, "preload_stats": preload_stats}
+
+
+func _show_title_menu() -> void:
+	title_overlay.visible = true
+	play_container.visible = false
+	save_overlay.visible = false
+	_play_music_by_id(AudioAssetManager.resolve_music_id_for_phase(loaded_bundle, "title"))
+
+
+func _on_new_game() -> void:
+	if loaded_bundle.is_empty():
+		return
+	var res := session.start_normal_game(loaded_bundle, ActionLockManager, player_save_root)
+	if not res["ok"]:
+		game_desc_label.text = str(res["error"])
+		return
+	title_overlay.visible = false
+	play_container.visible = true
+	save_overlay.visible = false
+	_apply_active_ui_style()
+	_sync_music_for_current_state()
+	_refresh_hud()
+
+
+func _on_phase_changed(_new_phase: String, _chap_id: String) -> void:
+	_sync_music_for_current_state()
+
+
+func _sync_music_for_current_state() -> void:
+	if loaded_bundle.is_empty() or not session.is_active:
+		return
+	var chap_id := str(session.save_data.get("current_chapter_id", ""))
+	var room_id := str(session.save_data.get("current_room_id", ""))
+	var desired := AudioAssetManager.resolve_music_id_for_phase(loaded_bundle, session.phase, chap_id, room_id)
+	_play_music_by_id(desired)
+
+
+func _play_music_by_id(music_id: String) -> void:
+	if music_id == current_music_id:
+		return
+	current_music_id = music_id
+	if music_id.is_empty():
+		music_player.stop()
+		return
+	var entry := AudioAssetManager.find_entry(loaded_bundle, music_id)
+	if entry.is_empty():
+		return
+	var loaded := GamePackage.load_audio_from_bundle(loaded_bundle, str(entry.get("file", "")))
+	if loaded["ok"]:
+		music_player.stream = loaded["stream"]
+		music_player.play()
+
+
+func _sync_volume_sliders_from_bundle() -> void:
+	_syncing_sliders = true
+	var vols := AudioAssetManager.get_audio_volumes(loaded_bundle)
+	title_music_vol_slider.value = roundf(float(vols["music_volume"]) * 100.0)
+	title_voice_vol_slider.value = roundf(float(vols["voice_volume"]) * 100.0)
+	title_sfx_vol_slider.value = roundf(float(vols["sfx_volume"]) * 100.0)
+	_apply_volumes_to_players(float(vols["music_volume"]), float(vols["voice_volume"]), float(vols["sfx_volume"]))
+	_syncing_sliders = false
+
+
+func _on_volume_sliders_changed() -> void:
+	var mv := title_music_vol_slider.value / 100.0
+	var vv := title_voice_vol_slider.value / 100.0
+	var sv := title_sfx_vol_slider.value / 100.0
+	_apply_volumes_to_players(mv, vv, sv)
+	if not _syncing_sliders and not loaded_bundle.is_empty():
+		AudioAssetManager.set_audio_volumes(loaded_bundle, mv, vv, sv)
+
+
+func _apply_volumes_to_players(music_vol: float, voice_vol: float, sfx_vol: float) -> void:
+	music_player.volume_db = AudioAssetManager.linear_volume_to_db(music_vol)
+	voice_player.volume_db = AudioAssetManager.linear_volume_to_db(voice_vol)
+	sfx_player.volume_db = AudioAssetManager.linear_volume_to_db(sfx_vol)
+	title_vol_summary.text = "Lautstärke – Musik: %d%% · Dialoge: %d%% · Geräusche: %d%%" % [
+		int(roundf(music_vol * 100.0)), int(roundf(voice_vol * 100.0)), int(roundf(sfx_vol * 100.0))
+	]
+
+
+func _apply_active_ui_style() -> void:
+	if loaded_bundle.is_empty():
+		return
+	var st := UiStyleDocument.get_active_style(loaded_bundle)
+	var vl: Dictionary = st.get("verb_labels", {})
+	verb_walk_btn.text = str(vl.get("walk", "Gehe"))
+	verb_take_btn.text = str(vl.get("take", "Nimm"))
+	verb_use_btn.text = str(vl.get("use", "Benütze"))
+	verb_talk_btn.text = str(vl.get("talk", "Rede"))
+	verb_look_btn.text = str(vl.get("look", "Schaue"))
+
+	var action_sb := StyleBoxFlat.new()
+	action_sb.bg_color = Color.html(str(st.get("action_bar_bg_color", "#DCDCDC")))
+	action_sb.set_border_width_all(2)
+	action_sb.border_color = Color(0.15, 0.15, 0.15)
+	action_sb.set_content_margin_all(6)
+	action_bar_panel.add_theme_stylebox_override("panel", action_sb)
+
+	var btn_sb := StyleBoxFlat.new()
+	btn_sb.bg_color = Color.html(str(st.get("action_button_bg_color", "#EFEFEF")))
+	btn_sb.set_border_width_all(1)
+	btn_sb.border_color = Color(0.25, 0.25, 0.25)
+	var btn_fg := Color.html(str(st.get("action_button_text_color", "#181818")))
+	for b in [verb_walk_btn, verb_look_btn, verb_take_btn, verb_use_btn, verb_talk_btn]:
+		(b as Button).add_theme_stylebox_override("normal", btn_sb)
+		(b as Button).add_theme_color_override("font_color", btn_fg)
+
+	var inv_sb := StyleBoxFlat.new()
+	inv_sb.bg_color = Color.html(str(st.get("inventory_bg_color", "#0A0A0A")))
+	inv_sb.set_border_width_all(int(st.get("outer_frame_width", 3)))
+	inv_sb.border_color = Color.html(str(st.get("outer_frame_color", "#E5A93B")))
+	inv_sb.set_content_margin_all(6)
+	inv_frame_panel.add_theme_stylebox_override("panel", inv_sb)
+
+	UiStyleDocument.apply_cursor_for_verb(loaded_bundle, _active_verb)
+	_rebuild_inventory_slots()
+
+
+func _rebuild_inventory_slots() -> void:
+	for c in inv_slots_hbox.get_children():
+		c.queue_free()
+	if loaded_bundle.is_empty():
+		return
+	var st := UiStyleDocument.get_active_style(loaded_bundle)
+	var visible_slots := clampi(int(st.get("inventory_slot_count", 10)), 6, 16)
+	var inv_ids: Array = session.save_data.get("player", {}).get("inventory_item_ids", []) if session.is_active else []
+	var max_offset := maxi(0, inv_ids.size() - visible_slots)
+	_inv_page_offset = clampi(_inv_page_offset, 0, max_offset)
+	inv_prev_btn.disabled = (_inv_page_offset <= 0)
+	inv_next_btn.disabled = (_inv_page_offset >= max_offset)
+
+	var slot_sb := StyleBoxFlat.new()
+	slot_sb.bg_color = Color.html(str(st.get("slot_fill_color", "#A66B4C")))
+	slot_sb.set_border_width_all(int(st.get("slot_border_width", 2)))
+	slot_sb.border_color = Color.html(str(st.get("slot_border_color", "#7A1818")))
+
+	for i in range(visible_slots):
+		var btn := Button.new()
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		btn.add_theme_stylebox_override("normal", slot_sb)
+		var item_idx := _inv_page_offset + i
+		if item_idx < inv_ids.size():
+			var iid := str(inv_ids[item_idx])
+			var item := ItemDocument.find_item(loaded_bundle, iid)
+			btn.text = str(item.get("name", iid))
+			btn.tooltip_text = str(item.get("description", btn.text))
+			btn.toggle_mode = true
+			btn.button_pressed = (iid == _selected_inv_item_id)
+			btn.pressed.connect(func() -> void:
+				_selected_inv_item_id = iid
+				_rebuild_inventory_slots()
+			)
+		else:
+			btn.text = ""
+			btn.disabled = true
+		inv_slots_hbox.add_child(btn)
+
+
+func _on_stage_clicked(logical_pos: Vector2, hit_target_id: String, hit_kind: String) -> void:
+	if not session.is_active:
+		return
+	if _active_verb == "walk" or hit_target_id.is_empty():
+		session.click_walk_to(logical_pos)
+		return
+	var trigger := _active_verb
+	var with_item := ""
+	if _active_verb == "use" and not _selected_inv_item_id.is_empty():
+		trigger = "use_item_on_npc" if hit_kind == "npc" else "use_item_on_object"
+		with_item = _selected_inv_item_id
+	session.perform_verb(trigger, hit_target_id, with_item)
+	_refresh_hud()
+
+
+func _on_dialog_line_started(line_info: Dictionary) -> void:
+	voice_player.stop()
+	var asets: Dictionary = loaded_bundle.get("config", {}).get("audio_settings", {})
+	var sync_res := AudioAssetManager.compute_dialog_display_duration(
+		line_info, str(loaded_bundle.get("project_dir", "")), asets, loaded_bundle
+	)
+	_dialog_timer_sec = float(sync_res["duration_sec"])
+	if sync_res["stream"] != null:
+		voice_player.stream = sync_res["stream"]
+		voice_player.play()
+
+
+func _advance_dialog_line() -> void:
+	_dialog_timer_sec = 0.0
+	voice_player.stop()
+	session.advance_dialog()
+	_refresh_hud()
+
+
+func _open_save_overlay(allow_saving: bool) -> void:
+	save_overlay.visible = true
+	do_save_btn.visible = allow_saving
+	save_feedback_label.text = ""
+	save_slot_list.clear()
+	var count := SaveManager.get_slot_count(loaded_bundle)
+	for sl in SaveManager.list_slots(player_save_root, count):
+		var idx := save_slot_list.item_count
+		save_slot_list.add_item("Platz %02d: %s" % [int(sl["slot_number"]), str(sl["label"])])
+		save_slot_list.set_item_metadata(idx, int(sl["slot_number"]))
+
+
+func _on_save_slot() -> void:
+	var sel := save_slot_list.get_selected_items()
+	if sel.is_empty():
+		save_feedback_label.text = "Bitte wähle einen der 12 Speicherplätze aus."
+		return
+	var slot_num := int(save_slot_list.get_item_metadata(sel[0]))
+	var rname := str(session.get_current_room().get("name", "Raum"))
+	var res := session.save_to_player_slot(slot_num, "Platz %02d – %s" % [slot_num, rname])
+	if res["ok"]:
+		save_feedback_label.text = "Spielstand in Platz %02d gespeichert." % slot_num
+		_open_save_overlay(true)
+	else:
+		save_feedback_label.text = str(res["error"])
+
+
+func _on_load_slot() -> void:
+	var sel := save_slot_list.get_selected_items()
+	if sel.is_empty():
+		return
+	var slot_num := int(save_slot_list.get_item_metadata(sel[0]))
+	if not session.is_active:
+		session.bundle = loaded_bundle
+		session.lock_manager = ActionLockManager
+		session.save_root_dir = player_save_root
+	var res := session.load_from_player_slot(slot_num)
+	if res["ok"]:
+		title_overlay.visible = false
+		play_container.visible = true
+		save_overlay.visible = false
+		_sync_music_for_current_state()
+		_refresh_hud()
+	else:
+		save_feedback_label.text = str(res["error"])
+
+
+func _set_verb(v: String) -> void:
+	_active_verb = v
+	stage_view.active_verb = v
+	verb_walk_btn.button_pressed = (v == "walk")
+	verb_look_btn.button_pressed = (v == "look")
+	verb_take_btn.button_pressed = (v == "take")
+	verb_use_btn.button_pressed = (v == "use")
+	verb_talk_btn.button_pressed = (v == "talk")
+	if not loaded_bundle.is_empty():
+		UiStyleDocument.apply_cursor_for_verb(loaded_bundle, v)
+
+
+func _refresh_hud() -> void:
+	if not session.is_active:
+		return
+	var rname := str(session.get_current_room().get("name", ""))
+	room_title_label.text = "%s – %s" % [str(loaded_bundle.get("config", {}).get("title", "")), rname]
+	var locked := ActionLockManager.is_locked()
+	for b in [verb_walk_btn, verb_look_btn, verb_take_btn, verb_use_btn, verb_talk_btn]:
+		(b as Button).disabled = locked
+	next_dialog_btn.disabled = not session.dialog_runner.is_active
+	_rebuild_inventory_slots()

@@ -1,0 +1,265 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/editors/cutscene/cutscene_editor_panel.gd" id="1_ce"]
+
+[node name="CutsceneEditorPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ce")
+
+[node name="RootVBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 6
+
+[node name="TopBar" type="PanelContainer" parent="RootVBox"]
+layout_mode = 2
+
+[node name="TopHBox" type="HBoxContainer" parent="RootVBox/TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLbl" type="Label" parent="RootVBox/TopBar/TopHBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Zwischensequenzeditor (Schritt-Zeitleiste)"
+
+[node name="Spacer" type="Control" parent="RootVBox/TopBar/TopHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SaveCutscenesButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Sequenzen speichern (Strg+S)"
+
+[node name="MainHBox" type="HBoxContainer" parent="RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="LeftPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+
+[node name="LeftVBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel"]
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="H1" type="Label" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "ZWISCHENSEQUENZEN"
+
+[node name="AddCutButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Neue Zwischensequenz"
+
+[node name="PresetLostKeyButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "★ Vorlage: Schlüssel im Dunkeln verlieren"
+
+[node name="DelCutButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Ausgewählte Sequenz löschen"
+
+[node name="CutScroll" type="ScrollContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="CutsceneListBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/CutScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="RightContainer" type="Control" parent="RootVBox/MainHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="EmptyLabel" type="Label" parent="RootVBox/MainHBox/RightContainer"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -24.0
+offset_right = 220.0
+offset_bottom = 24.0
+text = "Lege links eine neue Zwischensequenz an (z. B. für Prolog, Epilog oder automatische Ereignisse)."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="EditorScroll" type="ScrollContainer" parent="RootVBox/MainHBox/RightContainer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="VBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 14
+
+[node name="MetaCard" type="PanelContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox"]
+layout_mode = 2
+
+[node name="MVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/MetaCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="H1" type="Label" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/MetaCard/MVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "1. AUSLÖSER & MUSIK DER ZWISCHENSEQUENZ"
+
+[node name="CutNameInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/MetaCard/MVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Name (z. B. Kapitel 1 Prolog)"
+
+[node name="TriggerOption" type="OptionButton" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/MetaCard/MVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="TriggerTargetInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/MetaCard/MVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Auslöser-Ziel (z. B. Raum-ID, Item-ID, Dialog-ID oder Rätsel-ID)"
+
+[node name="MusicInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/MetaCard/MVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Optional: Begleitmusik / vorgefertigter Sound (z. B. musik_prolog)"
+
+[node name="PlayOnceCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/MetaCard/MVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Nur einmal pro Spielstand abspielen (wird im Spielstand gespeichert)"
+
+[node name="TimelineCard" type="PanelContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox"]
+layout_mode = 2
+
+[node name="TVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/TimelineCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="H2" type="Label" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/TimelineCard/TVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "2. ZEITLEISTE (HANDLUNGSSCHRITTE VON OBEN NACH UNTEN)"
+
+[node name="StepListBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/TimelineCard/TVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BuilderCard" type="PanelContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox"]
+layout_mode = 2
+
+[node name="BVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/BuilderCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="H3" type="Label" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/BuilderCard/BVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "3. NEUEN SCHRITT HINZUFÜGEN"
+
+[node name="NewStepType" type="OptionButton" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/BuilderCard/BVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Row1" type="HBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/BuilderCard/BVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="NewStepTarget" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/BuilderCard/BVBox/Row1"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Figur / Gegenstand / Dialog / Ton / Raum"
+
+[node name="NewStepValue" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/BuilderCard/BVBox/Row1"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Text / Blickrichtung / Ziel-Raum / Flag-Wert"
+
+[node name="Row2" type="HBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/BuilderCard/BVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="XLbl" type="Label" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/BuilderCard/BVBox/Row2"]
+layout_mode = 2
+text = "Pos. X:"
+
+[node name="NewStepX" type="SpinBox" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/BuilderCard/BVBox/Row2"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 3840.0
+value = 512.0
+
+[node name="YLbl" type="Label" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/BuilderCard/BVBox/Row2"]
+layout_mode = 2
+text = "Y:"
+
+[node name="NewStepY" type="SpinBox" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/BuilderCard/BVBox/Row2"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 2160.0
+value = 540.0
+
+[node name="DLbl" type="Label" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/BuilderCard/BVBox/Row2"]
+layout_mode = 2
+text = "Dauer (s):"
+
+[node name="NewStepDur" type="SpinBox" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/BuilderCard/BVBox/Row2"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 30.0
+step = 0.25
+value = 1.0
+
+[node name="AddStepButton" type="Button" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/BuilderCard/BVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Schritt zur Zeitleiste hinzufügen"
+
+[node name="FeedbackLabel" type="Label" parent="RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = "Hinweis: Während eine Zwischensequenz läuft, ist die normale Spielerkontrolle automatisch sicher gesperrt."

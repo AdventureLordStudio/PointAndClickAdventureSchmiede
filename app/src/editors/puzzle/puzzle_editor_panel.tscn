@@ -1,0 +1,331 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/editors/puzzle/puzzle_editor_panel.gd" id="1_pe"]
+
+[node name="PuzzleEditorPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_pe")
+
+[node name="RootVBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 6
+
+[node name="TopBar" type="PanelContainer" parent="RootVBox"]
+layout_mode = 2
+
+[node name="TopHBox" type="HBoxContainer" parent="RootVBox/TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLbl" type="Label" parent="RootVBox/TopBar/TopHBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Rätselleditor (Reihenfolge & Sockel / Kristalle)"
+
+[node name="Spacer" type="Control" parent="RootVBox/TopBar/TopHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SavePuzzlesButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Rätsel speichern (Strg+S)"
+
+[node name="MainHBox" type="HBoxContainer" parent="RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="LeftPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(290, 0)
+layout_mode = 2
+
+[node name="LeftVBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel"]
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="H1" type="Label" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "RÄTSEL IM PROJEKT"
+
+[node name="AddSeqButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Neues Reihenfolge-Rätsel"
+
+[node name="AddSockButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Neues Sockel- / Kristallrätsel"
+
+[node name="PresetPillarsButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "★ Vorlage: 2-Säulen-Rätsel (15 Schritte)"
+
+[node name="PresetCrystalsButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "★ Vorlage: 7-Kristalle-Sockel-Rätsel"
+
+[node name="DelPuzzleButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Ausgewähltes Rätsel löschen"
+
+[node name="PuzScroll" type="ScrollContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="PuzzleListBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/PuzScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="RightContainer" type="Control" parent="RootVBox/MainHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="EmptyLabel" type="Label" parent="RootVBox/MainHBox/RightContainer"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -24.0
+offset_right = 220.0
+offset_bottom = 24.0
+text = "Lege links ein Reihenfolge- oder Sockel-Rätsel an (oder nutze eine der fertigen Vorlagen)."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="EditorScroll" type="ScrollContainer" parent="RootVBox/MainHBox/RightContainer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="VBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 14
+
+[node name="GeneralCard" type="PanelContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox"]
+layout_mode = 2
+
+[node name="GVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/GeneralCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="H1" type="Label" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/GeneralCard/GVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "1. GRUNDDATEN & RAUMZUORDNUNG (STRENG RAUMISOLIERT)"
+
+[node name="PuzzleNameInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/GeneralCard/GVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Name des Rätsels"
+
+[node name="RoomOption" type="OptionButton" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/GeneralCard/GVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SolvedFlagInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/GeneralCard/GVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Flag-Name bei Lösung (z. B. kristalltor_offen)"
+
+[node name="SeqCard" type="PanelContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SeqCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="H2" type="Label" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SeqCard/SVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "2. REIHENFOLGE-RÄTSEL (ZWEI SÄULEN)"
+
+[node name="SeqDisplayLabel" type="Label" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SeqCard/SVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 2
+
+[node name="SeqBtnRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SeqCard/SVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AddLeftButton" type="Button" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SeqCard/SVBox/SeqBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Links"
+
+[node name="AddRightButton" type="Button" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SeqCard/SVBox/SeqBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Rechts"
+
+[node name="PopStepButton" type="Button" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SeqCard/SVBox/SeqBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Letzten entfernen"
+
+[node name="ClearSeqButton" type="Button" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SeqCard/SVBox/SeqBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Leeren"
+
+[node name="RuleRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SeqCard/SVBox"]
+layout_mode = 2
+
+[node name="RuleLbl" type="Label" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SeqCard/SVBox/RuleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Prüfregel: Höchstens so oft hintereinander pro Säule (0 = aus):"
+
+[node name="MaxRunSpin" type="SpinBox" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SeqCard/SVBox/RuleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 20.0
+value = 3.0
+
+[node name="ConflictWarningLabel" type="Label" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SeqCard/SVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.984, 0.749, 0.141, 1)
+autowrap_mode = 2
+
+[node name="ClueFlagsInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SeqCard/SVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Erforderliche Hinweis-Flags (kommagetrennt, z. B. hinweis_1, hinweis_2)"
+
+[node name="MissFb1Input" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SeqCard/SVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "1. Rückmeldung ohne Hinweise …"
+
+[node name="MissFb2Input" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SeqCard/SVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Weitere Rückmeldungen ohne Hinweise …"
+
+[node name="SockCard" type="PanelContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="KVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SockCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="H3" type="Label" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SockCard/KVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "2. SOCKEL- & KRISTALLRÄTSEL (GRÖSSE & POSITION GETRENNT)"
+
+[node name="SockBtnRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SockCard/KVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AddLargeSockButton" type="Button" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SockCard/KVBox/SockBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Großer Sockel & Kristall"
+
+[node name="AddSmallSockButton" type="Button" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SockCard/KVBox/SockBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Kleiner Sockel & Kristall"
+
+[node name="SocketListBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SockCard/KVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="LockCorrectCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SockCard/KVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Kristall im richtigen Sockel dauerhaft fixieren (nicht mehr entfernbar)"
+
+[node name="RemoveWrongCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SockCard/KVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Kristall im falschen Sockel darf wieder herausgenommen werden"
+
+[node name="FadeSolveCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SockCard/KVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Wenn alle Kristalle sitzen: Bildschirm abdunkeln & Tor dauerhaft öffnen"
+
+[node name="FbWrongSizeInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SockCard/KVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Rückmeldung falsche Größe …"
+
+[node name="FbWrongSockInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SockCard/KVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Rückmeldung falscher Sockel (z. B. Dummp)"
+
+[node name="FbCorrectSockInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SockCard/KVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Rückmeldung richtiger Sockel (z. B. Klick)"
+
+[node name="FbAllSolvedInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SockCard/KVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Rückmeldung alle gelöst (z. B. RUMMMMS)"
+
+[node name="DoorIdInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SockCard/KVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Tor-Objekt-ID im Raum (z. B. obj_kristalltor)"
+
+[node name="VariantInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/EditorScroll/Margin/VBox/SockCard/KVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Dauerhafte Raum-Variante nach Lösung (z. B. tor_offen)"
+
+[node name="FeedbackLabel" type="Label" parent="RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = "Tipp: Jeder Rätselzustand wird strikt im zugehörigen Raum gespeichert – andere Räume bleiben immer sauber getrennt."

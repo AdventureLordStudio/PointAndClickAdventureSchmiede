@@ -1,0 +1,341 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/editors/dialog/dialog_editor_panel.gd" id="1_de"]
+
+[node name="DialogEditorPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_de")
+
+[node name="RootVBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 6
+
+[node name="TopBar" type="PanelContainer" parent="RootVBox"]
+layout_mode = 2
+
+[node name="TopHBox" type="HBoxContainer" parent="RootVBox/TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLbl" type="Label" parent="RootVBox/TopBar/TopHBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Grafischer Dialogeditor"
+
+[node name="Spacer" type="Control" parent="RootVBox/TopBar/TopHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SaveDialogsButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Dialoge speichern (Strg+S)"
+
+[node name="MainHBox" type="HBoxContainer" parent="RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="LeftPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+
+[node name="LeftVBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="H1" type="Label" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "DIALOGE"
+
+[node name="BtnRow" type="HBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="AddDialogButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/BtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "+ Neuer Dialog"
+
+[node name="DelDialogButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/BtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Löschen"
+
+[node name="DlgScroll" type="ScrollContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="DialogListBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/DlgScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="DlgNameLbl" type="Label" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+text = "Dialog-Name:"
+
+[node name="DialogTitleInput" type="LineEdit" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RepeatLbl" type="Label" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+text = "Wiederholungsverhalten:"
+
+[node name="RepeatModeOption" type="OptionButton" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="CenterPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CenterVBox" type="VBoxContainer" parent="RootVBox/MainHBox/CenterPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="H2" type="Label" parent="RootVBox/MainHBox/CenterPanel/CenterVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "DIALOGZEILEN & FARBVORSCHAU"
+
+[node name="NodeBtnRow" type="HBoxContainer" parent="RootVBox/MainHBox/CenterPanel/CenterVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="AddNodeButton" type="Button" parent="RootVBox/MainHBox/CenterPanel/CenterVBox/NodeBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "+ Dialogzeile hinzufügen"
+
+[node name="UpNodeButton" type="Button" parent="RootVBox/MainHBox/CenterPanel/CenterVBox/NodeBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "↑"
+
+[node name="DownNodeButton" type="Button" parent="RootVBox/MainHBox/CenterPanel/CenterVBox/NodeBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "↓"
+
+[node name="DelNodeButton" type="Button" parent="RootVBox/MainHBox/CenterPanel/CenterVBox/NodeBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "✕"
+
+[node name="NodeScroll" type="ScrollContainer" parent="RootVBox/MainHBox/CenterPanel/CenterVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="NodeListBox" type="VBoxContainer" parent="RootVBox/MainHBox/CenterPanel/CenterVBox/NodeScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="PreviewBox" type="PanelContainer" parent="RootVBox/MainHBox/CenterPanel/CenterVBox"]
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+
+[node name="PreviewVBox" type="VBoxContainer" parent="RootVBox/MainHBox/CenterPanel/CenterVBox/PreviewBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PreviewSpeakerLabel" type="Label" parent="RootVBox/MainHBox/CenterPanel/CenterVBox/PreviewBox/PreviewVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = "Vorschau:"
+
+[node name="PreviewTextLabel" type="Label" parent="RootVBox/MainHBox/CenterPanel/CenterVBox/PreviewBox/PreviewVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "„…“"
+autowrap_mode = 2
+
+[node name="RightPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+
+[node name="RightScroll" type="ScrollContainer" parent="RootVBox/MainHBox/RightPanel"]
+layout_mode = 2
+
+[node name="NodePropsBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="H3" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "EIGENSCHAFTEN DER DIALOGZEILE"
+
+[node name="SpLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+layout_mode = 2
+text = "Sprecher:"
+
+[node name="SpeakerOption" type="OptionButton" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="TxtLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+layout_mode = 2
+text = "Dialogtext:"
+
+[node name="LineTextEdit" type="TextEdit" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 74)
+layout_mode = 2
+wrap_mode = 1
+
+[node name="ColorRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+layout_mode = 2
+
+[node name="CustomColorCheck" type="CheckBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox/ColorRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Eigene Textfarbe:"
+
+[node name="CustomColorPicker" type="ColorPickerButton" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox/ColorRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(60, 28)
+layout_mode = 2
+color = Color(1, 0.878, 0.4, 1)
+
+[node name="DispLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+layout_mode = 2
+text = "Anzeigeart:"
+
+[node name="DisplayModeOption" type="OptionButton" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="LPosRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="LXLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox/LPosRow"]
+layout_mode = 2
+text = "Text-Pos. X:"
+
+[node name="LabelXSpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox/LPosRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 3840.0
+value = 512.0
+
+[node name="LYLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox/LPosRow"]
+layout_mode = 2
+text = "Y:"
+
+[node name="LabelYSpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox/LPosRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 2160.0
+value = 110.0
+
+[node name="TimeRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="DLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox/TimeRow"]
+layout_mode = 2
+text = "Dauer (s):"
+
+[node name="DurationSpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox/TimeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.5
+max_value = 30.0
+step = 0.5
+value = 3.0
+
+[node name="PLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox/TimeRow"]
+layout_mode = 2
+text = "Pause davor:"
+
+[node name="DelaySpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox/TimeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 15.0
+step = 0.5
+
+[node name="FaceLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+layout_mode = 2
+text = "Blickrichtung des Sprechers:"
+
+[node name="SpeakerFacingOption" type="OptionButton" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="FacingTargetOption" type="OptionButton" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="OtherFaceLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+layout_mode = 2
+text = "Blickrichtung weiterer Figur (z. B. NPC schaut Hauptfigur an):"
+
+[node name="OtherCharOption" type="OptionButton" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="OtherFacingOption" type="OptionButton" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="AnimLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+layout_mode = 2
+text = "Animation während dieser Zeile:"
+
+[node name="AnimInput" type="LineEdit" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "talk"
+
+[node name="VoiceLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+layout_mode = 2
+text = "Sprachdatei (optional, später ergänzbar):"
+
+[node name="VoiceFileInput" type="LineEdit" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "z. B. audio/voice/dialog_01.ogg"
+
+[node name="SfxLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+layout_mode = 2
+text = "Begleit-Geräusch (optional):"
+
+[node name="SfxInput" type="LineEdit" parent="RootVBox/MainHBox/RightPanel/RightScroll/NodePropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "z. B. rascheln_muellhaufen"
+
+[node name="FeedbackLabel" type="Label" parent="RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = "Tipp: Jede Figur übernimmt automatisch ihre eigene Textfarbe. Sprachdateien können ganz am Schluss ergänzt werden."

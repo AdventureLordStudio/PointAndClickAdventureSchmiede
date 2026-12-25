@@ -1,0 +1,93 @@
+name: Build & Publish Windows Release (Godot 4.8)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release Tag (z. B. v1.2)"
+        required: true
+        default: "v1.2"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Quellcode auschecken
+        uses: actions/checkout@v4
+
+      - name: Godot 4.8 (stable) & Windows-Exportvorlage installieren
+        run: |
+          mkdir -p "$HOME/.local/bin" "$HOME/.local/share/godot/export_templates/4.8.stable"
+          curl -fL --retry 3 -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip"
+          unzip -o /tmp/godot.zip -d /tmp/godot_bin
+          mv /tmp/godot_bin/Godot_v4.8-stable_linux.x86_64 "$HOME/.local/bin/godot"
+          chmod +x "$HOME/.local/bin/godot"
+          rm -rf /tmp/godot.zip /tmp/godot_bin
+
+          curl -fL --retry 3 -o /tmp/templates.tpz "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz"
+          unzip -j -o /tmp/templates.tpz \
+            "templates/windows_release_x86_64.exe" \
+            "templates/windows_debug_x86_64.exe" \
+            "templates/version.txt" \
+            -d "$HOME/.local/share/godot/export_templates/4.8.stable/"
+          rm -f /tmp/templates.tpz
+
+      - name: Alle automatisierten Godot-4.8-Tests ausführen
+        run: |
+          "$HOME/.local/bin/godot" --headless --path app --import --quit
+          "$HOME/.local/bin/godot" --headless --path app --script res://tests/run_tests.gd
+
+      - name: Windows-64-Bit-Dateien exportieren & ZIP packen
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          mkdir -p build/windows/templates/windows
+          "$HOME/.local/bin/godot" --headless --path app --export-release "Windows Desktop (64-Bit)" "$PWD/build/windows/PointAndClickAdventureSchmiede.exe"
+          cp build/windows/PointAndClickAdventureSchmiede.exe build/windows/templates/windows/AdventurePlayer.exe
+          cp BENUTZERANLEITUNG.md ARCHITEKTUR.md PROJECT_STATUS.md LICENSE build/windows/
+
+          cat << EOF > build/windows/LIESMICH_ZUERST.txt
+          ========================================================================
+            Point&Click Adventure Schmiede 1.0 (${RELEASE_TAG}) – Windows 10/11 (64-Bit)
+          ========================================================================
+
+          KEINE INSTALLATION NÖTIG (PORTABEL):
+            1. Entpacke diesen gesamten ZIP-Ordner auf deinen PC.
+            2. Starte „PointAndClickAdventureSchmiede.exe“ per Doppelklick!
+            3. „templates\\windows\\AdventurePlayer.exe“ liegt bereits daneben,
+               sodass du sofort fertige, eigenständige Windows-Spiele exportieren kannst.
+            4. Tipp: Über „Beispiel-Adventure: Flucht aus der Höhle“ kannst du sofort
+               ein komplettes 3-Raum-Escape-Adventure anlegen, testen & verändern!
+
+          Systemvoraussetzung: Windows 10 oder Windows 11+ (64-Bit).
+          EOF
+
+          python3 -c '
+          import os, zipfile
+          tag = os.environ.get("RELEASE_TAG", "v1.3")
+          src = "build/windows"
+          out = f"build/PointAndClickAdventureSchmiede_{tag}_Windows64.zip"
+          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+              for root, _, files in os.walk(src):
+                  for fn in sorted(files):
+                      full = os.path.join(root, fn)
+                      rel = os.path.join(f"PointAndClickAdventureSchmiede_{tag}", os.path.relpath(full, src))
+                      zf.write(full, rel)
+          '
+
+      - name: Fertige Windows-Dateien an GitHub Release anhängen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            "build/PointAndClickAdventureSchmiede_${RELEASE_TAG}_Windows64.zip" \
+            build/windows/PointAndClickAdventureSchmiede.exe \
+            build/windows/templates/windows/AdventurePlayer.exe \
+            --clobber

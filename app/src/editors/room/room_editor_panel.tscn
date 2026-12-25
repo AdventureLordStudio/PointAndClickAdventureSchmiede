@@ -1,0 +1,535 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/editors/room/room_editor_panel.gd" id="1_re"]
+[ext_resource type="Script" path="res://src/editors/room/room_viewport.gd" id="2_rv"]
+
+[node name="RoomEditorPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_re")
+
+[node name="RootVBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 6
+
+[node name="TopBar" type="PanelContainer" parent="RootVBox"]
+layout_mode = 2
+
+[node name="TopHBox" type="HBoxContainer" parent="RootVBox/TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ModeSelectButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+text = "Auswählen"
+
+[node name="ModeHotspotButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Hotspot"
+
+[node name="ModeWalkableButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Laufbereich (Grün)"
+
+[node name="ModeObstacleButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Hindernis (Rot)"
+
+[node name="ModeTestWalkButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Weg testen (A*)"
+
+[node name="Sep1" type="VSeparator" parent="RootVBox/TopBar/TopHBox"]
+layout_mode = 2
+
+[node name="ZoomOutButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "−"
+
+[node name="ZoomLabel" type="Label" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(46, 0)
+layout_mode = 2
+text = "70%"
+horizontal_alignment = 1
+
+[node name="ZoomInButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+"
+
+[node name="ZoomFitButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Einpassen"
+
+[node name="Spacer" type="Control" parent="RootVBox/TopBar/TopHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CoordLabel" type="Label" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+text = "Raum-Position: 0 × 0"
+
+[node name="SaveRoomButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Speichern"
+
+[node name="MainHBox" type="HBoxContainer" parent="RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="LeftPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(255, 0)
+layout_mode = 2
+
+[node name="LeftVBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel"]
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="RoomsHeader" type="Label" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "RÄUME"
+
+[node name="RoomBtnRow" type="HBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="AddRoomButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/RoomBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "+ Neuer Raum"
+
+[node name="DelRoomButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/RoomBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Löschen"
+
+[node name="RoomScroll" type="ScrollContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+custom_minimum_size = Vector2(0, 110)
+layout_mode = 2
+
+[node name="RoomListBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/RoomScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="SepObj" type="HSeparator" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+
+[node name="ObjectsHeader" type="Label" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "INHALT & WEGFINDUNG"
+
+[node name="LoadBgButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Hintergrund laden (BMP/PNG) …"
+
+[node name="AddObjectButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Objekt / Möbel aus Bild …"
+
+[node name="AddHotspotButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Interaktionsfläche"
+
+[node name="PlaceCharRow" type="HBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PlaceCharOption" type="OptionButton" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/PlaceCharRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PlaceCharButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/PlaceCharRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Figur"
+
+[node name="NavResetRow" type="HBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ClearWalkButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/NavResetRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Laufb. leeren"
+
+[node name="ClearObsButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/NavResetRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Hindern. leeren"
+
+[node name="ObjectScroll" type="ScrollContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ObjectListBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/ObjectScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="RoomViewport" type="Control" parent="RootVBox/MainHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_rv")
+
+[node name="RightPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(290, 0)
+layout_mode = 2
+
+[node name="RightScroll" type="ScrollContainer" parent="RootVBox/MainHBox/RightPanel"]
+layout_mode = 2
+
+[node name="RightVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 9
+
+[node name="RoomPropsTitle" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "RAUM-EIGENSCHAFTEN"
+
+[node name="RoomNameLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+text = "Raumname:"
+
+[node name="RoomNameInput" type="LineEdit" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="LogSizeLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+text = "Logische Raumgröße (skaliert sauber bis 4K):"
+
+[node name="LogicalSizeOption" type="OptionButton" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="BgPathLabel" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+theme_override_font_sizes/font_size = 12
+text = "Hintergrund: (keiner)"
+autowrap_mode = 3
+
+[node name="DarkRoomCheck" type="CheckBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Dunkler Raum (Lichtquelle nötig)"
+
+[node name="LightRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+
+[node name="LightLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/LightRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Benötigte Lichtstärke:"
+
+[node name="LightSpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/LightRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.0
+max_value = 10.0
+
+[node name="PersistBgCheck" type="CheckBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Letzten Hintergrund-Zustand behalten (Raumwechsel & Speichern)"
+
+[node name="BgVarHeader" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Zusätzliche Hintergrund-Varianten (z. B. 4b, 4c, 5b):"
+
+[node name="BgVarRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BgVariantIdInput" type="LineEdit" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/BgVarRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Name (z. B. 4b)"
+
+[node name="AddBgVariantButton" type="Button" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/BgVarRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Bild …"
+
+[node name="BgVariantList" type="ItemList" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+
+[node name="DelBgVariantButton" type="Button" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Ausgewählte Variante entfernen"
+
+[node name="SepProps" type="HSeparator" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+
+[node name="ObjPropsTitle" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "AUSGEWÄHLTES OBJEKT"
+
+[node name="NoObjLabel" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+text = "Klicke ein Objekt an, um Position, Größe, Z-Tiefe, Tiefenlinie (hinter Möbel gehen) und Transparenz anzupassen."
+autowrap_mode = 2
+
+[node name="ObjPropsBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="ObjNameLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+layout_mode = 2
+text = "Bezeichnung:"
+
+[node name="ObjNameInput" type="LineEdit" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ObjCatLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+layout_mode = 2
+text = "Typ / Ebene:"
+
+[node name="ObjCatOption" type="OptionButton" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="PosRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PosXLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox/PosRow"]
+layout_mode = 2
+text = "X:"
+
+[node name="PosXSpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox/PosRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -2000.0
+max_value = 6000.0
+
+[node name="PosYLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox/PosRow"]
+layout_mode = 2
+text = "Y:"
+
+[node name="PosYSpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox/PosRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -2000.0
+max_value = 6000.0
+
+[node name="ScaleRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ScXLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox/ScaleRow"]
+layout_mode = 2
+text = "Skal. X:"
+
+[node name="ScaleXSpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox/ScaleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.05
+max_value = 10.0
+step = 0.05
+value = 1.0
+
+[node name="ScYLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox/ScaleRow"]
+layout_mode = 2
+text = "Y:"
+
+[node name="ScaleYSpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox/ScaleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.05
+max_value = 10.0
+step = 0.05
+value = 1.0
+
+[node name="ZRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ZLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox/ZRow"]
+layout_mode = 2
+text = "Z-Tiefe:"
+
+[node name="ZIndexSpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox/ZRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -100.0
+max_value = 1000.0
+value = 10.0
+
+[node name="BaseRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BaseLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox/BaseRow"]
+layout_mode = 2
+text = "Tiefenlinie Y:"
+tooltip_text = "Läuft die Figur oberhalb dieser Y-Linie, wird sie von diesem Möbel verdeckt (0 = aus)."
+
+[node name="BaselineYSpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox/BaseRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 4000.0
+value = 0.0
+
+[node name="ZBtnRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ZBackButton" type="Button" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox/ZBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Nach hinten"
+
+[node name="ZFrontButton" type="Button" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox/ZBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Nach vorne"
+
+[node name="ObjOpacityLabel" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Transparenz / Deckkraft: 100%"
+
+[node name="ObjOpacitySlider" type="HSlider" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.0
+max_value = 100.0
+value = 100.0
+
+[node name="ObjVisibleCheck" type="CheckBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Zu Beginn sichtbar"
+
+[node name="ObjTooltipLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+layout_mode = 2
+text = "Schwebetext / Tooltip (bei Mauszeiger):"
+
+[node name="ObjTooltipInput" type="LineEdit" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "z. B. Wüste, Gemälde an der Wand, Versteckte Nische"
+
+[node name="ObjOnlyVarLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Nur in Hintergrund-Varianten aktiv (Komma, leer = immer):"
+
+[node name="ObjOnlyVariantsInput" type="LineEdit" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "z. B. default  oder  5b"
+
+[node name="ObjPersistStateCheck" type="CheckBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Objekt-Zustand dauerhaft behalten (Raumwechsel & Save)"
+
+[node name="AddObjStateImgButton" type="Button" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Zustandsbild für Objekt-Animation laden …"
+
+[node name="ObjStateImgsLabel" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+theme_override_font_sizes/font_size = 11
+text = "Zustandsbilder: 0 (Standardbild)"
+autowrap_mode = 2
+
+[node name="ObjHotspotLabel" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+theme_override_font_sizes/font_size = 12
+text = "Interaktionsfläche: Automatisch"
+autowrap_mode = 2
+
+[node name="DelObjButton" type="Button" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/ObjPropsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Objekt aus Raum entfernen"
+
+[node name="FeedbackLabel" type="Label" parent="RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = "Tipp: Zeichne Laufbereiche (Grün) und Hindernisse (Rot) mit der Maus und prüfe sie direkt mit 'Weg testen (A*)'."
+
+[node name="ImageFileDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Bild auswählen (BMP, PNG, CUR)"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.png, *.bmp, *.cur, *.jpg, *.webp ; Grafik-Dateien")
+use_native_dialog = true

@@ -1,0 +1,401 @@
+class_name AdventureStageView
+extends Control
+
+## Spielbare 2D-Adventure-Bühne (Stufe 8 Testmodus & Stufe 9 eigenständiger Player).
+## Rendert den aktuellen Raum aus AdventureSession:
+## - verzerrungsfreie 4:3/16:9-Skalierung (logische Raumgröße)
+## - Hintergrundbild, sichtbare Raumobjekte & Tiefensortierung (baseline_y / z_index)
+## - Spielfigur & NPCs (inkl. Blickrichtung & Animationen)
+## - Verlorene/sichtbare Gegenstände + Dunkelheits-Effekt
+## - Aktiver Dialog (Sprecherfarbe, Sprechblase/Textlabel) & Sequenz-Fade
+## - Mausklicks zum Laufen (A*) oder Ausführen der gewählten Aktion
+
+signal stage_clicked(logical_pos: Vector2, hit_target_id: String, hit_kind: String)
+
+var session: AdventureSession = null
+var active_verb: String = "walk"
+var _texture_cache: Dictionary = {} # rel_path -> ImageTexture
+var _hover_screen_pos: Vector2 = Vector2(-1000, -1000)
+var _hover_tooltip: String = ""
+
+
+func _ready() -> void:
+	clip_contents = true
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+func bind_session(p_session: AdventureSession) -> void:
+	session = p_session
+	_texture_cache.clear()
+	_hover_tooltip = ""
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if session != null and session.is_active:
+		session.advance(delta)
+		queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if session == null or not session.is_active:
+		return
+	if event is InputEventMouseMotion:
+		_hover_screen_pos = event.position
+		var lpos_m := _screen_to_logical(event.position)
+		if lpos_m.x >= 0.0:
+			_hover_tooltip = get_tooltip_at_logical_pos(lpos_m)
+		else:
+			_hover_tooltip = ""
+		queue_redraw()
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		if session.dialog_runner.is_active:
+			session.advance_dialog()
+			queue_redraw()
+			return
+		var lpos := _screen_to_logical(event.position)
+		if lpos.x < 0.0:
+			return
+		var hit := _hit_test(lpos)
+		stage_clicked.emit(lpos, str(hit["id"]), str(hit["kind"]))
+		queue_redraw()
+
+
+func get_tooltip_at_logical_pos(lpos: Vector2) -> String:
+	## Ermittelt den Schwebetext (wie VB6 unsichtbare ImageBox mit Tooltip, z. B. "Wüste" / "Gemälde")
+	## unter Berücksichtigung der aktuell aktiven Hintergrund-Variante (z. B. 5.bmp vs. 5b.bmp).
+	if session == null or not session.is_active:
+		return ""
+	var hit := _hit_test(lpos)
+	var hid := str(hit.get("id", ""))
+	var hkind := str(hit.get("kind", ""))
+	if hid.is_empty():
+		return ""
+	match hkind:
+		"item":
+			var it := ItemDocument.find_item(session.bundle, hid)
+			return str(it.get("name", hid))
+		"npc":
+			var ch := CharacterDocument.find_character(session.bundle, hid)
+			return str(ch.get("name", hid))
+		"object":
+			var obj := RoomDocument.find_object(session.get_current_room(), hid)
+			var tt := str(obj.get("tooltip_text", "")).strip_edges()
+			return tt if not tt.is_empty() else str(obj.get("name", ""))
+	return ""
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.06, 0.08, 1.0), true)
+	if session == null or not session.is_active:
+		var font := ThemeDB.fallback_font
+		draw_string(
+			font,
+			Vector2(28, size.y * 0.5),
+			"Klicke links auf „▶ Test starten“, um dein Adventure direkt hier zu spielen.",
+			HORIZONTAL_ALIGNMENT_LEFT,
+			size.x - 56,
+			16,
+			Color(0.65, 0.72, 0.80, 1.0)
+		)
+		return
+
+	var room := session.get_current_room()
+	var lsize := RoomDocument.get_logical_size(room)
+	var rect := _compute_stage_rect(lsize)
+	var scale_f := rect.size.x / maxf(1.0, float(lsize.x))
+
+	# Raum-Hintergrund (inkl. aktiver Hintergrund-Variante wie 4b.bmp / 4c.bmp / 5b.bmp!)
+	draw_rect(rect, Color(0.11, 0.14, 0.19, 1.0), true)
+	var active_variant := session.get_active_background_variant_id()
+	var bg_rel := RoomDocument.resolve_background_image(room, active_variant)
+	var bg_tex := _load_tex(bg_rel)
+	if bg_tex != null:
+		draw_texture_rect(bg_tex, rect, false)
+
+	# Isolierter Raumzustand (streng nur dieser Raum!)
+	var rstate: Dictionary = session.active_room_restore.get("room_state", {})
+	var obj_states: Dictionary = rstate.get("object_states", {})
+	var drawables: Array[Dictionary] = []
+
+	# 1. Raumobjekte (gefiltert nach aktiver Hintergrund-Variante!)
+	for obj in room.get("objects", []):
+		if typeof(obj) != TYPE_DICTIONARY:
+			continue
+		if not RoomDocument.is_object_active_for_variant(obj, active_variant):
+			continue
+		var oid := str(obj.get("id", ""))
+		var vis := bool(obj.get("visible_by_default", true))
+		var cur_state := int(obj.get("default_state", 0))
+		if obj_states.has(oid):
+			if obj_states[oid].has("visible"):
+				vis = bool(obj_states[oid]["visible"])
+			if obj_states[oid].has("state"):
+				cur_state = int(obj_states[oid]["state"])
+		if not vis:
+			continue
+		var pos_arr: Array = obj.get("position", [0, 0])
+		var baseline := float(obj.get("baseline_y", float(pos_arr[1]) + 80.0))
+		drawables.append({
+			"kind": "object",
+			"z": int(obj.get("z_index", 10)),
+			"baseline": baseline,
+			"state": cur_state,
+			"data": obj,
+		})
+
+	# 2. Sichtbare Gegenstände in diesem Raum (inkl. wiedergefundener verlorener Items!)
+	var visible_items := InventoryService.get_visible_items_in_room(session.bundle, session.save_data, room)
+	for raw_item in visible_items:
+		var ist := InventoryService.get_item_state(session.bundle, session.save_data, str(raw_item["id"]))
+		var pos_arr: Array = ist.get("position", [360, 500])
+		var item_pos := Vector2(float(pos_arr[0]), float(pos_arr[1])) if pos_arr.size() >= 2 else Vector2(360, 500)
+		drawables.append({
+			"kind": "item",
+			"z": 12,
+			"baseline": item_pos.y,
+			"data": {"item": raw_item, "position": item_pos},
+		})
+
+	# 3. NPCs in diesem Raum
+	var npc_states: Dictionary = session.save_data.get("global_state", {}).get("npc_states", {})
+	for pc in room.get("placed_characters", []):
+		if typeof(pc) != TYPE_DICTIONARY:
+			continue
+		var cid := str(pc.get("character_id", ""))
+		var npc_vis := bool(pc.get("visible_by_default", true))
+		if npc_states.has(cid) and npc_states[cid].has("visible"):
+			npc_vis = bool(npc_states[cid]["visible"])
+		if not npc_vis:
+			continue
+		var p_arr: Array = pc.get("position", [512, 540])
+		var p_vec := Vector2(float(p_arr[0]), float(p_arr[1]))
+		drawables.append({
+			"kind": "npc",
+			"z": 15,
+			"baseline": p_vec.y,
+			"data": {"character_id": cid, "position": p_vec, "facing": str(pc.get("facing", "front"))},
+		})
+
+	# 4. Spielfigur
+	var player_id := str(session.save_data.get("player", {}).get("character_id", "char_hauptfigur"))
+	var player_pos := session.mover.position
+	if session.cutscene_runner.is_running and session.cutscene_runner.character_states.has(player_id):
+		player_pos = session.cutscene_runner.character_states[player_id]["position"]
+	drawables.append({
+		"kind": "player",
+		"z": 15,
+		"baseline": player_pos.y,
+		"data": {"character_id": player_id, "position": player_pos, "facing": session.mover.facing},
+	})
+
+	drawables.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if absf(float(a["baseline"]) - float(b["baseline"])) > 1.0:
+			return float(a["baseline"]) < float(b["baseline"])
+		return int(a["z"]) < int(b["z"])
+	)
+
+	var font := ThemeDB.fallback_font
+	for d in drawables:
+		match str(d["kind"]):
+			"object":
+				_draw_room_object(d["data"], int(d.get("state", 0)), rect, scale_f, font)
+			"item":
+				_draw_room_item(d["data"], rect, scale_f, font)
+			"npc", "player":
+				_draw_character(d["data"], str(d["kind"]) == "player", rect, scale_f, font)
+
+	# Dunkelheits-Schicht (falls Raum dunkel & nicht ausreichend beleuchtet)
+	if bool(room.get("is_dark", false)):
+		var req_light := int(room.get("required_light_level", 1))
+		var cur_light := InventoryService.get_active_light_level(session.bundle, session.save_data)
+		if cur_light < req_light:
+			draw_rect(rect, Color(0.02, 0.02, 0.05, 0.78), true)
+			draw_string(font, rect.position + Vector2(16, 28), "🌑 Stockdunkel – Lichtquelle benötigt!", HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 32, 14, Color(0.85, 0.88, 0.95))
+
+	# Cutscene-Fade
+	if session.cutscene_runner.screen_fade_alpha > 0.01:
+		draw_rect(rect, Color(0.0, 0.0, 0.0, clampf(session.cutscene_runner.screen_fade_alpha, 0.0, 1.0)), true)
+
+	# Klassischer Schwebetext / Tooltip (wie VB6 "Wüste" im Screenshot, farblich aus aktiver UI-Schablone!)
+	if not _hover_tooltip.is_empty() and not session.dialog_runner.is_active and not session.cutscene_runner.is_running:
+		var ui_style := UiStyleDocument.get_active_style(session.bundle)
+		var tw := clampf(float(_hover_tooltip.length()) * 7.8 + 18.0, 64.0, 260.0)
+		var th := 24.0
+		var tx := clampf(_hover_screen_pos.x + 12.0, rect.position.x + 4.0, rect.end.x - tw - 4.0)
+		var ty := clampf(_hover_screen_pos.y - 28.0, rect.position.y + 4.0, rect.end.y - th - 4.0)
+		var tt_box := Rect2(tx, ty, tw, th)
+		draw_rect(tt_box, Color.html(str(ui_style.get("tooltip_bg_color", "#FFF7CC"))), true)
+		draw_rect(tt_box, Color.html(str(ui_style.get("tooltip_border_color", "#222222"))), false, 1.2)
+		draw_string(font, tt_box.position + Vector2(8, 17), _hover_tooltip, HORIZONTAL_ALIGNMENT_LEFT, tw - 12.0, 12, Color.html(str(ui_style.get("tooltip_text_color", "#111111"))))
+
+	# Aktive Dialogzeile oder Cutscene-Textlabel
+	if session.dialog_runner.is_active:
+		var line := session.dialog_runner.current_line_info
+		_draw_speech_overlay(
+			rect,
+			"%s: %s" % [str(line.get("speaker_name", "")), str(line.get("text", ""))],
+			Color.html(str(line.get("text_color", "#FFE066"))),
+			"Klick oder „Weiter“ für nächste Zeile",
+			font
+		)
+	elif not session.cutscene_runner.active_text_label.is_empty():
+		var tinfo := session.cutscene_runner.active_text_label
+		_draw_speech_overlay(rect, str(tinfo.get("text", "")), Color(1.0, 0.92, 0.65), "Zwischensequenz läuft …", font)
+	elif session.phase == "game_completed":
+		_draw_speech_overlay(rect, "🎉 Ende des Adventures erreicht!", Color(0.5, 0.95, 0.65), "Du kannst jederzeit einen anderen Kapitel-Test starten.", font)
+
+	# Rahmen
+	draw_rect(rect, Color(0.28, 0.35, 0.45, 0.9), false, 2.0)
+
+
+func _draw_room_object(obj: Dictionary, current_state: int, stage_rect: Rect2, scale_f: float, font: Font) -> void:
+	var pos_arr: Array = obj.get("position", [0, 0])
+	var sc_arr: Array = obj.get("scale", [1.0, 1.0])
+	var pos := stage_rect.position + Vector2(float(pos_arr[0]), float(pos_arr[1])) * scale_f
+	var opacity := clampf(float(obj.get("opacity", 1.0)), 0.0, 1.0)
+	var img_rel := RoomDocument.resolve_object_image(obj, current_state)
+	var tex := _load_tex(img_rel)
+	if tex != null:
+		var draw_size := Vector2(tex.get_width() * float(sc_arr[0]), tex.get_height() * float(sc_arr[1])) * scale_f
+		draw_texture_rect(tex, Rect2(pos, draw_size), false, Color(1, 1, 1, opacity))
+	elif str(obj.get("category", "")) != "hotspot":
+		var hr: Array = obj.get("hotspot_rect", [])
+		var box_size := Vector2(float(hr[2]), float(hr[3])) * scale_f if hr.size() == 4 else Vector2(110, 75) * scale_f
+		var box := Rect2(pos, box_size)
+		draw_rect(box, Color(0.24, 0.34, 0.48, 0.38 * opacity), true)
+		draw_rect(box, Color(0.55, 0.72, 0.92, 0.75 * opacity), false, 1.5)
+		draw_string(font, pos + Vector2(6, 20), str(obj.get("name", obj.get("id", ""))), HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 10, 12, Color(0.92, 0.95, 1.0, opacity))
+
+
+func _draw_room_item(entry: Dictionary, stage_rect: Rect2, scale_f: float, font: Font) -> void:
+	var item: Dictionary = entry["item"]
+	var lpos: Vector2 = entry["position"]
+	var spos := stage_rect.position + lpos * scale_f
+	var tex := _load_tex(str(item.get("scene_image", item.get("icon", ""))))
+	if tex != null:
+		var sz := Vector2(44, 44) * scale_f
+		draw_texture_rect(tex, Rect2(spos - sz * 0.5, sz), false)
+	else:
+		draw_circle(spos, maxf(10.0, 14.0 * scale_f), Color(0.96, 0.76, 0.22, 0.9))
+		draw_string(font, spos + Vector2(-30, -16), str(item.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, 120, 11, Color(1.0, 0.92, 0.5))
+
+
+func _draw_character(info: Dictionary, is_player: bool, stage_rect: Rect2, scale_f: float, font: Font) -> void:
+	var cid := str(info.get("character_id", ""))
+	var lpos: Vector2 = info.get("position", Vector2(512, 540))
+	var spos := stage_rect.position + lpos * scale_f
+	var ch := CharacterDocument.find_character(session.bundle, cid)
+	var col := Color.html(str(ch.get("text_color", "#FFE066" if is_player else "#A7D8FF")))
+	var label := str(ch.get("name", cid))
+
+	# Falls Einzelbild-Animationen importiert wurden, direkt aus dem RAM-Cache zeichnen!
+	var anim_name := session.mover.current_animation if is_player else ("idle_" + str(info.get("facing", "front")))
+	var anims: Dictionary = ch.get("animations", {})
+	var anim_def: Dictionary = anims.get(anim_name, anims.get("idle_front", {}))
+	var frames: Array = anim_def.get("frames", [])
+	var sprite_tex: ImageTexture = null
+	if not frames.is_empty():
+		var fps := maxf(1.0, float(anim_def.get("fps", 8.0)))
+		var frame_idx := int(floor(session.mover.anim_elapsed_sec * fps)) % frames.size()
+		sprite_tex = _load_tex(str(frames[frame_idx]))
+
+	if sprite_tex != null:
+		var sw := float(sprite_tex.get_width()) * scale_f
+		var sh := float(sprite_tex.get_height()) * scale_f
+		var draw_rect := Rect2(spos.x - sw * 0.5, spos.y - sh, sw, sh)
+		draw_texture_rect(sprite_tex, draw_rect, false)
+		draw_string(font, Vector2(spos.x - 45, draw_rect.position.y - 6), label, HORIZONTAL_ALIGNMENT_LEFT, 130, 12, col)
+	else:
+		var body_h := maxf(36.0, 74.0 * scale_f)
+		var body_w := maxf(20.0, 34.0 * scale_f)
+		var body_rect := Rect2(spos.x - body_w * 0.5, spos.y - body_h, body_w, body_h)
+		draw_rect(body_rect, col.darkened(0.2), true)
+		draw_rect(body_rect, Color(1, 1, 1, 0.85), false, 1.8)
+		draw_string(font, Vector2(spos.x - 45, body_rect.position.y - 6), label, HORIZONTAL_ALIGNMENT_LEFT, 130, 12, col)
+
+
+func _draw_speech_overlay(stage_rect: Rect2, text: String, color: Color, hint: String, font: Font) -> void:
+	var box := Rect2(stage_rect.position.x + 18, stage_rect.position.y + 14, stage_rect.size.x - 36, 74)
+	draw_rect(box, Color(0.06, 0.08, 0.12, 0.92), true)
+	draw_rect(box, color, false, 2.0)
+	draw_string(font, box.position + Vector2(14, 28), text, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 28, 15, color)
+	draw_string(font, box.position + Vector2(14, 56), hint, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 28, 11, Color(0.68, 0.74, 0.82))
+
+
+func _compute_stage_rect(lsize: Vector2i) -> Rect2:
+	var pad := 10.0
+	var avail := Vector2(maxf(40.0, size.x - pad * 2.0), maxf(40.0, size.y - pad * 2.0))
+	var aspect := float(lsize.x) / maxf(1.0, float(lsize.y))
+	var w := avail.x
+	var h := w / aspect
+	if h > avail.y:
+		h = avail.y
+		w = h * aspect
+	var origin := Vector2((size.x - w) * 0.5, (size.y - h) * 0.5)
+	return Rect2(origin, Vector2(w, h))
+
+
+func _screen_to_logical(screen_pos: Vector2) -> Vector2:
+	if session == null:
+		return Vector2(-1, -1)
+	var lsize := RoomDocument.get_logical_size(session.get_current_room())
+	var rect := _compute_stage_rect(lsize)
+	if not rect.has_point(screen_pos):
+		return Vector2(-1, -1)
+	var rel := (screen_pos - rect.position) / rect.size
+	return Vector2(rel.x * float(lsize.x), rel.y * float(lsize.y))
+
+
+func _hit_test(lpos: Vector2) -> Dictionary:
+	var room := session.get_current_room()
+	# 1. Sichtbare Gegenstände im Raum
+	for raw_item in InventoryService.get_visible_items_in_room(session.bundle, session.save_data, room):
+		var iid := str(raw_item["id"])
+		var ist := InventoryService.get_item_state(session.bundle, session.save_data, iid)
+		var pos_arr: Array = ist.get("position", [360, 500])
+		var ipos := Vector2(float(pos_arr[0]), float(pos_arr[1])) if pos_arr.size() >= 2 else Vector2(360, 500)
+		if lpos.distance_to(ipos) <= 32.0:
+			return {"id": iid, "kind": "item"}
+	# 2. NPCs im Raum
+	var npc_states: Dictionary = session.save_data.get("global_state", {}).get("npc_states", {})
+	for pc in room.get("placed_characters", []):
+		if typeof(pc) != TYPE_DICTIONARY:
+			continue
+		var cid := str(pc.get("character_id", ""))
+		var vis := bool(pc.get("visible_by_default", true))
+		if npc_states.has(cid) and npc_states[cid].has("visible"):
+			vis = bool(npc_states[cid]["visible"])
+		if not vis:
+			continue
+		var pa: Array = pc.get("position", [512, 540])
+		var p := Vector2(float(pa[0]), float(pa[1]))
+		if Rect2(p.x - 28, p.y - 80, 56, 84).has_point(lpos):
+			return {"id": cid, "kind": "npc"}
+	# 3. Raumobjekte (höchstes Z zuerst, gefiltert nach aktiver Hintergrund-Variante!)
+	var active_variant := session.get_active_background_variant_id()
+	var objs: Array = room.get("objects", []).duplicate()
+	objs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("z_index", 10)) > int(b.get("z_index", 10)))
+	var obj_states: Dictionary = session.active_room_restore.get("room_state", {}).get("object_states", {})
+	for obj in objs:
+		if not RoomDocument.is_object_active_for_variant(obj, active_variant):
+			continue
+		var oid := str(obj.get("id", ""))
+		var vis := bool(obj.get("visible_by_default", true))
+		if obj_states.has(oid) and obj_states[oid].has("visible"):
+			vis = bool(obj_states[oid]["visible"])
+		if not vis:
+			continue
+		var pos_arr: Array = obj.get("position", [0, 0])
+		var hr: Array = obj.get("hotspot_rect", [])
+		var hit_rect := Rect2(float(hr[0]), float(hr[1]), float(hr[2]), float(hr[3])) if hr.size() == 4 else Rect2(float(pos_arr[0]), float(pos_arr[1]), 110.0, 80.0)
+		if hit_rect.has_point(lpos):
+			return {"id": oid, "kind": "object"}
+	return {"id": "", "kind": "floor"}
+
+
+func _load_tex(rel_path: String) -> ImageTexture:
+	if rel_path.is_empty() or session == null:
+		return null
+	return GamePackage.load_texture_from_bundle(session.bundle, rel_path)

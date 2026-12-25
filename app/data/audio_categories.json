@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "description": "Erweiterbare Audio- und Geräuschkategorien für Point&Click Adventure Schmiede (v1.0 & v2.0).",
+  "categories": [
+    { "id": "schritte", "name": "Schritte & Bewegung", "folder": "audio/sfx", "examples": "Holz, Stein, Sand, Gras, Teppich" },
+    { "id": "schreie_stimmlaute", "name": "Schreie & Stimmlaute", "folder": "audio/sfx", "examples": "Erschrecken, Lachen, Seufzen, Brummen" },
+    { "id": "wasser", "name": "Wasser & Flüssigkeit", "folder": "audio/ambience", "examples": "Tropfen, Bach, Meer, Regen, Plätschern" },
+    { "id": "wind_wetter", "name": "Wind & Wetter", "folder": "audio/ambience", "examples": "Leichter Wind, Sturm, Heulen in Höhle" },
+    { "id": "blitz_donner", "name": "Blitz & Donner", "folder": "audio/sfx", "examples": "Donnerschlag, fernes Grollen, Blitzknall" },
+    { "id": "tiere", "name": "Tiergeräusche", "folder": "audio/sfx", "examples": "Vögel, Eule, Hund, Katze, Grillen, Krähe" },
+    { "id": "rascheln_suchen", "name": "Rascheln & Wühlen", "folder": "audio/sfx", "examples": "Müllhaufen durchwühlen, Laub, Papier, Stoff" },
+    { "id": "tueren_behaelter", "name": "Türen, Truhen & Mülltonnen", "folder": "audio/sfx", "examples": "Mülltonne öffnen, Tür quietschen, Schloss klacken, Steintor öffnen" },
+    { "id": "raetsel_feedback", "name": "Rätsel-Rückmeldungen", "folder": "audio/sfx", "examples": "Klick, Dummp, RUMMMMS, Säule bewegt sich" },
+    { "id": "musik_titel_prolog", "name": "Titelmusik, Prolog & Epilog", "folder": "audio/music", "examples": "Hauptmenü, Kapitel-Prolog, Kapitel-Epilog" },
+    { "id": "zwischensequenzen", "name": "Zwischensequenz-Sounds & Musik", "folder": "audio/music", "examples": "Spannung, Entdeckung, Schlüssel fällt hin" }
+  ]
+}

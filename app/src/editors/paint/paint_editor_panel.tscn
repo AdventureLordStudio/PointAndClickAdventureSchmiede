@@ -1,0 +1,307 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/editors/paint/paint_editor_panel.gd" id="1_pe"]
+[ext_resource type="Script" path="res://src/editors/paint/paint_canvas.gd" id="2_pc"]
+
+[node name="PaintEditorPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_pe")
+
+[node name="RootVBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 6
+
+[node name="TopToolbar" type="PanelContainer" parent="RootVBox"]
+layout_mode = 2
+
+[node name="TopHBox" type="HBoxContainer" parent="RootVBox/TopToolbar"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="NewCanvasOption" type="OptionButton" parent="RootVBox/TopToolbar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="NewCanvasButton" type="Button" parent="RootVBox/TopToolbar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Neu"
+
+[node name="ImportButton" type="Button" parent="RootVBox/TopToolbar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Bild importieren (BMP/PNG/CUR) …"
+
+[node name="Sep1" type="VSeparator" parent="RootVBox/TopToolbar/TopHBox"]
+layout_mode = 2
+
+[node name="UndoButton" type="Button" parent="RootVBox/TopToolbar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Rückgängig"
+
+[node name="RedoButton" type="Button" parent="RootVBox/TopToolbar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Wiederholen"
+
+[node name="Sep2" type="VSeparator" parent="RootVBox/TopToolbar/TopHBox"]
+layout_mode = 2
+
+[node name="ZoomOutButton" type="Button" parent="RootVBox/TopToolbar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "−"
+
+[node name="ZoomLabel" type="Label" parent="RootVBox/TopToolbar/TopHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(54, 0)
+layout_mode = 2
+text = "100%"
+horizontal_alignment = 1
+
+[node name="ZoomInButton" type="Button" parent="RootVBox/TopToolbar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+"
+
+[node name="ZoomFitButton" type="Button" parent="RootVBox/TopToolbar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Einpassen"
+
+[node name="Spacer" type="Control" parent="RootVBox/TopToolbar/TopHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CoordLabel" type="Label" parent="RootVBox/TopToolbar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+text = "Position: 0 × 0 px"
+
+[node name="MainHBox" type="HBoxContainer" parent="RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="ToolsPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(215, 0)
+layout_mode = 2
+
+[node name="ToolsScroll" type="ScrollContainer" parent="RootVBox/MainHBox/ToolsPanel"]
+layout_mode = 2
+
+[node name="ToolsVBox" type="VBoxContainer" parent="RootVBox/MainHBox/ToolsPanel/ToolsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="ToolsTitle" type="Label" parent="RootVBox/MainHBox/ToolsPanel/ToolsScroll/ToolsVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "WERKZEUGE"
+
+[node name="ToolGrid" type="VBoxContainer" parent="RootVBox/MainHBox/ToolsPanel/ToolsScroll/ToolsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="DelSelectionButton" type="Button" parent="RootVBox/MainHBox/ToolsPanel/ToolsScroll/ToolsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Auswahl löschen"
+
+[node name="SepA" type="HSeparator" parent="RootVBox/MainHBox/ToolsPanel/ToolsScroll/ToolsVBox"]
+layout_mode = 2
+
+[node name="ColorTitle" type="Label" parent="RootVBox/MainHBox/ToolsPanel/ToolsScroll/ToolsVBox"]
+layout_mode = 2
+text = "Farbe:"
+
+[node name="ColorPicker" type="ColorPickerButton" parent="RootVBox/MainHBox/ToolsPanel/ToolsScroll/ToolsVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+color = Color(0.961, 0.62, 0.043, 1)
+
+[node name="PaletteGrid" type="GridContainer" parent="RootVBox/MainHBox/ToolsPanel/ToolsScroll/ToolsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 4
+
+[node name="SizeLabel" type="Label" parent="RootVBox/MainHBox/ToolsPanel/ToolsScroll/ToolsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Größe: 6 px"
+
+[node name="SizeSlider" type="HSlider" parent="RootVBox/MainHBox/ToolsPanel/ToolsScroll/ToolsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 1.0
+max_value = 64.0
+value = 6.0
+
+[node name="FilledCheck" type="CheckBox" parent="RootVBox/MainHBox/ToolsPanel/ToolsScroll/ToolsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Formen ausfüllen"
+
+[node name="PaintCanvas" type="Control" parent="RootVBox/MainHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_pc")
+
+[node name="RightPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(275, 0)
+layout_mode = 2
+
+[node name="RightVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="LayersTitle" type="Label" parent="RootVBox/MainHBox/RightPanel/RightVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "EBENEN & TRANSPARENZ"
+
+[node name="LayerBtnRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="AddLayerButton" type="Button" parent="RootVBox/MainHBox/RightPanel/RightVBox/LayerBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "+ Ebene"
+
+[node name="UpLayerButton" type="Button" parent="RootVBox/MainHBox/RightPanel/RightVBox/LayerBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "↑"
+
+[node name="DownLayerButton" type="Button" parent="RootVBox/MainHBox/RightPanel/RightVBox/LayerBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "↓"
+
+[node name="DelLayerButton" type="Button" parent="RootVBox/MainHBox/RightPanel/RightVBox/LayerBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "✕"
+
+[node name="LayerScroll" type="ScrollContainer" parent="RootVBox/MainHBox/RightPanel/RightVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="LayerList" type="VBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightVBox/LayerScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="LayerNameLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightVBox"]
+layout_mode = 2
+text = "Name der aktiven Ebene (Enter):"
+
+[node name="LayerNameInput" type="LineEdit" parent="RootVBox/MainHBox/RightPanel/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="LayerOpacityLabel" type="Label" parent="RootVBox/MainHBox/RightPanel/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Deckkraft: 100%"
+
+[node name="LayerOpacitySlider" type="HSlider" parent="RootVBox/MainHBox/RightPanel/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.0
+max_value = 100.0
+value = 100.0
+
+[node name="SepSave" type="HSeparator" parent="RootVBox/MainHBox/RightPanel/RightVBox"]
+layout_mode = 2
+
+[node name="SaveTitle" type="Label" parent="RootVBox/MainHBox/RightPanel/RightVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "IM PROJEKT SPEICHERN"
+
+[node name="SaveTargetOption" type="OptionButton" parent="RootVBox/MainHBox/RightPanel/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="FilenameInput" type="LineEdit" parent="RootVBox/MainHBox/RightPanel/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Dateiname (z. B. muellhaufen)"
+text = "zeichnung"
+
+[node name="SavePngButton" type="Button" parent="RootVBox/MainHBox/RightPanel/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Als PNG im Projekt speichern"
+
+[node name="InfoLabel" type="Label" parent="RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = "Tipp: Mausrad zum Zoomen, mittlere Maustaste (oder Werkzeug 'Ansicht verschieben') zum Bewegen."
+
+[node name="ImportDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Bild importieren (BMP, PNG, CUR)"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.png, *.bmp, *.cur, *.jpg, *.webp ; Grafik- & Cursor-Dateien")
+use_native_dialog = true
+
+[node name="TextDialog" type="AcceptDialog" parent="."]
+unique_name_in_owner = true
+title = "Text auf Ebene schreiben"
+ok_button_text = "Text einfügen"
+
+[node name="TextVBox" type="VBoxContainer" parent="TextDialog"]
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 408.0
+offset_bottom = 120.0
+theme_override_constants/separation = 8
+
+[node name="TextLbl" type="Label" parent="TextDialog/TextVBox"]
+layout_mode = 2
+text = "Text eingeben:"
+
+[node name="TextInput" type="LineEdit" parent="TextDialog/TextVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "z. B. Kaugummiautomat"
+
+[node name="ScaleRow" type="HBoxContainer" parent="TextDialog/TextVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ScaleLbl" type="Label" parent="TextDialog/TextVBox/ScaleRow"]
+layout_mode = 2
+text = "Textgröße (Faktor):"
+
+[node name="TextScaleSpin" type="SpinBox" parent="TextDialog/TextVBox/ScaleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 1.0
+max_value = 16.0
+value = 4.0

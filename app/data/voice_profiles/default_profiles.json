@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "description": "Erweiterbare Standard-Stimmenprofile für Point&Click Adventure Schmiede (v1.0 Zuordnung, v2.0 Sprach-Generator). Neue Profile können einfach als JSON ergänzt werden.",
+  "profiles": [
+    {
+      "id": "voice_male_neutral",
+      "name": "Männlich – Neutral",
+      "category": "maennlich",
+      "description": "Klare, ruhige männliche Standardstimme für Helden oder Erzähler.",
+      "pitch_semitones": 0.0,
+      "speed": 1.0,
+      "effects": [],
+      "generator_backend": "external_or_v2_tts"
+    },
+    {
+      "id": "voice_female_neutral",
+      "name": "Weiblich – Neutral",
+      "category": "weiblich",
+      "description": "Klare, natürliche weibliche Standardstimme (z. B. für Hauptfiguren).",
+      "pitch_semitones": 0.0,
+      "speed": 1.0,
+      "effects": [],
+      "generator_backend": "external_or_v2_tts"
+    },
+    {
+      "id": "voice_alien_echo",
+      "name": "Außerirdisch – Moduliert",
+      "category": "ausserirdisch",
+      "description": "Fremdartige Stimme mit metallischem Hall und leicht verschobener Tonhöhe.",
+      "pitch_semitones": 3.5,
+      "speed": 0.95,
+      "effects": ["ring_mod", "reverb_space"],
+      "generator_backend": "external_or_v2_tts"
+    },
+    {
+      "id": "voice_horror_whisper",
+      "name": "Horror – Düster & Flüsternd",
+      "category": "horror",
+      "description": "Unheimliche, langsame Stimme für Geister, Schatten oder düstere Räume.",
+      "pitch_semitones": -4.0,
+      "speed": 0.82,
+      "effects": ["reverb_cave", "whisper_filter"],
+      "generator_backend": "external_or_v2_tts"
+    },
+    {
+      "id": "voice_fantasy_narrator",
+      "name": "Fantasy – Erzähler (Prolog/Epilog)",
+      "category": "fantasy",
+      "description": "Warme, bedeutungsvolle Märchen- und Abenteuerstimme für Prologe und Epiloge.",
+      "pitch_semitones": -1.5,
+      "speed": 0.92,
+      "effects": ["warm_eq"],
+      "generator_backend": "external_or_v2_tts"
+    },
+    {
+      "id": "voice_wizard_old",
+      "name": "Zauberer – Alt & Weise",
+      "category": "zauberer",
+      "description": "Ruhige, tiefe, leicht hallende Stimme für Zauberer oder Orakel.",
+      "pitch_semitones": -3.0,
+      "speed": 0.88,
+      "effects": ["reverb_hall"],
+      "generator_backend": "external_or_v2_tts"
+    },
+    {
+      "id": "voice_witch_cackle",
+      "name": "Hexe – Krächzend & Geheimnisvoll",
+      "category": "hexe",
+      "description": "Charakterstarke, raue Stimme für Hexen oder mystische Figuren.",
+      "pitch_semitones": 2.0,
+      "speed": 0.96,
+      "effects": ["grit_light"],
+      "generator_backend": "external_or_v2_tts"
+    },
+    {
+      "id": "voice_ultra_deep_troll",
+      "name": "Extrem Tief – Troll / Riese / Monster",
+      "category": "extrem_tief",
+      "description": "Sehr tiefe, grollende Stimme für Wächter, Trolle oder Stein-Golems.",
+      "pitch_semitones": -9.0,
+      "speed": 0.80,
+      "effects": ["bass_boost", "reverb_cave"],
+      "generator_backend": "external_or_v2_tts"
+    },
+    {
+      "id": "voice_very_high_imp",
+      "name": "Sehr Hoch – Kobold / Fee / Leuchtwesen",
+      "category": "sehr_hoch",
+      "description": "Hohe, quirlige Stimme für kleine Fantasiewesen oder magische Begleiter.",
+      "pitch_semitones": 7.5,
+      "speed": 1.15,
+      "effects": ["bright_eq"],
+      "generator_backend": "external_or_v2_tts"
+    }
+  ]
+}

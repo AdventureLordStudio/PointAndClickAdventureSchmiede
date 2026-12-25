@@ -1,0 +1,201 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ui/project_overview_panel.gd" id="1_ov"]
+
+[node name="ProjectOverviewPanel" type="ScrollContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ov")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
+
+[node name="HeaderLabel" type="Label" parent="Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Projektverwaltung & Grundeinstellungen"
+
+[node name="StatsLabel" type="Label" parent="Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "Kapitel: 0 | Räume: 0 | Figuren: 0"
+autowrap_mode = 2
+
+[node name="PathLabel" type="Label" parent="Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = "Projektordner:"
+autowrap_mode = 3
+
+[node name="GeneralCard" type="PanelContainer" parent="Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="GeneralVBox" type="VBoxContainer" parent="Margin/VBox/GeneralCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SectionTitle" type="Label" parent="Margin/VBox/GeneralCard/GeneralVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "1. Allgemeine Angaben"
+
+[node name="TitleLbl" type="Label" parent="Margin/VBox/GeneralCard/GeneralVBox"]
+layout_mode = 2
+text = "Name des Adventures:"
+
+[node name="TitleInput" type="LineEdit" parent="Margin/VBox/GeneralCard/GeneralVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="AuthorLbl" type="Label" parent="Margin/VBox/GeneralCard/GeneralVBox"]
+layout_mode = 2
+text = "Autor / Ersteller:"
+
+[node name="AuthorInput" type="LineEdit" parent="Margin/VBox/GeneralCard/GeneralVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="DescLbl" type="Label" parent="Margin/VBox/GeneralCard/GeneralVBox"]
+layout_mode = 2
+text = "Kurzbeschreibung / Notizen:"
+
+[node name="DescInput" type="TextEdit" parent="Margin/VBox/GeneralCard/GeneralVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 84)
+layout_mode = 2
+wrap_mode = 1
+
+[node name="ArtLbl" type="Label" parent="Margin/VBox/GeneralCard/GeneralVBox"]
+layout_mode = 2
+text = "Zeichenstil:"
+
+[node name="ArtStyleOption" type="OptionButton" parent="Margin/VBox/GeneralCard/GeneralVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="DisplayCard" type="PanelContainer" parent="Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="DisplayVBox" type="VBoxContainer" parent="Margin/VBox/DisplayCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="DisplayTitle" type="Label" parent="Margin/VBox/DisplayCard/DisplayVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "2. Auflösung & Darstellung (inkl. 4:3-Schutz)"
+
+[node name="ResLbl" type="Label" parent="Margin/VBox/DisplayCard/DisplayVBox"]
+layout_mode = 2
+text = "Zielauflösung des Spiels:"
+
+[node name="ResolutionOption" type="OptionButton" parent="Margin/VBox/DisplayCard/DisplayVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="AspectLbl" type="Label" parent="Margin/VBox/DisplayCard/DisplayVBox"]
+layout_mode = 2
+text = "Anpassung älterer 4:3-Grafiken (z. B. 1024×768 BMP):"
+
+[node name="AspectOption" type="OptionButton" parent="Margin/VBox/DisplayCard/DisplayVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="FullscreenCheck" type="CheckBox" parent="Margin/VBox/DisplayCard/DisplayVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Spiel standardmäßig im Vollbildmodus starten"
+
+[node name="AudioTestCard" type="PanelContainer" parent="Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="AudioTestVBox" type="VBoxContainer" parent="Margin/VBox/AudioTestCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="AudioTestTitle" type="Label" parent="Margin/VBox/AudioTestCard/AudioTestVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "3. Sprachausgabe, Testmodus & Spielstände"
+
+[node name="VoiceEnabledCheck" type="CheckBox" parent="Margin/VBox/AudioTestCard/AudioTestVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Sprachausgabe im Spiel verwenden (kann jederzeit später aktiviert werden)"
+
+[node name="SyncVoiceCheck" type="CheckBox" parent="Margin/VBox/AudioTestCard/AudioTestVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Text-Anzeigedauer automatisch an die Sprachdatei anpassen"
+
+[node name="DurRow" type="HBoxContainer" parent="Margin/VBox/AudioTestCard/AudioTestVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="DurLbl" type="Label" parent="Margin/VBox/AudioTestCard/AudioTestVBox/DurRow"]
+layout_mode = 2
+text = "Standard-Anzeigedauer für Text ohne Sprache (Sekunden):"
+
+[node name="TextDurationSpin" type="SpinBox" parent="Margin/VBox/AudioTestCard/AudioTestVBox/DurRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 1.0
+max_value = 20.0
+step = 0.5
+value = 3.5
+
+[node name="AutoSaveRoomCheck" type="CheckBox" parent="Margin/VBox/AudioTestCard/AudioTestVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Testmodus: Bei jedem Raumwechsel automatisch einen Schnellspeicherpunkt anlegen"
+
+[node name="AutoSaveEventCheck" type="CheckBox" parent="Margin/VBox/AudioTestCard/AudioTestVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Testmodus: Bei wichtigen Ereignissen & Rätseln automatisch zwischenspeichern"
+
+[node name="SlotRow" type="HBoxContainer" parent="Margin/VBox/AudioTestCard/AudioTestVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SlotLbl" type="Label" parent="Margin/VBox/AudioTestCard/AudioTestVBox/SlotRow"]
+layout_mode = 2
+text = "Anzahl regulärer Spieler-Speicherplätze:"
+
+[node name="SaveSlotsSpin" type="SpinBox" parent="Margin/VBox/AudioTestCard/AudioTestVBox/SlotRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 1.0
+max_value = 99.0
+value = 12.0
+
+[node name="ActionRow" type="HBoxContainer" parent="Margin/VBox"]
+layout_mode = 2
+
+[node name="SaveButton" type="Button" parent="Margin/VBox/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 44)
+layout_mode = 2
+text = "Änderungen jetzt speichern"

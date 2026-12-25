@@ -1,0 +1,95 @@
+class_name AppConstants
+extends RefCounted
+
+const APP_TITLE := "Point&Click Adventure Schmiede 1.0"
+const APP_VERSION := "1.0.0"
+const SCHEMA_VERSION := 1
+const PROJECT_FILENAME := "project.pnc.json"
+const DEFAULT_SAVE_SLOTS := 12
+
+const SUPPORTED_RESOLUTIONS := [
+	{"id": "1024x768", "label": "1024 × 768 (4:3 Klassik – ideal für vorhandene BMPs)", "width": 1024, "height": 768},
+	{"id": "1280x720", "label": "1280 × 720 (HD – 16:9)", "width": 1280, "height": 720},
+	{"id": "1920x1080", "label": "1920 × 1080 (Full HD – Empfohlen)", "width": 1920, "height": 1080},
+	{"id": "2560x1440", "label": "2560 × 1440 (QHD / 2K – 16:9)", "width": 2560, "height": 1440},
+	{"id": "3840x2160", "label": "3840 × 2160 (4K UHD – 16:9)", "width": 3840, "height": 2160},
+]
+
+const ASPECT_MODES := [
+	{
+		"id": "keep_with_bars",
+		"label": "Seitenverhältnis beibehalten mit Rändern (Empfohlen für 4:3 / 1024×768)",
+	},
+	{
+		"id": "fit_proportional",
+		"label": "Proportional einpassen (ohne Verzerrung)",
+	},
+	{
+		"id": "expand_canvas",
+		"label": "Sichtbereich erweitern (kein Rand, keine Verzerrung)",
+	},
+]
+
+const ART_STYLES := [
+	{"id": "cartoon", "label": "Normal gezeichnet / Cartoon"},
+	{"id": "pixel", "label": "Pixelgrafik (scharfe Kanten)"},
+	{"id": "mixed", "label": "Gemischt (Cartoon & Pixelgrafik)"},
+]
+
+const PROJECT_SUBDIRS := [
+	"chapters",
+	"rooms",
+	"items",
+	"characters",
+	"dialogs",
+	"events",
+	"puzzles",
+	"cutscenes",
+	"variables",
+	"audio",
+	"audio/sfx",
+	"audio/ambience",
+	"audio/music",
+	"audio/voice",
+	"assets",
+	"assets/backgrounds",
+	"assets/objects",
+	"assets/characters",
+	"assets/cursors",
+	"assets/ui",
+	"saves",
+	"saves/slots",
+	"saves/test_snapshots",
+	"ui_styles",
+]
+
+const WORKSPACE_SECTIONS := [
+	{"id": "project", "title": "Projektverwaltung", "stage": 1, "ready": true, "summary": "Grundeinstellungen, Auflösung, 4:3-Anpassung, Testmodus-Auto-Speichern und Sprachausgabe-Option."},
+	{"id": "chapters", "title": "Kapitelverwaltung", "stage": 8, "ready": true, "summary": "Kapitel mit eigenem Prolog, Raumliste und eigenem Epilog verwalten."},
+	{"id": "rooms", "title": "Szenen- & Raumeditor", "stage": 2, "ready": true, "summary": "Hintergründe (BMP/PNG), Hintergrund-Varianten (4b/4c/5b), Möbel, Vordergründe, Transparenz, Tooltips, Hotspots und Laufbereiche."},
+	{"id": "paint", "title": "Grafik- & Zeicheneditor", "stage": 2, "ready": true, "summary": "Einfacher Paint-Editor mit Ebenen, Transparenz, Stift, Pinsel, Radierer, Füllen, Formen, Text, Zoom und Rückgängig."},
+	{"id": "characters", "title": "Figuren & Animationen", "stage": 3, "ready": true, "summary": "Spielfiguren und NPCs aus Einzelbildern zusammenstellen, Laufrichtungen (vorne/hinten/links/rechts) und Textfarben."},
+	{"id": "items", "title": "Gegenstände & Inventar", "stage": 4, "ready": true, "summary": "Verbrauchbare/wiederverwendbare Gegenstände, Verlieren & Wiederfinden, Dunkelheit und aufladbare Lichtquellen."},
+	{"id": "dialogs", "title": "Dialogeditor", "stage": 5, "ready": true, "summary": "Grafische Dialoge mit Sprecherfarben, Blickrichtungen, Textposition, Wiederholungsmodus und optionaler Sprachdatei."},
+	{"id": "events", "title": "Ereignisse & Bedingungen", "stage": 5, "ready": true, "summary": "Einfache Wenn-Dann-Regeln (UND/ODER) komplett ohne Programmierung und zentrale Aktionssperre."},
+	{"id": "puzzles", "title": "Rätselleditor", "stage": 6, "ready": true, "summary": "Reihenfolge-Rätsel (z. B. Säulen inkl. Regelkonflikt-Warnung) und Sockel-/Kristallrätsel mit Fixierung."},
+	{"id": "cutscenes", "title": "Zwischensequenzen", "stage": 7, "ready": true, "summary": "Einfache Schritt-Zeitleiste für Bewegungen, Dialoge, Ausblenden, Gegenstandsverlust und Soundeffekte."},
+	{"id": "ui_style", "title": "Spiel-Design & Inventar", "stage": 9, "ready": true, "summary": "Mehrere Inventar- & Aktionsleisten-Schablonen (Farben, Rahmen, 6–16 Fächer + Pfeile) und eigene .cur-Mauszeiger."},
+	{"id": "audio", "title": "Audio & Stimmen", "stage": 9, "ready": true, "summary": "Titel-/Prolog-Musik, Lautstärkeregler (Musik/Dialog/Geräusche), Geräuschbibliothek & erweiterbare Stimmenprofile."},
+	{"id": "testing", "title": "Testmodus & Spielstände", "stage": 8, "ready": true, "summary": "Direktstart in jedes Kapitel/jeden Raum, Schnellspeichern an jeder Stelle, Auto-Save pro Szene und 12 Spielstände."},
+	{"id": "export", "title": "Einstellungen & Export", "stage": 9, "ready": true, "summary": "Fenster-/Vollbildmodus und Export als eigenständiges Windows-Spiel (ohne Adventure Schmiede spielbar)."},
+]
+
+
+static func get_resolution_by_id(res_id: String) -> Dictionary:
+	for entry in SUPPORTED_RESOLUTIONS:
+		if entry["id"] == res_id:
+			return entry
+	return SUPPORTED_RESOLUTIONS[2]
+
+
+static func get_default_projects_root() -> String:
+	var docs := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+	if docs.is_empty():
+		return ProjectSettings.globalize_path("user://Adventures")
+	return docs.path_join("AdventureSchmiede_Projekte")

@@ -1,0 +1,190 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ui/new_project_dialog.gd" id="1_dlg"]
+
+[node name="NewProjectDialog" type="Window"]
+title = "Neues Adventure erstellen"
+initial_position = 2
+size = Vector2i(720, 680)
+visible = false
+transient = true
+min_size = Vector2i(580, 480)
+script = ExtResource("1_dlg")
+
+[node name="BgPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="OuterMargin" type="MarginContainer" parent="BgPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 18
+
+[node name="RootVBox" type="VBoxContainer" parent="BgPanel/OuterMargin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ContentScroll" type="ScrollContainer" parent="BgPanel/OuterMargin/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="VBox" type="VBoxContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="IntroLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+layout_mode = 2
+text = "Gib einfach Name, Speicherort und gewünschte Darstellung an. Alles lässt sich später jederzeit ändern."
+autowrap_mode = 2
+
+[node name="TitleLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+layout_mode = 2
+text = "Name deines Adventures:"
+
+[node name="TitleInput" type="LineEdit" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "z. B. Flucht aus der finsteren Höhle"
+
+[node name="AuthorLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+layout_mode = 2
+text = "Autor / Ersteller (optional):"
+
+[node name="AuthorInput" type="LineEdit" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Dein Name oder Studio-Name"
+
+[node name="DirLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+layout_mode = 2
+text = "Übergeordneter Speicherordner:"
+
+[node name="DirRow" type="HBoxContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BaseDirInput" type="LineEdit" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/DirRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BrowseButton" type="Button" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/DirRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Ordner wählen …"
+
+[node name="FolderPreviewLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+text = "Projektordner:"
+autowrap_mode = 3
+
+[node name="ResLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+layout_mode = 2
+text = "Spielauflösung:"
+
+[node name="ResolutionOption" type="OptionButton" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="AspectLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+layout_mode = 2
+text = "Darstellung & Schutz für 4:3-Bilder (z. B. 1024×768):"
+
+[node name="AspectOption" type="OptionButton" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ArtLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+layout_mode = 2
+text = "Bevorzugter Zeichenstil:"
+
+[node name="ArtStyleOption" type="OptionButton" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ExtraOptionsCard" type="PanelContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ExtraMargin" type="MarginContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/ExtraOptionsCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="ExtraVBox" type="VBoxContainer" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/ExtraOptionsCard/ExtraMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ExtraTitle" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/ExtraOptionsCard/ExtraMargin/ExtraVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+theme_override_font_sizes/font_size = 15
+text = "Zusätzliche Optionen"
+
+[node name="VoiceLaterCheck" type="CheckBox" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/ExtraOptionsCard/ExtraMargin/ExtraVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Erstmal ohne Sprachausgabe starten (Sprachdateien später hinzufügen)"
+
+[node name="SampleCheck" type="CheckBox" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/ExtraOptionsCard/ExtraMargin/ExtraVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Beispiel-Adventure anlegen: „Flucht aus der finsteren Höhle“ (Escape-Raum, 3 Räume)"
+
+[node name="SampleInfoLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox/ContentScroll/VBox/ExtraOptionsCard/ExtraMargin/ExtraVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = "Eigenes kleines Escape-Beispiel (rechtefrei): Spielfigur Lukas sitzt in einer dunklen Höhle mit einem flackernden Feuerzeug, sucht brennbares Höhlenöl für die Wandfackel und findet mit der brennenden Fackel den Ausgang."
+autowrap_mode = 2
+
+[node name="ErrorLabel" type="Label" parent="BgPanel/OuterMargin/RootVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.973, 0.443, 0.443, 1)
+autowrap_mode = 2
+
+[node name="FooterSep" type="HSeparator" parent="BgPanel/OuterMargin/RootVBox"]
+layout_mode = 2
+
+[node name="ButtonBar" type="HBoxContainer" parent="BgPanel/OuterMargin/RootVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Spacer" type="Control" parent="BgPanel/OuterMargin/RootVBox/ButtonBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CancelButton" type="Button" parent="BgPanel/OuterMargin/RootVBox/ButtonBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 42)
+layout_mode = 2
+text = "Abbrechen"
+
+[node name="CreateButton" type="Button" parent="BgPanel/OuterMargin/RootVBox/ButtonBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(210, 42)
+layout_mode = 2
+text = "✓ Adventure anlegen"
+
+[node name="DirDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Speicherordner wählen"
+file_mode = 2
+access = 2
+use_native_dialog = true

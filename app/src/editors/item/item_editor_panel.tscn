@@ -1,0 +1,489 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/editors/item/item_editor_panel.gd" id="1_ie"]
+
+[node name="ItemEditorPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ie")
+
+[node name="RootVBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 6
+
+[node name="TopBar" type="PanelContainer" parent="RootVBox"]
+layout_mode = 2
+
+[node name="TopHBox" type="HBoxContainer" parent="RootVBox/TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLbl" type="Label" parent="RootVBox/TopBar/TopHBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Gegenstände & Inventar-Editor"
+
+[node name="Spacer" type="Control" parent="RootVBox/TopBar/TopHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SaveItemsButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Gegenstände speichern (Strg+S)"
+
+[node name="MainHBox" type="HBoxContainer" parent="RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="LeftPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+
+[node name="LeftVBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ItemsHeader" type="Label" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "GEGENSTÄNDE"
+
+[node name="ItemBtnRow" type="HBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="AddItemButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/ItemBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "+ Neuer Gegenstand"
+
+[node name="DelItemButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/ItemBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Löschen"
+
+[node name="ItemScroll" type="ScrollContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ItemListBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/ItemScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="SepC" type="HSeparator" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+
+[node name="ComboHeader" type="Label" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "KOMBINATIONSREZEPTE"
+
+[node name="ComboScroll" type="ScrollContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
+custom_minimum_size = Vector2(0, 140)
+layout_mode = 2
+
+[node name="ComboListBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/ComboScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="RightContainer" type="Control" parent="RootVBox/MainHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="EmptyLabel" type="Label" parent="RootVBox/MainHBox/RightContainer"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -24.0
+offset_right = 220.0
+offset_bottom = 24.0
+text = "Klicke links auf „+ Neuer Gegenstand“, um Münzen, Schlüssel, Lichtquellen oder Rätselobjekte anzulegen."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="PropsScroll" type="ScrollContainer" parent="RootVBox/MainHBox/RightContainer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PropsMargin" type="MarginContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="PropsVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 14
+
+[node name="BasicCard" type="PanelContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox"]
+layout_mode = 2
+
+[node name="BasicVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/BasicCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="H1" type="Label" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/BasicCard/BasicVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "1. NAME, BESCHREIBUNG & GRAFIKEN"
+
+[node name="NameInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/BasicCard/BasicVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Name (z. B. Alter Schlüssel, Goldmünze, Magischer Leuchtkäfer)"
+
+[node name="DescInput" type="TextEdit" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/BasicCard/BasicVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+placeholder_text = "Beschreibung beim Anschauen im Inventar …"
+wrap_mode = 1
+
+[node name="IconRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/BasicCard/BasicVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="IconPreview" type="TextureRect" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/BasicCard/BasicVBox/IconRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="IconPathLabel" type="Label" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/BasicCard/BasicVBox/IconRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "(kein Symbol gewählt)"
+
+[node name="PickIconButton" type="Button" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/BasicCard/BasicVBox/IconRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Inventarsymbol wählen …"
+
+[node name="SceneImgRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/BasicCard/BasicVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SceneImgLabel" type="Label" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/BasicCard/BasicVBox/SceneImgRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "(kein Raumbild gewählt)"
+
+[node name="PickSceneImgButton" type="Button" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/BasicCard/BasicVBox/SceneImgRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Bild im Raum wählen …"
+
+[node name="LocCard" type="PanelContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox"]
+layout_mode = 2
+
+[node name="LocVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/LocCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="H2" type="Label" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/LocCard/LocVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "2. FUNDORT, ANFANGSZUSTAND & SICHTBARKEIT"
+
+[node name="StateOption" type="OptionButton" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/LocCard/LocVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RoomOption" type="OptionButton" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/LocCard/LocVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="PosRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/LocCard/LocVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PX" type="Label" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/LocCard/LocVBox/PosRow"]
+layout_mode = 2
+text = "Position X:"
+
+[node name="PosXSpin" type="SpinBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/LocCard/LocVBox/PosRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 4000.0
+
+[node name="PY" type="Label" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/LocCard/LocVBox/PosRow"]
+layout_mode = 2
+text = "Y:"
+
+[node name="PosYSpin" type="SpinBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/LocCard/LocVBox/PosRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 4000.0
+
+[node name="HiddenCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/LocCard/LocVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Zu Beginn versteckt (erst nach Untersuchen / Licht sichtbar)"
+
+[node name="RevealFlagInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/LocCard/LocVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Optional: Benötigter Zustand/Flag zum Aufdecken (z. B. muellhaufen_untersucht)"
+
+[node name="LightNeedRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/LocCard/LocVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LNLbl" type="Label" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/LocCard/LocVBox/LightNeedRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Mindest-Lichtstärke zum Finden (0 = auch ohne Licht sichtbar):"
+
+[node name="RevealLightSpin" type="SpinBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/LocCard/LocVBox/LightNeedRow"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 10.0
+
+[node name="RulesCard" type="PanelContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox"]
+layout_mode = 2
+
+[node name="RulesVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/RulesCard"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="H3" type="Label" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/RulesCard/RulesVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "3. VERBRAUCHS-, VERLUST- & ÜBERGABEREGELN"
+
+[node name="ReusableCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/RulesCard/RulesVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Darf mehrfach verwendet werden (z. B. Schlüssel)"
+
+[node name="ConsumeCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/RulesCard/RulesVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Verschwindet nach erfolgreicher Benutzung aus dem Inventar (z. B. Münze)"
+
+[node name="KeepCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/RulesCard/RulesVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Bleibt dauerhaft im Inventar (wird niemals verbraucht)"
+
+[node name="CanCombineCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/RulesCard/RulesVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Kann mit anderen Gegenständen kombiniert werden"
+
+[node name="CanGiveCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/RulesCard/RulesVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Kann einem NPC übergeben werden"
+
+[node name="CanLoseCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/RulesCard/RulesVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Kann verloren werden (z. B. in einer Zwischensequenz)"
+
+[node name="RecoverableCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/RulesCard/RulesVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Nach Verlust im jeweiligen Raum wieder auffindbar (nicht gelöscht)"
+
+[node name="SpecialCard" type="PanelContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox"]
+layout_mode = 2
+
+[node name="SpecialVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/SpecialCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="H4" type="Label" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/SpecialCard/SpecialVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "4. BESONDERE EIGENSCHAFTEN (LICHT, WÄRME, AUFLADBARE LADUNG)"
+
+[node name="EmitsLightCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/SpecialCard/SpecialVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Spendet Licht (z. B. Taschenlampe, Fackel, magischer Leuchtkäfer)"
+
+[node name="LStrRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/SpecialCard/SpecialVBox"]
+layout_mode = 2
+
+[node name="LStrLbl" type="Label" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/SpecialCard/SpecialVBox/LStrRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Lichtstärke (0–10):"
+
+[node name="LightStrengthSpin" type="SpinBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/SpecialCard/SpecialVBox/LStrRow"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 10.0
+
+[node name="EmitsHeatCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/SpecialCard/SpecialVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Spendet Wärme"
+
+[node name="LimitedChargeCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/SpecialCard/SpecialVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Begrenzte Ladung / Leuchtdauer"
+
+[node name="ChargeRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/SpecialCard/SpecialVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CLbl" type="Label" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/SpecialCard/SpecialVBox/ChargeRow"]
+layout_mode = 2
+text = "Start-Ladung:"
+
+[node name="ChargeSpin" type="SpinBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/SpecialCard/SpecialVBox/ChargeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1000.0
+
+[node name="MCLbl" type="Label" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/SpecialCard/SpecialVBox/ChargeRow"]
+layout_mode = 2
+text = "Max. Ladung:"
+
+[node name="MaxChargeSpin" type="SpinBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/SpecialCard/SpecialVBox/ChargeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 1.0
+max_value = 1000.0
+value = 100.0
+
+[node name="RechargeableCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/SpecialCard/SpecialVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Aufladbar (z. B. durch Sonnenlicht oder magische Quelle)"
+
+[node name="RechargeCondInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/SpecialCard/SpecialVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Benötigte Aufladebedingung (z. B. sonnenlicht)"
+
+[node name="ActiveDefaultCheck" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/SpecialCard/SpecialVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Standardmäßig eingeschaltet / aktiv"
+
+[node name="ComboCard" type="PanelContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox"]
+layout_mode = 2
+
+[node name="ComboVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/ComboCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="H5" type="Label" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/ComboCard/ComboVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "5. NEUE GEGENSTANDS-KOMBINATION ANLEGEN"
+
+[node name="ComboRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/ComboCard/ComboVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ComboAOption" type="OptionButton" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/ComboCard/ComboVBox/ComboRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PlusLbl" type="Label" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/ComboCard/ComboVBox/ComboRow"]
+layout_mode = 2
+text = "+"
+
+[node name="ComboBOption" type="OptionButton" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/ComboCard/ComboVBox/ComboRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="EqLbl" type="Label" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/ComboCard/ComboVBox/ComboRow"]
+layout_mode = 2
+text = "→"
+
+[node name="ComboResOption" type="OptionButton" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/ComboCard/ComboVBox/ComboRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ConsumeRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/ComboCard/ComboVBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="ComboConsumeA" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/ComboCard/ComboVBox/ConsumeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Gegenstand 1 verbrauchen"
+
+[node name="ComboConsumeB" type="CheckBox" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/ComboCard/ComboVBox/ConsumeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Gegenstand 2 verbrauchen"
+
+[node name="ComboTextInput" type="LineEdit" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/ComboCard/ComboVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Text bei Erfolg (z. B. Ich habe eine Fackel gebastelt!)"
+
+[node name="AddComboButton" type="Button" parent="RootVBox/MainHBox/RightContainer/PropsScroll/PropsMargin/PropsVBox/ComboCard/ComboVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Kombination speichern"
+
+[node name="FeedbackLabel" type="Label" parent="RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = "Tipp: Alle Verbrauchs-, Verlust- und Lichteigenschaften lassen sich pro Gegenstand per Mausklick einstellen."
+
+[node name="ImageDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Grafik für Gegenstand wählen (BMP/PNG)"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.png, *.bmp, *.webp ; Grafik-Dateien")
+use_native_dialog = true

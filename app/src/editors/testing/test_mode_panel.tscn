@@ -1,0 +1,288 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/editors/testing/test_mode_panel.gd" id="1_test"]
+[ext_resource type="Script" path="res://src/runtime/adventure_stage_view.gd" id="2_stage"]
+
+[node name="TestModePanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_test")
+
+[node name="RootMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="Columns" type="HBoxContainer" parent="RootMargin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="LeftScroll" type="ScrollContainer" parent="RootMargin/Columns"]
+custom_minimum_size = Vector2(335, 0)
+layout_mode = 2
+
+[node name="LeftVBox" type="VBoxContainer" parent="RootMargin/Columns/LeftScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="StartCard" type="PanelContainer" parent="RootMargin/Columns/LeftScroll/LeftVBox"]
+layout_mode = 2
+
+[node name="StartVBox" type="VBoxContainer" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Testmodus – Direktstart"
+
+[node name="ChapLbl" type="Label" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox"]
+layout_mode = 2
+text = "Kapitel direkt starten:"
+
+[node name="TestChapterOption" type="OptionButton" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RoomLbl" type="Label" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox"]
+layout_mode = 2
+text = "Bestimmten Raum direkt öffnen:"
+
+[node name="TestRoomOption" type="OptionButton" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SkipPrologCheck" type="CheckBox" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Prolog überspringen"
+
+[node name="SkipEpilogCheck" type="CheckBox" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Epilog überspringen"
+
+[node name="AutoSaveCheck" type="CheckBox" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Auto-Save bei jedem Raumwechsel / Ereignis"
+
+[node name="InvLbl" type="Label" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox"]
+layout_mode = 2
+text = "Vorbereitetes Test-Inventar (optional):"
+
+[node name="StartInventoryBox" type="VBoxContainer" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="StartBtns" type="HBoxContainer" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="StartTestButton" type="Button" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox/StartBtns"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "▶ Test starten"
+
+[node name="StopTestButton" type="Button" parent="RootMargin/Columns/LeftScroll/LeftVBox/StartCard/StartVBox/StartBtns"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "■ Stopp"
+
+[node name="SnapCard" type="PanelContainer" parent="RootMargin/Columns/LeftScroll/LeftVBox"]
+layout_mode = 2
+
+[node name="SnapVBox" type="VBoxContainer" parent="RootMargin/Columns/LeftScroll/LeftVBox/SnapCard"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="SnapTitle" type="Label" parent="RootMargin/Columns/LeftScroll/LeftVBox/SnapCard/SnapVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Test-Schnellspeicher & Auto-Saves"
+
+[node name="SnapshotLabelEdit" type="LineEdit" parent="RootMargin/Columns/LeftScroll/LeftVBox/SnapCard/SnapVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Name (z. B. Vor Kristallrätsel)"
+
+[node name="QuickSaveButton" type="Button" parent="RootMargin/Columns/LeftScroll/LeftVBox/SnapCard/SnapVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "📸 Jetzt Schnellspeichern (jederzeit)"
+
+[node name="SnapshotList" type="ItemList" parent="RootMargin/Columns/LeftScroll/LeftVBox/SnapCard/SnapVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+
+[node name="SnapBtns" type="HBoxContainer" parent="RootMargin/Columns/LeftScroll/LeftVBox/SnapCard/SnapVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="LoadSnapshotButton" type="Button" parent="RootMargin/Columns/LeftScroll/LeftVBox/SnapCard/SnapVBox/SnapBtns"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Snapshot laden"
+
+[node name="DeleteSnapshotButton" type="Button" parent="RootMargin/Columns/LeftScroll/LeftVBox/SnapCard/SnapVBox/SnapBtns"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Löschen"
+
+[node name="SlotsCard" type="PanelContainer" parent="RootMargin/Columns/LeftScroll/LeftVBox"]
+layout_mode = 2
+
+[node name="SlotsVBox" type="VBoxContainer" parent="RootMargin/Columns/LeftScroll/LeftVBox/SlotsCard"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="SlotsTitle" type="Label" parent="RootMargin/Columns/LeftScroll/LeftVBox/SlotsCard/SlotsVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "12 Spieler-Speicherplätze"
+
+[node name="SaveSlotList" type="ItemList" parent="RootMargin/Columns/LeftScroll/LeftVBox/SlotsCard/SlotsVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 140)
+layout_mode = 2
+
+[node name="SlotBtns" type="HBoxContainer" parent="RootMargin/Columns/LeftScroll/LeftVBox/SlotsCard/SlotsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="SaveSlotButton" type="Button" parent="RootMargin/Columns/LeftScroll/LeftVBox/SlotsCard/SlotsVBox/SlotBtns"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "In Platz speichern"
+
+[node name="LoadSlotButton" type="Button" parent="RootMargin/Columns/LeftScroll/LeftVBox/SlotsCard/SlotsVBox/SlotBtns"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Platz laden"
+
+[node name="RightVBox" type="VBoxContainer" parent="RootMargin/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="StatusRow" type="HBoxContainer" parent="RootMargin/Columns/RightVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PhaseStatusLabel" type="Label" parent="RootMargin/Columns/RightVBox/StatusRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Testmodus inaktiv"
+
+[node name="LockStatusLabel" type="Label" parent="RootMargin/Columns/RightVBox/StatusRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "🔓 Steuerung frei"
+
+[node name="AdventureStageView" type="Control" parent="RootMargin/Columns/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_stage")
+
+[node name="VerbBar" type="HBoxContainer" parent="RootMargin/Columns/RightVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="VerbWalkButton" type="Button" parent="RootMargin/Columns/RightVBox/VerbBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Gehen"
+
+[node name="VerbLookButton" type="Button" parent="RootMargin/Columns/RightVBox/VerbBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Schauen"
+
+[node name="VerbTakeButton" type="Button" parent="RootMargin/Columns/RightVBox/VerbBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Nehmen"
+
+[node name="VerbUseButton" type="Button" parent="RootMargin/Columns/RightVBox/VerbBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Benutzen"
+
+[node name="VerbTalkButton" type="Button" parent="RootMargin/Columns/RightVBox/VerbBar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Reden"
+
+[node name="VSep" type="VSeparator" parent="RootMargin/Columns/RightVBox/VerbBar"]
+layout_mode = 2
+
+[node name="NextDialogButton" type="Button" parent="RootMargin/Columns/RightVBox/VerbBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Dialog weiter ▶"
+
+[node name="TriggerEpilogButton" type="Button" parent="RootMargin/Columns/RightVBox/VerbBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Kapitel-Epilog testen"
+
+[node name="BottomRow" type="HBoxContainer" parent="RootMargin/Columns/RightVBox"]
+custom_minimum_size = Vector2(0, 108)
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="InvVBox" type="VBoxContainer" parent="RootMargin/Columns/RightVBox/BottomRow"]
+custom_minimum_size = Vector2(240, 0)
+layout_mode = 2
+
+[node name="InvHeader" type="Label" parent="RootMargin/Columns/RightVBox/BottomRow/InvVBox"]
+layout_mode = 2
+text = "Live-Inventar:"
+
+[node name="LiveInventoryList" type="ItemList" parent="RootMargin/Columns/RightVBox/BottomRow/InvVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="LogVBox" type="VBoxContainer" parent="RootMargin/Columns/RightVBox/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LogHeader" type="Label" parent="RootMargin/Columns/RightVBox/BottomRow/LogVBox"]
+layout_mode = 2
+text = "Test-Protokoll:"
+
+[node name="EventLogLabel" type="RichTextLabel" parent="RootMargin/Columns/RightVBox/BottomRow/LogVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+scroll_following = true

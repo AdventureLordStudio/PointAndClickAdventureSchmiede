@@ -1,0 +1,517 @@
+class_name AdventureSession
+extends RefCounted
+
+## Vollständige Laufzeit-Sitzung für Testmodus & eigenständigen Player (Stufe 8 & 9).
+## Verbindet Kapitelablauf (Prolog → Adventure → Epilog → nächstes Kapitel),
+## A*-Bewegung, Inventar, Dialoge, Ereignisse, Rätsel, Zwischensequenzen,
+## 12 Spieler-Speicherplätze sowie Testmodus-Schnellspeichern & Auto-Save.
+
+signal state_changed()
+signal room_entered(room_id: String, restore_payload: Dictionary)
+signal phase_changed(new_phase: String, chapter_id: String)
+signal snapshot_created(info: Dictionary)
+signal log_event(message: String)
+signal game_completed()
+
+var is_active: bool = false
+var is_test_mode: bool = false
+var phase: String = "idle" # "idle", "prolog", "gameplay", "epilog", "game_completed"
+var bundle: Dictionary = {}
+var save_data: Dictionary = {}
+var save_root_dir: String = ""
+var active_room_restore: Dictionary = {}
+
+var lock_manager: Node = null
+var navigation: RoomNavigation = RoomNavigation.new()
+var mover: CharacterMover = CharacterMover.new()
+var dialog_runner: DialogRunner = DialogRunner.new()
+var interaction_engine: InteractionEngine = InteractionEngine.new()
+var cutscene_runner: CutsceneRunner = CutsceneRunner.new()
+
+var auto_save_on_room_change: bool = false
+var auto_save_on_major_event: bool = false
+var max_auto_snapshots: int = 50
+var skip_prolog_in_test: bool = false
+var skip_epilog_in_test: bool = false
+var event_log: Array[String] = []
+var _last_auto_snapshot_path: String = ""
+
+
+func start_normal_game(
+	project_bundle: Dictionary,
+	p_lock_manager: Node = null,
+	p_save_root_dir: String = ""
+) -> Dictionary:
+	return _start_session(project_bundle, {}, false, p_lock_manager, p_save_root_dir)
+
+
+func start_test_session(
+	project_bundle: Dictionary,
+	options: Dictionary = {},
+	p_lock_manager: Node = null,
+	p_save_root_dir: String = ""
+) -> Dictionary:
+	return _start_session(project_bundle, options, true, p_lock_manager, p_save_root_dir)
+
+
+func stop_session() -> void:
+	_abort_running_actions()
+	is_active = false
+	phase = "idle"
+	state_changed.emit()
+
+
+func _start_session(
+	project_bundle: Dictionary,
+	options: Dictionary,
+	test_mode: bool,
+	p_lock_manager: Node,
+	p_save_root_dir: String
+) -> Dictionary:
+	_abort_running_actions()
+	bundle = project_bundle
+	lock_manager = p_lock_manager
+	is_test_mode = test_mode
+	save_root_dir = p_save_root_dir if not p_save_root_dir.is_empty() else str(bundle.get("project_dir", ""))
+	event_log.clear()
+
+	var test_cfg: Dictionary = bundle.get("config", {}).get("test_mode_settings", {})
+	auto_save_on_room_change = bool(options.get("auto_save_on_room_change", test_cfg.get("auto_save_on_room_change", true))) if test_mode else false
+	auto_save_on_major_event = bool(options.get("auto_save_on_major_event", test_cfg.get("auto_save_on_major_event", true))) if test_mode else false
+	max_auto_snapshots = int(test_cfg.get("max_auto_snapshots", 50))
+	skip_prolog_in_test = bool(options.get("skip_prolog", true)) if test_mode else false
+	skip_epilog_in_test = bool(options.get("skip_epilog", false)) if test_mode else false
+
+	var chapter: Dictionary
+	var req_chap := str(options.get("chapter_id", "")).strip_edges()
+	if not req_chap.is_empty():
+		chapter = ChapterDocument.find_chapter(bundle, req_chap)
+	if chapter.is_empty():
+		chapter = ChapterDocument.get_start_chapter(bundle)
+	if chapter.is_empty():
+		return {"ok": false, "error": "Kein Kapitel im Projekt vorhanden."}
+
+	var chap_id := str(chapter["id"])
+	var req_room := str(options.get("room_id", "")).strip_edges()
+	var target_room := req_room if (not req_room.is_empty() and bundle.get("rooms", {}).has(req_room)) else ChapterDocument.resolve_chapter_start_room(bundle, chapter)
+	if target_room.is_empty():
+		return {"ok": false, "error": "Kein gültiger Startraum im Projekt vorhanden."}
+
+	save_data = StateSchema.create_empty_save(
+		"test_manual" if test_mode else "player_slot",
+		chap_id,
+		target_room,
+		"Teststart" if test_mode else "Neues Spiel",
+		0 if test_mode else 1
+	)
+	save_data["player"]["character_id"] = _find_playable_character_id()
+	InventoryService.initialize_runtime_item_states(bundle, save_data)
+
+	# Optionales Start-Inventar & Start-Flags im Testmodus (verändert niemals das Projekt!)
+	var start_inv: Array = options.get("starting_inventory", [])
+	for raw_iid in start_inv:
+		var iid := str(raw_iid)
+		if iid.is_empty():
+			continue
+		if not save_data["player"]["inventory_item_ids"].has(iid):
+			save_data["player"]["inventory_item_ids"].append(iid)
+		var ist := InventoryService.get_item_state(bundle, save_data, iid)
+		if not ist.is_empty():
+			ist["status"] = "in_inventory"
+			ist["room_id"] = ""
+
+	var init_flags: Dictionary = options.get("initial_flags", {})
+	for fk in init_flags.keys():
+		save_data["global_state"]["flags"][str(fk)] = init_flags[fk]
+
+	is_active = true
+	_log("Sitzung gestartet (%s): Kapitel „%s“, Zielraum „%s“." % [
+		"Testmodus" if test_mode else "Normalmodus",
+		str(chapter.get("title", chap_id)),
+		target_room,
+	])
+
+	var prolog_id := str(chapter.get("prolog_cutscene_id", "")).strip_edges()
+	if not prolog_id.is_empty() and not skip_prolog_in_test:
+		_start_chapter_prolog(chap_id, prolog_id, target_room)
+	else:
+		phase = "gameplay"
+		phase_changed.emit(phase, chap_id)
+		enter_room(target_room)
+
+	state_changed.emit()
+	return {"ok": true, "chapter_id": chap_id, "room_id": target_room, "phase": phase}
+
+
+func enter_room(
+	room_id: String,
+	custom_spawn: Variant = null,
+	allow_enter_cutscene: bool = true,
+	allow_auto_save: bool = true
+) -> Dictionary:
+	var rooms: Dictionary = bundle.get("rooms", {})
+	if not rooms.has(room_id):
+		return {"ok": false, "error": "Raum nicht gefunden: %s" % room_id}
+
+	save_data["current_room_id"] = room_id
+	var rstate := StateSchema.ensure_room_state(save_data, room_id)
+	rstate["visited"] = true
+
+	var room_data: Dictionary = rooms[room_id]
+	# Persistenz-Regeln anwenden: standardmäßig bleiben Hintergrund-Variante (z. B. 4c/5b)
+	# und Objekt-Endzustände (z. B. geöffneter Schrank) erhalten – außer der Ersteller
+	# schaltet die Persistenz für diesen Raum / dieses Objekt ausdrücklich ab!
+	if not RoomDocument.get_persist_background_state(room_data):
+		rstate["active_background_variant_id"] = "default"
+	elif str(rstate.get("active_background_variant_id", "")).is_empty():
+		rstate["active_background_variant_id"] = "default"
+
+	var obj_states: Dictionary = rstate.get("object_states", {})
+	for obj in room_data.get("objects", []):
+		if typeof(obj) == TYPE_DICTIONARY and not bool(obj.get("persist_state", true)):
+			var oid := str(obj.get("id", ""))
+			if obj_states.has(oid):
+				obj_states[oid]["state"] = int(obj.get("default_state", 0))
+
+	# Strikte Raum-Isolation: immer nur den Zustand dieses Raumes wiederherstellen
+	active_room_restore = SaveManager.build_isolated_room_restore(save_data, room_id)
+
+	navigation.build_from_room(room_data)
+
+	var spawn := _resolve_spawn_position(room_data, custom_spawn)
+	var facing := str(save_data["player"].get("facing", "front"))
+	mover.set_start_position(spawn, facing)
+	save_data["player"]["position"] = [roundf(spawn.x), roundf(spawn.y)]
+
+	_log("Raum betreten: %s (%s)" % [str(room_data.get("name", room_id)), room_id])
+	room_entered.emit(room_id, active_room_restore)
+
+	if is_test_mode and allow_auto_save and auto_save_on_room_change and not save_root_dir.is_empty():
+		var snap := SaveManager.save_test_snapshot(
+			save_root_dir, save_data, "Auto: %s" % str(room_data.get("name", room_id)), true, max_auto_snapshots
+		)
+		if snap["ok"]:
+			_last_auto_snapshot_path = str(snap["path"])
+			snapshot_created.emit(snap)
+
+	if allow_enter_cutscene and not cutscene_runner.is_running:
+		var match_cut := CutsceneRunner.find_matching_cutscene(bundle, save_data, "enter_room", room_id)
+		if not match_cut.is_empty():
+			var cid := str(match_cut["id"])
+			_log("Zwischensequenz ausgelöst (Raum betreten): %s" % str(match_cut.get("name", cid)))
+			cutscene_runner.start_cutscene(bundle, save_data, cid, lock_manager, dialog_runner)
+
+	state_changed.emit()
+	return {"ok": true, "room_id": room_id, "restore_payload": active_room_restore}
+
+
+func get_active_background_variant_id() -> String:
+	var rid := str(save_data.get("current_room_id", ""))
+	if rid.is_empty():
+		return "default"
+	var rstate := StateSchema.ensure_room_state(save_data, rid)
+	var vid := str(rstate.get("active_background_variant_id", "default")).strip_edges()
+	return vid if not vid.is_empty() else "default"
+
+
+func refresh_active_room_restore() -> void:
+	var rid := str(save_data.get("current_room_id", ""))
+	if not rid.is_empty():
+		active_room_restore = SaveManager.build_isolated_room_restore(save_data, rid)
+
+
+func click_walk_to(logical_pos: Vector2) -> Dictionary:
+	if not is_active or phase != "gameplay":
+		return {"ok": false, "error": "Bewegung aktuell nicht aktiv."}
+	if lock_manager != null and lock_manager.is_locked():
+		return {"ok": false, "blocked_by_lock": true, "error": "Bewegung gesperrt: %s" % lock_manager.get_active_reason()}
+	var path := navigation.find_path(mover.position, logical_pos)
+	if path.is_empty():
+		return {"ok": false, "error": "Kein begehbarer Weg gefunden."}
+	mover.start_path(path)
+	state_changed.emit()
+	return {"ok": true, "waypoints": path.size()}
+
+
+func perform_verb(verb: String, target_id: String, with_item_id: String = "") -> Dictionary:
+	if not is_active or phase != "gameplay":
+		return {"ok": false, "error": "Interaktion aktuell nicht aktiv."}
+	var room_id := str(save_data.get("current_room_id", ""))
+	var res := interaction_engine.perform_action(
+		bundle, save_data, room_id, verb, target_id, with_item_id, lock_manager, dialog_runner, _collect_character_positions()
+	)
+	if bool(res.get("blocked_by_lock", false)):
+		_log("Aktion „%s“ gesperrt (laufende Aktion: %s)." % [verb, str(res.get("active_lock_reason", ""))])
+		return res
+
+	if bool(res.get("ok", false)):
+		_log("Aktion ausgeführt: %s auf %s" % [verb, target_id])
+		var changed_room := str(res.get("room_changed_to", ""))
+		if not changed_room.is_empty():
+			enter_room(changed_room)
+		else:
+			refresh_active_room_restore()
+			if is_test_mode and auto_save_on_major_event and not save_root_dir.is_empty():
+				var snap := SaveManager.save_test_snapshot(
+					save_root_dir, save_data, "Auto: %s (%s)" % [verb, target_id], true, max_auto_snapshots
+				)
+				if snap["ok"]:
+					_last_auto_snapshot_path = str(snap["path"])
+					snapshot_created.emit(snap)
+	else:
+		_log("Keine Regel für „%s“ auf „%s“." % [verb, target_id])
+
+	state_changed.emit()
+	return res
+
+
+func advance_dialog() -> Dictionary:
+	if not dialog_runner.is_active:
+		return {}
+	var res := dialog_runner.advance_line()
+	if bool(res.get("finished", false)):
+		var pending: Array = res.get("pending_actions", [])
+		if not pending.is_empty():
+			var room_id := str(save_data.get("current_room_id", ""))
+			var exec := interaction_engine.execute_actions(
+				bundle, save_data, room_id, pending, lock_manager, dialog_runner, _collect_character_positions()
+			)
+			var next_room := str(exec.get("room_changed_to", ""))
+			if not next_room.is_empty():
+				enter_room(next_room)
+			else:
+				refresh_active_room_restore()
+	state_changed.emit()
+	return res
+
+
+func trigger_chapter_epilog() -> Dictionary:
+	if not is_active:
+		return {"ok": false, "error": "Keine aktive Sitzung."}
+	var chap_id := str(save_data.get("current_chapter_id", ""))
+	var chapter := ChapterDocument.find_chapter(bundle, chap_id)
+	if chapter.is_empty():
+		return {"ok": false, "error": "Aktuelles Kapitel nicht gefunden."}
+
+	var epilog_id := str(chapter.get("epilog_cutscene_id", "")).strip_edges()
+	if not epilog_id.is_empty() and not skip_epilog_in_test:
+		phase = "epilog"
+		phase_changed.emit(phase, chap_id)
+		_log("Epilog gestartet für Kapitel „%s“." % str(chapter.get("title", chap_id)))
+		var start_res := cutscene_runner.start_cutscene(bundle, save_data, epilog_id, lock_manager, dialog_runner)
+		if not start_res["ok"]:
+			_advance_after_epilog()
+		state_changed.emit()
+		return {"ok": true, "phase": phase, "epilog_id": epilog_id}
+
+	_advance_after_epilog()
+	state_changed.emit()
+	return {"ok": true, "phase": phase, "skipped_epilog": true}
+
+
+func advance(delta: float) -> void:
+	if not is_active or delta <= 0.0:
+		return
+
+	if cutscene_runner.is_running:
+		var prev_room := str(save_data.get("current_room_id", ""))
+		var finished := cutscene_runner.advance(delta)
+		var now_room := str(save_data.get("current_room_id", ""))
+		if now_room != prev_room and bundle.get("rooms", {}).has(now_room):
+			enter_room(now_room, null, false, false)
+		if finished:
+			_on_cutscene_completed()
+		state_changed.emit()
+		return
+
+	if interaction_engine.has_pending_followups():
+		var execs := interaction_engine.advance_delayed_followups(
+			delta, bundle, save_data, lock_manager, dialog_runner, _collect_character_positions()
+		)
+		for ex in execs:
+			var next_room := str(ex.get("room_changed_to", ""))
+			if not next_room.is_empty():
+				enter_room(next_room)
+		if not execs.is_empty():
+			refresh_active_room_restore()
+			state_changed.emit()
+
+	if phase == "gameplay" and mover.is_moving and (lock_manager == null or not lock_manager.is_locked()):
+		mover.advance(delta)
+		save_data["player"]["position"] = [roundf(mover.position.x), roundf(mover.position.y)]
+		save_data["player"]["facing"] = mover.facing
+		var room_id := str(save_data.get("current_room_id", ""))
+		var pos_cut := CutsceneRunner.find_matching_cutscene(bundle, save_data, "reach_position", room_id, mover.position)
+		if not pos_cut.is_empty():
+			mover.stop()
+			cutscene_runner.start_cutscene(bundle, save_data, str(pos_cut["id"]), lock_manager, dialog_runner)
+		state_changed.emit()
+
+
+func save_to_player_slot(slot_number: int, label: String = "", is_safe_checkpoint: bool = false) -> Dictionary:
+	if not is_active:
+		return {"ok": false, "error": "Keine aktive Spielsitzung."}
+	_sync_player_to_save()
+	var max_slots := SaveManager.get_slot_count(bundle)
+	var res := SaveManager.save_to_slot(
+		save_root_dir, slot_number, save_data, label, lock_manager, is_safe_checkpoint, max_slots
+	)
+	if res["ok"]:
+		_log("Spielstand gespeichert in Platz %02d (%s)." % [slot_number, str(res["save_data"]["label"])])
+	else:
+		_log("Speichern abgelehnt: %s" % str(res["error"]))
+	return res
+
+
+func load_from_player_slot(slot_number: int) -> Dictionary:
+	var res := SaveManager.load_from_slot(save_root_dir, slot_number)
+	if not res["ok"]:
+		return res
+	return _apply_loaded_save(res["save_data"], "Spielstand aus Platz %02d geladen." % slot_number)
+
+
+func quick_save_test_snapshot(label: String = "") -> Dictionary:
+	if not is_active:
+		return {"ok": false, "error": "Keine aktive Testsitzung."}
+	_sync_player_to_save()
+	var res := SaveManager.save_test_snapshot(save_root_dir, save_data, label, false, max_auto_snapshots)
+	if res["ok"]:
+		_log("Test-Schnellspeicherpunkt erstellt: %s" % str(res["save_data"]["label"]))
+		snapshot_created.emit(res)
+	return res
+
+
+func load_test_snapshot(file_path: String) -> Dictionary:
+	var res := SaveManager.load_test_snapshot(file_path)
+	if not res["ok"]:
+		return res
+	return _apply_loaded_save(res["save_data"], "Test-Snapshot geladen: %s" % str(res["save_data"].get("label", "")))
+
+
+func get_current_room() -> Dictionary:
+	var rid := str(save_data.get("current_room_id", ""))
+	return bundle.get("rooms", {}).get(rid, {})
+
+
+func get_last_auto_snapshot_path() -> String:
+	return _last_auto_snapshot_path
+
+
+func _apply_loaded_save(loaded_data: Dictionary, log_msg: String) -> Dictionary:
+	_abort_running_actions()
+	save_data = loaded_data.duplicate(true)
+	is_active = true
+	phase = "gameplay"
+	var target_room := str(save_data.get("current_room_id", ""))
+	var pos_arr: Array = save_data.get("player", {}).get("position", [])
+	var saved_pos: Variant = Vector2(float(pos_arr[0]), float(pos_arr[1])) if pos_arr.size() >= 2 else null
+	var enter_res := enter_room(target_room, saved_pos, false, false)
+	if not enter_res["ok"]:
+		return enter_res
+	_log(log_msg)
+	phase_changed.emit(phase, str(save_data.get("current_chapter_id", "")))
+	state_changed.emit()
+	return {"ok": true, "room_id": target_room, "restore_payload": active_room_restore}
+
+
+func _start_chapter_prolog(chapter_id: String, prolog_id: String, target_room: String) -> void:
+	phase = "prolog"
+	save_data["current_chapter_id"] = chapter_id
+	save_data["current_room_id"] = target_room
+	phase_changed.emit(phase, chapter_id)
+	var start_res := cutscene_runner.start_cutscene(bundle, save_data, prolog_id, lock_manager, dialog_runner)
+	if not start_res["ok"]:
+		phase = "gameplay"
+		phase_changed.emit(phase, chapter_id)
+		enter_room(target_room)
+
+
+func _on_cutscene_completed() -> void:
+	if phase == "prolog":
+		var chap_id := str(save_data.get("current_chapter_id", ""))
+		var target_room := str(save_data.get("current_room_id", ""))
+		phase = "gameplay"
+		phase_changed.emit(phase, chap_id)
+		enter_room(target_room, null, false)
+	elif phase == "epilog":
+		_advance_after_epilog()
+
+
+func _advance_after_epilog() -> void:
+	var chap_id := str(save_data.get("current_chapter_id", ""))
+	var next_chap := ChapterDocument.get_next_chapter(bundle, chap_id)
+	if next_chap.is_empty():
+		phase = "game_completed"
+		phase_changed.emit(phase, chap_id)
+		_log("Adventure vollständig abgeschlossen!")
+		game_completed.emit()
+		return
+
+	var next_id := str(next_chap["id"])
+	var next_room := ChapterDocument.resolve_chapter_start_room(bundle, next_chap)
+	save_data["current_chapter_id"] = next_id
+	_log("Wechsel zu nächstem Kapitel: „%s“." % str(next_chap.get("title", next_id)))
+
+	var next_prolog := str(next_chap.get("prolog_cutscene_id", "")).strip_edges()
+	if not next_prolog.is_empty() and not skip_prolog_in_test:
+		_start_chapter_prolog(next_id, next_prolog, next_room)
+	else:
+		phase = "gameplay"
+		phase_changed.emit(phase, next_id)
+		enter_room(next_room)
+
+
+func _abort_running_actions() -> void:
+	if dialog_runner.is_active:
+		dialog_runner.abort_dialog()
+	if cutscene_runner.is_running:
+		cutscene_runner.abort_cutscene()
+	mover.stop()
+	if lock_manager != null and lock_manager.is_locked():
+		lock_manager.force_unlock_all("session_reset")
+
+
+func _sync_player_to_save() -> void:
+	if not save_data.has("player"):
+		return
+	save_data["player"]["position"] = [roundf(mover.position.x), roundf(mover.position.y)]
+	save_data["player"]["facing"] = mover.facing
+
+
+func _resolve_spawn_position(room_data: Dictionary, custom_spawn: Variant) -> Vector2:
+	if custom_spawn is Vector2:
+		return custom_spawn
+	var spawns: Dictionary = room_data.get("spawn_points", {})
+	var def_arr: Array = spawns.get("default", [])
+	if def_arr.size() >= 2:
+		return Vector2(float(def_arr[0]), float(def_arr[1]))
+	var lsize := RoomDocument.get_logical_size(room_data)
+	return Vector2(float(lsize.x) * 0.5, float(lsize.y) * 0.72)
+
+
+func _find_playable_character_id() -> String:
+	for c in CharacterDocument.get_characters(bundle):
+		if bool(c.get("is_playable", false)):
+			return str(c["id"])
+	return "char_hauptfigur"
+
+
+func _collect_character_positions() -> Dictionary:
+	var out: Dictionary = {}
+	var player_id := str(save_data.get("player", {}).get("character_id", "char_hauptfigur"))
+	out[player_id] = mover.position
+	var room_data := get_current_room()
+	for pc in room_data.get("placed_characters", []):
+		if typeof(pc) == TYPE_DICTIONARY:
+			var cid := str(pc.get("character_id", ""))
+			var pos_arr: Array = pc.get("position", [512, 540])
+			if not cid.is_empty() and pos_arr.size() >= 2:
+				out[cid] = Vector2(float(pos_arr[0]), float(pos_arr[1]))
+	return out
+
+
+func _log(msg: String) -> void:
+	event_log.append(msg)
+	if event_log.size() > 100:
+		event_log.remove_at(0)
+	log_event.emit(msg)
