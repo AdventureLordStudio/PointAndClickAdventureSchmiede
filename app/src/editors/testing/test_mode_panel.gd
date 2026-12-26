@@ -387,11 +387,36 @@ func _on_load_player_slot() -> void:
 		ProjectManager.status_message.emit(str(res["error"]), true)
 
 
+func launch_quick_test_mode(chap_id: String, room_id: String, mode: String = "without_prolog") -> void:
+	## Direktstart aus der Kopfzeile: "with_prolog", "without_prolog", "epilog_only"
+	if not ProjectManager.is_project_open:
+		return
+	refresh_from_project()
+	var opts := {
+		"chapter_id": chap_id,
+		"room_id": room_id,
+		"skip_prolog": (mode != "with_prolog"),
+		"skip_epilog": false,
+		"epilog_only": (mode == "epilog_only"),
+		"auto_save_on_room_change": auto_save_check.button_pressed,
+		"auto_save_on_major_event": auto_save_check.button_pressed,
+	}
+	var res := session.start_test_session(ProjectManager.current_bundle, opts, ActionLockManager)
+	if res["ok"]:
+		_apply_active_ui_style(ProjectManager.current_bundle)
+		_refresh_snapshots_and_slots()
+		_refresh_live_ui()
+
+
 func _on_stage_clicked(logical_pos: Vector2, hit_target_id: String, hit_kind: String) -> void:
 	if not session.is_active:
 		return
 	if hit_target_id.is_empty():
 		session.click_walk_to(logical_pos)
+		return
+	if hit_kind == "exit" and _active_verb == "walk":
+		session.walk_to_exit_and_transition(hit_target_id)
+		_refresh_live_ui()
 		return
 	var walk_pos := session.get_target_walk_position(hit_target_id, hit_kind, logical_pos)
 	if _active_verb == "walk":

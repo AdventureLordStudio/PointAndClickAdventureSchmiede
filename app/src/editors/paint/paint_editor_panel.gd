@@ -1,18 +1,36 @@
 extends Control
 
-## Deutscher Grafik- & Zeicheneditor (Stufe 2) – einfach bedienbar mit Ebenen & Transparenz.
+## Deutscher Grafik- & Zeicheneditor (v2.0 Relaise 001):
+## - Alle Paint-Werkzeuge (Stift/Freihand, Radierer, Fülleimer, Pipette, Linie, Pfeil, Rechteck,
+##   Abgerundetes Rechteck, Ellipse + Shift=Kreis, Perfekter Kreis, Dreieck, Stern, Polygon,
+##   Verschieben für Ebenen, Auswahl, Text)
+## - Echte Live-Vorschau beim Ziehen jeder Form
+## - 36 direkt anklickbare Grundfarben (Links = Umriss/Hauptfarbe, Rechts = Füllfarbe)
+## - Mehrere Ebenen + 60 Schritte Undo/Redo (Strg+Z / Strg+Y)
+## - Direkter Export als transparentes PNG oder 24-Bit-BMP (1024×768) ins Projekt
 
 signal asset_saved_to_project(relative_path: String)
 
-const QUICK_PALETTE := [
-	Color("#000000"), Color("#FFFFFF"), Color("#E11D48"), Color("#F97316"),
-	Color("#FACC15"), Color("#22C55E"), Color("#0EA5E9"), Color("#6366F1"),
-	Color("#A855F7"), Color("#854D0E"), Color("#94A3B8"), Color("#334155"),
+const QUICK_PALETTE_36 := [
+	# Zeile 1: Schwarz, Weiß & Graustufen
+	Color("#000000"), Color("#333333"), Color("#666666"), Color("#999999"), Color("#CCCCCC"), Color("#FFFFFF"),
+	# Zeile 2: Rot-, Rosa- & Orangetöne
+	Color("#7F1D1D"), Color("#DC2626"), Color("#F87171"), Color("#EC4899"), Color("#EA580C"), Color("#FB923C"),
+	# Zeile 3: Gelb- & Grüntöne
+	Color("#CA8A04"), Color("#FACC15"), Color("#FEF08A"), Color("#14532D"), Color("#16A34A"), Color("#86EFAC"),
+	# Zeile 4: Türkis- & Blautöne
+	Color("#115E59"), Color("#14B8A6"), Color("#67E8F9"), Color("#1E3A8A"), Color("#2563EB"), Color("#93C5FD"),
+	# Zeile 5: Violett- & Brauntöne
+	Color("#4C1D95"), Color("#7C3AED"), Color("#C4B5FD"), Color("#451A03"), Color("#854D0E"), Color("#B45309"),
+	# Zeile 6: Natur-, Holz- & Hauttöne
+	Color("#D97706"), Color("#92400E"), Color("#D4A373"), Color("#F1C27D"), Color("#FFDBAC"), Color("#FDE2D2"),
 ]
 
-@onready var tool_grid: VBoxContainer = %ToolGrid
+@onready var tool_grid: GridContainer = %ToolGrid
 @onready var color_picker: ColorPickerButton = %ColorPicker
+@onready var secondary_color_picker: ColorPickerButton = %SecondaryColorPicker
 @onready var palette_grid: GridContainer = %PaletteGrid
+@onready var shape_style_option: OptionButton = %ShapeStyleOption
 @onready var size_slider: HSlider = %SizeSlider
 @onready var size_label: Label = %SizeLabel
 @onready var filled_check: CheckBox = %FilledCheck
@@ -32,6 +50,7 @@ const QUICK_PALETTE := [
 @onready var save_target_option: OptionButton = %SaveTargetOption
 @onready var filename_input: LineEdit = %FilenameInput
 @onready var save_png_btn: Button = %SavePngButton
+@onready var save_bmp_btn: Button = %SaveBmpButton
 @onready var import_btn: Button = %ImportButton
 @onready var new_canvas_option: OptionButton = %NewCanvasOption
 @onready var new_canvas_btn: Button = %NewCanvasButton
@@ -56,6 +75,7 @@ func _ready() -> void:
 
 	paint_canvas.set_document(document)
 	paint_canvas.primary_color = color_picker.color
+	paint_canvas.secondary_color = secondary_color_picker.color
 	paint_canvas.document_modified.connect(_on_document_modified)
 	paint_canvas.color_picked.connect(_on_color_picked)
 	paint_canvas.cursor_moved.connect(func(px: Vector2i) -> void: coord_label.text = "Position: %d × %d px" % [px.x, px.y])
@@ -63,10 +83,19 @@ func _ready() -> void:
 	paint_canvas.text_place_requested.connect(_on_text_place_requested)
 
 	color_picker.color_changed.connect(func(c: Color) -> void: paint_canvas.primary_color = c)
+	secondary_color_picker.color_changed.connect(func(c: Color) -> void: paint_canvas.secondary_color = c)
+	shape_style_option.item_selected.connect(func(idx: int) -> void:
+		paint_canvas.shape_style = idx
+		paint_canvas.shape_filled = (idx == PaintDocument.SHAPE_FILLED)
+	)
 	size_slider.value_changed.connect(_on_size_changed)
-	filled_check.toggled.connect(func(v: bool) -> void: paint_canvas.shape_filled = v)
-	undo_btn.pressed.connect(_on_undo)
-	redo_btn.pressed.connect(_on_redo)
+	filled_check.toggled.connect(func(v: bool) -> void:
+		paint_canvas.shape_filled = v
+		paint_canvas.shape_style = PaintDocument.SHAPE_FILLED if v else PaintDocument.SHAPE_OUTLINE
+		shape_style_option.select(paint_canvas.shape_style)
+	)
+	undo_btn.pressed.connect(undo_edit)
+	redo_btn.pressed.connect(redo_edit)
 	%ZoomInButton.pressed.connect(func() -> void: paint_canvas.set_zoom_level(paint_canvas.zoom * 1.25))
 	%ZoomOutButton.pressed.connect(func() -> void: paint_canvas.set_zoom_level(paint_canvas.zoom / 1.25))
 	%ZoomFitButton.pressed.connect(func() -> void: paint_canvas.fit_to_view())
@@ -80,7 +109,8 @@ func _ready() -> void:
 	del_selection_btn.pressed.connect(_on_delete_selection)
 
 	save_png_btn.pressed.connect(_on_save_png_pressed)
-	import_btn.pressed.connect(func() -> void: import_dialog.popup_centered(Vector2i(760, 520)))
+	save_bmp_btn.pressed.connect(_on_save_bmp_pressed)
+	import_btn.pressed.connect(func() -> void: import_dialog.popup_centered(Vector2i(780, 520)))
 	import_dialog.file_selected.connect(_on_import_file_selected)
 	new_canvas_btn.pressed.connect(_on_new_canvas_pressed)
 	text_dialog.confirmed.connect(_on_text_confirmed)
@@ -90,23 +120,43 @@ func _ready() -> void:
 	_refresh_undo_buttons()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.ctrl_pressed and event.keycode == KEY_Z:
+			undo_edit()
+			get_viewport().set_input_as_handled()
+		elif event.ctrl_pressed and event.keycode == KEY_Y:
+			redo_edit()
+			get_viewport().set_input_as_handled()
+
+
 func _build_tool_buttons() -> void:
 	var defs := [
-		[PaintCanvas.Tool.PENCIL, "Stift (Pixel)"],
-		[PaintCanvas.Tool.BRUSH, "Pinsel (Weich)"],
+		[PaintCanvas.Tool.PENCIL, "Stift"],
+		[PaintCanvas.Tool.BRUSH, "Pinsel"],
 		[PaintCanvas.Tool.ERASER, "Radierer"],
-		[PaintCanvas.Tool.FILL, "Füllwerkzeug"],
-		[PaintCanvas.Tool.LINE, "Linie"],
-		[PaintCanvas.Tool.RECT, "Rechteck"],
-		[PaintCanvas.Tool.ELLIPSE, "Ellipse"],
-		[PaintCanvas.Tool.SELECT, "Auswahl"],
+		[PaintCanvas.Tool.FILL, "Fülleimer"],
 		[PaintCanvas.Tool.EYEDROPPER, "Pipette"],
+		[PaintCanvas.Tool.MOVE_LAYER, "Verschieben"],
+		[PaintCanvas.Tool.LINE, "Linie"],
+		[PaintCanvas.Tool.ARROW, "Pfeil"],
+		[PaintCanvas.Tool.RECT, "Rechteck"],
+		[PaintCanvas.Tool.ROUNDED_RECT, "Abgerundet"],
+		[PaintCanvas.Tool.ELLIPSE, "Ellipse"],
+		[PaintCanvas.Tool.CIRCLE, "Kreis"],
+		[PaintCanvas.Tool.TRIANGLE, "Dreieck"],
+		[PaintCanvas.Tool.STAR, "Stern"],
+		[PaintCanvas.Tool.POLYGON, "Polygon"],
+		[PaintCanvas.Tool.SELECT, "Auswahl"],
 		[PaintCanvas.Tool.TEXT, "Text"],
-		[PaintCanvas.Tool.PAN, "Ansicht verschieben"],
+		[PaintCanvas.Tool.PAN, "Ansicht"],
 	]
 	for d in defs:
 		var btn := Button.new()
 		btn.toggle_mode = true
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.text = str(d[1])
 		var tool_id: int = int(d[0])
@@ -116,32 +166,53 @@ func _build_tool_buttons() -> void:
 
 
 func _build_palette() -> void:
-	for c in QUICK_PALETTE:
+	for c in QUICK_PALETTE_36:
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(28, 24)
+		btn.custom_minimum_size = Vector2(36, 26)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.tooltip_text = "Linksklick: Haupt-/Umrissfarbe · Rechtsklick: Füllfarbe"
 		var box := StyleBoxFlat.new()
 		box.bg_color = c
 		box.border_color = Color("#475569")
 		box.set_border_width_all(1)
 		box.set_corner_radius_all(4)
+		var hover_box := box.duplicate()
+		hover_box.border_color = Color("#F59E0B")
+		hover_box.set_border_width_all(2)
 		btn.add_theme_stylebox_override("normal", box)
-		btn.add_theme_stylebox_override("hover", box)
+		btn.add_theme_stylebox_override("hover", hover_box)
+		btn.add_theme_stylebox_override("pressed", hover_box)
+		var col: Color = c
+		btn.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and ev.pressed:
+				if ev.button_index == MOUSE_BUTTON_RIGHT:
+					secondary_color_picker.color = col
+					paint_canvas.secondary_color = col
+					_set_info("Füllfarbe gewählt.")
+					btn.accept_event()
+		)
 		btn.pressed.connect(func() -> void:
-			color_picker.color = c
-			paint_canvas.primary_color = c
+			color_picker.color = col
+			paint_canvas.primary_color = col
 		)
 		palette_grid.add_child(btn)
 
 
 func _populate_options() -> void:
+	shape_style_option.clear()
+	shape_style_option.add_item("Nur Umriss", PaintDocument.SHAPE_OUTLINE)
+	shape_style_option.add_item("Gefüllt", PaintDocument.SHAPE_FILLED)
+	shape_style_option.add_item("Umriss + Füllung", PaintDocument.SHAPE_OUTLINE_AND_FILL)
+	shape_style_option.select(0)
+
 	save_target_option.clear()
-	save_target_option.add_item("Objekt / Möbel (assets/objects)", 0)
-	save_target_option.add_item("Raum-Hintergrund (assets/backgrounds)", 1)
-	save_target_option.add_item("Figur / Einzelbild (assets/characters)", 2)
+	save_target_option.add_item("Raum-Hintergrund (assets/backgrounds)", 0)
+	save_target_option.add_item("Objekt / Möbel (assets/objects)", 1)
+	save_target_option.add_item("Figur / NPC (assets/characters)", 2)
 	save_target_option.add_item("Inventar-Symbol (assets/ui)", 3)
 
 	new_canvas_option.clear()
-	new_canvas_option.add_item("1024 × 768 (4:3 Klassik)", 0)
+	new_canvas_option.add_item("1024 × 768 (Klassik-Kulisse)", 0)
 	new_canvas_option.add_item("1280 × 720 (HD)", 1)
 	new_canvas_option.add_item("1920 × 1080 (Full HD)", 2)
 	new_canvas_option.add_item("512 × 512 (Gegenstand / Figur)", 3)
@@ -149,6 +220,7 @@ func _populate_options() -> void:
 
 
 func _select_tool(tool_id: int) -> void:
+	paint_canvas.cancel_polygon()
 	paint_canvas.active_tool = tool_id
 	for k in _tool_buttons.keys():
 		_tool_buttons[k].button_pressed = (int(k) == tool_id)
@@ -156,32 +228,36 @@ func _select_tool(tool_id: int) -> void:
 
 func _on_size_changed(v: float) -> void:
 	paint_canvas.brush_size = int(v)
-	size_label.text = "Größe: %d px" % int(v)
+	size_label.text = "Strichstärke: %d px" % int(v)
 
 
 func _on_color_picked(c: Color) -> void:
 	color_picker.color = c
-	_set_info("Farbe aufgenommen.")
+	_set_info("Farbe mit Pipette aufgenommen.")
 
 
 func _on_document_modified() -> void:
 	_refresh_undo_buttons()
 
 
-func _on_undo() -> void:
+func undo_edit() -> bool:
 	if document.undo():
 		paint_canvas.refresh_texture()
 		_refresh_layer_ui()
 		_refresh_undo_buttons()
 		_set_info("Rückgängig ausgeführt.")
+		return true
+	return false
 
 
-func _on_redo() -> void:
+func redo_edit() -> bool:
 	if document.redo():
 		paint_canvas.refresh_texture()
 		_refresh_layer_ui()
 		_refresh_undo_buttons()
-		_set_info("Wiederholt.")
+		_set_info("Wiederhergestellt.")
+		return true
+	return false
 
 
 func _refresh_undo_buttons() -> void:
@@ -192,9 +268,9 @@ func _refresh_undo_buttons() -> void:
 func _refresh_layer_ui() -> void:
 	_updating_layer_ui = true
 	for child in layer_list.get_children():
+		layer_list.remove_child(child)
 		child.queue_free()
 
-	# Oberste Ebene zuerst anzeigen (wie in Zeichenprogrammen üblich)
 	for i in range(document.layers.size() - 1, -1, -1):
 		var layer: Dictionary = document.layers[i]
 		var row := HBoxContainer.new()
@@ -235,7 +311,7 @@ func _refresh_layer_ui() -> void:
 
 
 func _on_add_layer() -> void:
-	document.add_layer("Neue Ebene %d" % (document.layers.size() + 1))
+	document.add_layer("Ebene %d" % (document.layers.size() + 1))
 	paint_canvas.refresh_texture()
 	_refresh_layer_ui()
 	_refresh_undo_buttons()
@@ -303,7 +379,7 @@ func _on_new_canvas_pressed() -> void:
 	paint_canvas.set_document(document)
 	_refresh_layer_ui()
 	_refresh_undo_buttons()
-	_set_info("Neue Leinwand angelegt (%d × %d px, 5 Standard-Ebenen)." % [s.x, s.y])
+	_set_info("Neue Leinwand angelegt (%d × %d px)." % [s.x, s.y])
 
 
 func _on_import_file_selected(file_path: String) -> void:
@@ -316,15 +392,19 @@ func _on_import_file_selected(file_path: String) -> void:
 	paint_canvas.refresh_texture()
 	_refresh_layer_ui()
 	_refresh_undo_buttons()
-	_set_info("Bild als neue Ebene importiert (%d × %d px)." % [img.get_width(), img.get_height()])
+	_set_info("Bild als neue Ebene geladen (%d × %d px)." % [img.get_width(), img.get_height()])
+
+
+func _get_selected_save_subfolder() -> String:
+	var folders := ["assets/backgrounds", "assets/objects", "assets/characters", "assets/ui"]
+	return folders[clampi(save_target_option.selected, 0, folders.size() - 1)]
 
 
 func _on_save_png_pressed() -> void:
 	if not ProjectManager.is_project_open:
-		_set_info("Bitte zuerst ein Projekt öffnen.", true)
+		_set_info("Bitte zuerst ein Projekt anlegen oder öffnen.", true)
 		return
-	var folders := ["assets/objects", "assets/backgrounds", "assets/characters", "assets/ui"]
-	var subfolder: String = folders[clampi(save_target_option.selected, 0, folders.size() - 1)]
+	var subfolder := _get_selected_save_subfolder()
 	var slug := IdGenerator.slugify(filename_input.text if not filename_input.text.strip_edges().is_empty() else "zeichnung")
 	var rel_png := subfolder.path_join(slug + ".png")
 	var abs_png := ProjectManager.get_project_dir().path_join(rel_png)
@@ -334,11 +414,27 @@ func _on_save_png_pressed() -> void:
 	if err != OK:
 		_set_info("PNG konnte nicht gespeichert werden (Fehler %d)." % err, true)
 		return
-
-	# Zusätzlich mehrschichtige Projektdatei sichern, damit Ebenen später bearbeitbar bleiben
 	document.save_layered_file(abs_png + ".pncpaint.json")
 	asset_saved_to_project.emit(rel_png)
-	_set_info("Als PNG (mit Transparenz & Ebenen-Sicherung) gespeichert: %s" % rel_png)
+	_set_info("Als transparentes PNG gespeichert: %s" % rel_png)
+
+
+func _on_save_bmp_pressed() -> void:
+	if not ProjectManager.is_project_open:
+		_set_info("Bitte zuerst ein Projekt anlegen oder öffnen.", true)
+		return
+	var subfolder := _get_selected_save_subfolder()
+	var slug := IdGenerator.slugify(filename_input.text if not filename_input.text.strip_edges().is_empty() else "kulisse")
+	var rel_bmp := subfolder.path_join(slug + ".bmp")
+	var abs_bmp := ProjectManager.get_project_dir().path_join(rel_bmp)
+	DirAccess.make_dir_recursive_absolute(abs_bmp.get_base_dir())
+
+	var err := document.export_bmp_24(abs_bmp, true)
+	if err != OK:
+		_set_info("24-Bit-BMP konnte nicht gespeichert werden (Fehler %d)." % err, true)
+		return
+	asset_saved_to_project.emit(rel_bmp)
+	_set_info("Als 24-Bit-BMP (1024×768) gespeichert: %s" % rel_bmp)
 
 
 func _set_info(msg: String, is_error: bool = false) -> void:

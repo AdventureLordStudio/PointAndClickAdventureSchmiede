@@ -108,14 +108,67 @@ static func save_project(bundle: Dictionary) -> Dictionary:
 		if not err_msg.is_empty():
 			return _fail(err_msg)
 
+	var chapters_list: Array = bundle.get("chapters", {}).get("chapters", [])
+	var chap_folder_by_id: Dictionary = {}
+	for ci in range(chapters_list.size()):
+		var ch: Dictionary = chapters_list[ci]
+		var cid := str(ch.get("id", "chap_%02d" % (ci + 1)))
+		var folder_name := get_chapter_folder_name(ci + 1)
+		ch["folder_name"] = folder_name
+		chap_folder_by_id[cid] = folder_name
+		var chap_dir := project_dir.path_join("chapters").path_join(folder_name)
+		DirAccess.make_dir_recursive_absolute(chap_dir.path_join("rooms"))
+		var ch_err := _write_json_safe(chap_dir.path_join("chapter.json"), ch)
+		if not ch_err.is_empty():
+			return _fail(ch_err)
+
 	var rooms: Dictionary = bundle.get("rooms", {})
+	var valid_room_files: Dictionary = {}
 	for room_id in rooms.keys():
-		var room_file := project_dir.path_join("rooms/%s.json" % str(room_id))
-		var room_err := _write_json_safe(room_file, rooms[room_id])
+		var rid := str(room_id)
+		var room_data: Dictionary = rooms[room_id]
+		var r_chap_id := str(room_data.get("chapter_id", "chap_01"))
+		var chap_folder := str(chap_folder_by_id.get(r_chap_id, "kapitel_01"))
+		var chap_rooms_dir := project_dir.path_join("chapters").path_join(chap_folder).path_join("rooms")
+		DirAccess.make_dir_recursive_absolute(chap_rooms_dir)
+		var chap_room_file := chap_rooms_dir.path_join("%s.json" % rid)
+		var chap_room_err := _write_json_safe(chap_room_file, room_data)
+		if not chap_room_err.is_empty():
+			return _fail(chap_room_err)
+		valid_room_files[rid + ".json"] = chap_folder
+
+		# Kompatibilitäts-Kopie im flachen rooms/-Ordner beibehalten
+		var room_file := project_dir.path_join("rooms/%s.json" % rid)
+		var room_err := _write_json_safe(room_file, room_data)
 		if not room_err.is_empty():
 			return _fail(room_err)
 
+	# Gelöschte Raumdateien aufräumen
+	_prune_deleted_room_files(project_dir.path_join("rooms"), valid_room_files, "")
+	for cid in chap_folder_by_id.keys():
+		var cfolder := str(chap_folder_by_id[cid])
+		_prune_deleted_room_files(project_dir.path_join("chapters").path_join(cfolder).path_join("rooms"), valid_room_files, cfolder)
+
 	return {"ok": true, "error": ""}
+
+
+static func get_chapter_folder_name(one_based_index: int) -> String:
+	return "kapitel_%02d" % maxi(1, one_based_index)
+
+
+static func _prune_deleted_room_files(rooms_dir: String, valid_map: Dictionary, expected_chapter_folder: String) -> void:
+	var d := DirAccess.open(rooms_dir)
+	if d == null:
+		return
+	d.list_dir_begin()
+	var fn := d.get_next()
+	while not fn.is_empty():
+		if not d.current_is_dir() and fn.ends_with(".json"):
+			var keep := valid_map.has(fn) and (expected_chapter_folder.is_empty() or str(valid_map[fn]) == expected_chapter_folder)
+			if not keep:
+				DirAccess.remove_absolute(rooms_dir.path_join(fn))
+		fn = d.get_next()
+	d.list_dir_end()
 
 
 static func load_project(path_or_dir: String) -> Dictionary:
@@ -136,7 +189,24 @@ static func load_project(path_or_dir: String) -> Dictionary:
 	if not errors.is_empty():
 		return _fail("Ungültiges Projektformat: %s" % "; ".join(errors))
 
+	# Zuerst Legacy rooms/, dann vorrangig kapitelgetrennte rooms unter chapters/kapitel_XX/rooms/ laden
 	var rooms := _load_rooms_from_dir(project_dir.path_join("rooms"))
+	var chap_root := project_dir.path_join("chapters")
+	var cdir := DirAccess.open(chap_root)
+	if cdir != null:
+		var chap_subdirs: Array[String] = []
+		cdir.list_dir_begin()
+		var sub := cdir.get_next()
+		while not sub.is_empty():
+			if cdir.current_is_dir() and sub.begins_with("kapitel_"):
+				chap_subdirs.append(sub)
+			sub = cdir.get_next()
+		cdir.list_dir_end()
+		chap_subdirs.sort()
+		for sd in chap_subdirs:
+			var crooms := _load_rooms_from_dir(chap_root.path_join(sd).path_join("rooms"))
+			for rid in crooms.keys():
+				rooms[rid] = crooms[rid]
 
 	var bundle := {
 		"project_dir": project_dir,
@@ -326,6 +396,122 @@ static func _remove_dir_recursive(dir_path: String) -> void:
 		item = d.get_next()
 	d.list_dir_end()
 	DirAccess.remove_absolute(dir_path)
+
+
+static func create_rotating_numbered_backup(bundle: Dictionary, max_slots: int = 10) -> Dictionary:
+	## Erstellt automatisch rotierende Sicherungen backup_01 bis backup_10 unter <projekt>/backups/.
+	var project_dir := str(bundle.get("project_dir", "")).strip_edges()
+	if project_dir.is_empty() or not DirAccess.dir_exists_absolute(project_dir):
+		return {"ok": false, "backup_dir": "", "slot": 0, "error": "Kein gültiger Projektordner für Backup."}
+
+	var slots := clampi(max_slots, 1, 50)
+	var backups_root := project_dir.path_join("backups")
+	if DirAccess.make_dir_recursive_absolute(backups_root) != OK:
+		return {"ok": false, "backup_dir": "", "slot": 0, "error": "Backup-Ordner konnte nicht erstellt werden."}
+
+	var state_path := backups_root.path_join("rotation_state.json")
+	var last_slot := 0
+	var st_res := _read_json(state_path)
+	if st_res["ok"] and typeof(st_res["data"]) == TYPE_DICTIONARY:
+		last_slot = int(st_res["data"].get("last_slot", 0))
+	var next_slot := (last_slot % slots) + 1
+	var slot_name := "backup_%02d" % next_slot
+	var backup_dir := backups_root.path_join(slot_name)
+
+	if DirAccess.dir_exists_absolute(backup_dir):
+		_remove_dir_recursive(backup_dir)
+	DirAccess.make_dir_recursive_absolute(backup_dir)
+
+	var copied := _copy_project_jsons_into_backup(project_dir, backup_dir)
+	_write_json_safe(state_path, {
+		"last_slot": next_slot,
+		"last_backup_name": slot_name,
+		"updated_utc": Time.get_datetime_string_from_system(true, true),
+		"max_slots": slots,
+	})
+	return {"ok": true, "backup_dir": backup_dir, "slot": next_slot, "slot_name": slot_name, "files_copied": copied, "error": ""}
+
+
+static func list_numbered_backups(project_dir: String) -> Array[String]:
+	var out: Array[String] = []
+	var backups_root := project_dir.path_join("backups")
+	var d := DirAccess.open(backups_root)
+	if d == null:
+		return out
+	d.list_dir_begin()
+	var item := d.get_next()
+	while not item.is_empty():
+		if d.current_is_dir() and item.begins_with("backup_"):
+			out.append(backups_root.path_join(item))
+		item = d.get_next()
+	d.list_dir_end()
+	out.sort()
+	return out
+
+
+static func _copy_project_jsons_into_backup(project_dir: String, backup_dir: String) -> int:
+	var json_files := [
+		AppConstants.PROJECT_FILENAME,
+		"chapters/chapters.json",
+		"items/items.json",
+		"characters/characters.json",
+		"dialogs/dialogs.json",
+		"events/events.json",
+		"puzzles/puzzles.json",
+		"cutscenes/cutscenes.json",
+		"variables/variables.json",
+		"audio/audio_library.json",
+		"audio/voice_profiles.json",
+		"ui_styles/ui_styles.json",
+	]
+	var copied := 0
+	for rel in json_files:
+		var src := project_dir.path_join(rel)
+		if FileAccess.file_exists(src):
+			var dst := backup_dir.path_join(rel)
+			DirAccess.make_dir_recursive_absolute(dst.get_base_dir())
+			if DirAccess.copy_absolute(src, dst) == OK:
+				copied += 1
+
+	# Kapitel-Ordner (chapters/kapitel_XX/...) mitsichern
+	var chap_root := project_dir.path_join("chapters")
+	var cdir := DirAccess.open(chap_root)
+	if cdir != null:
+		cdir.list_dir_begin()
+		var sub := cdir.get_next()
+		while not sub.is_empty():
+			if cdir.current_is_dir() and sub.begins_with("kapitel_"):
+				copied += _copy_json_tree(chap_root.path_join(sub), backup_dir.path_join("chapters").path_join(sub))
+			sub = cdir.get_next()
+		cdir.list_dir_end()
+
+	# Flachen rooms/-Ordner ebenfalls mitsichern
+	copied += _copy_json_tree(project_dir.path_join("rooms"), backup_dir.path_join("rooms"))
+	return copied
+
+
+static func _copy_json_tree(src_dir: String, dst_dir: String) -> int:
+	var d := DirAccess.open(src_dir)
+	if d == null:
+		return 0
+	DirAccess.make_dir_recursive_absolute(dst_dir)
+	var copied := 0
+	d.list_dir_begin()
+	var item := d.get_next()
+	while not item.is_empty():
+		if item == "." or item == "..":
+			item = d.get_next()
+			continue
+		var s := src_dir.path_join(item)
+		var t := dst_dir.path_join(item)
+		if d.current_is_dir():
+			copied += _copy_json_tree(s, t)
+		elif item.ends_with(".json"):
+			if DirAccess.copy_absolute(s, t) == OK:
+				copied += 1
+		item = d.get_next()
+	d.list_dir_end()
+	return copied
 
 
 static func _fail(message: String) -> Dictionary:

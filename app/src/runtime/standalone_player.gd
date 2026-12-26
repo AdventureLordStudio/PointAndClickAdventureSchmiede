@@ -407,6 +407,10 @@ func _on_stage_clicked(logical_pos: Vector2, hit_target_id: String, hit_kind: St
 	if hit_target_id.is_empty():
 		session.click_walk_to(logical_pos)
 		return
+	if hit_kind == "exit" and _active_verb == "walk":
+		session.walk_to_exit_and_transition(hit_target_id)
+		_refresh_hud()
+		return
 	var walk_pos := session.get_target_walk_position(hit_target_id, hit_kind, logical_pos)
 	if _active_verb == "walk":
 		if session.has_rule_for_target("walk", hit_target_id):

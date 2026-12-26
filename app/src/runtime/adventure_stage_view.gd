@@ -64,7 +64,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func get_tooltip_at_logical_pos(lpos: Vector2) -> String:
-	## Ermittelt den Schwebetext unter Berücksichtigung der aktuell aktiven Hintergrund-Variante.
+	## Ermittelt den Schwebetext unter Berücksichtigung von Raum-Zustand, Variante, Ausgängen & NPCs.
 	if session == null or not session.is_active:
 		return ""
 	var hit := _hit_test(lpos)
@@ -73,10 +73,16 @@ func get_tooltip_at_logical_pos(lpos: Vector2) -> String:
 	if hid.is_empty():
 		return ""
 	match hkind:
+		"exit":
+			var ex := RoomDocument.find_exit(session.get_current_room(), hid)
+			return str(ex.get("name", hid))
 		"item":
 			var it := ItemDocument.find_item(session.bundle, hid)
 			return str(it.get("name", hid))
 		"npc":
+			var rnpc := RoomDocument.find_npc(session.get_current_room(), hid)
+			if not rnpc.is_empty():
+				return str(rnpc.get("name", hid))
 			var ch := CharacterDocument.find_character(session.bundle, hid)
 			return str(ch.get("name", hid))
 		"object":
@@ -84,6 +90,21 @@ func get_tooltip_at_logical_pos(lpos: Vector2) -> String:
 			var tt := str(obj.get("tooltip_text", "")).strip_edges()
 			return tt if not tt.is_empty() else str(obj.get("name", ""))
 	return ""
+
+
+func _is_room_npc_visible(npc: Dictionary) -> bool:
+	var vc: Dictionary = npc.get("visible_condition", {})
+	var mode := str(vc.get("mode", "always"))
+	var flag_name := str(vc.get("flag_name", "")).strip_edges()
+	if mode == "always" or flag_name.is_empty():
+		return true
+	var flags: Dictionary = session.save_data.get("global_state", {}).get("flags", {})
+	var flag_on := bool(flags.get(flag_name, false))
+	if mode == "flag_true":
+		return flag_on
+	if mode == "flag_false":
+		return not flag_on
+	return true
 
 
 func _draw() -> void:
@@ -106,10 +127,13 @@ func _draw() -> void:
 	var rect := _compute_stage_rect(lsize)
 	var scale_f := rect.size.x / maxf(1.0, float(lsize.x))
 
-	# Raum-Hintergrund (inkl. aktiver Hintergrund-Variante wie 4b.bmp / 4c.bmp / 5b.bmp!)
+	# Raum-Hintergrund (Zustand A/B + aktive Hintergrund-Variante!)
 	draw_rect(rect, Color(0.11, 0.14, 0.19, 1.0), true)
 	var active_variant := session.get_active_background_variant_id()
+	var active_rstate := session.get_active_room_state_key()
 	var bg_rel := RoomDocument.resolve_background_image(room, active_variant)
+	if active_variant == "default" and active_rstate == "B":
+		bg_rel = RoomDocument.get_state_background(room, "B")
 	var bg_tex := _load_tex(bg_rel)
 	if bg_tex != null:
 		draw_texture_rect(bg_tex, rect, false)
@@ -119,11 +143,13 @@ func _draw() -> void:
 	var obj_states: Dictionary = rstate.get("object_states", {})
 	var drawables: Array[Dictionary] = []
 
-	# 1. Raumobjekte (gefiltert nach aktiver Hintergrund-Variante!)
+	# 1. Raumobjekte (gefiltert nach aktiver Variante & Zustand A/B!)
 	for obj in room.get("objects", []):
 		if typeof(obj) != TYPE_DICTIONARY:
 			continue
 		if not RoomDocument.is_object_active_for_variant(obj, active_variant):
+			continue
+		if not RoomDocument.is_active_in_room_state(obj, active_rstate):
 			continue
 		var oid := str(obj.get("id", ""))
 		var vis := bool(obj.get("visible_by_default", true))
@@ -158,7 +184,7 @@ func _draw() -> void:
 			"data": {"item": raw_item, "position": item_pos},
 		})
 
-	# 3. NPCs in diesem Raum
+	# 3. NPCs in diesem Raum (v1.x placed_characters + v2.0 npcs mit Sichtbarkeits-Bedingung)
 	var npc_states: Dictionary = session.save_data.get("global_state", {}).get("npc_states", {})
 	for pc in room.get("placed_characters", []):
 		if typeof(pc) != TYPE_DICTIONARY:
@@ -176,6 +202,24 @@ func _draw() -> void:
 			"z": 15,
 			"baseline": p_vec.y,
 			"data": {"character_id": cid, "position": p_vec, "facing": str(pc.get("facing", "front"))},
+		})
+	for npc in RoomDocument.get_npcs(room):
+		if typeof(npc) != TYPE_DICTIONARY:
+			continue
+		if not RoomDocument.is_active_in_room_state(npc, active_rstate) or not _is_room_npc_visible(npc):
+			continue
+		var p_arr2: Array = npc.get("position", [420, 540])
+		var p_vec2 := Vector2(float(p_arr2[0]), float(p_arr2[1]))
+		drawables.append({
+			"kind": "npc",
+			"z": 15,
+			"baseline": p_vec2.y,
+			"data": {
+				"character_id": str(npc.get("character_id", npc.get("id", ""))),
+				"display_name": str(npc.get("name", "NPC")),
+				"position": p_vec2,
+				"facing": str(npc.get("facing", "front")),
+			},
 		})
 
 	# 4. Spielfigur
@@ -214,9 +258,10 @@ func _draw() -> void:
 			draw_rect(rect, Color(0.02, 0.02, 0.05, 0.78), true)
 			draw_string(font, rect.position + Vector2(16, 28), "🌑 Stockdunkel – Lichtquelle benötigt!", HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 32, 14, Color(0.85, 0.88, 0.95))
 
-	# Cutscene-Fade
-	if session.cutscene_runner.screen_fade_alpha > 0.01:
-		draw_rect(rect, Color(0.0, 0.0, 0.0, clampf(session.cutscene_runner.screen_fade_alpha, 0.0, 1.0)), true)
+	# Cutscene-Fade & kurze Schwarzblende (1024×768) bei Raumwechsel
+	var fade_alpha := maxf(session.cutscene_runner.screen_fade_alpha, session.room_fade_alpha)
+	if fade_alpha > 0.01:
+		draw_rect(rect, Color(0.0, 0.0, 0.0, clampf(fade_alpha, 0.0, 1.0)), true)
 
 	# Klassischer Schwebetext / Tooltip direkt über dem Mauszeiger (aus aktiver UI-Schablone!)
 	if not _hover_tooltip.is_empty() and not session.dialog_runner.is_active and not session.cutscene_runner.is_running:
@@ -482,6 +527,31 @@ func _point_hits_object(obj: Dictionary, lpos: Vector2) -> bool:
 
 func _hit_test(lpos: Vector2) -> Dictionary:
 	var room := session.get_current_room()
+	var active_variant := session.get_active_background_variant_id()
+	var active_rstate := session.get_active_room_state_key()
+	var obj_states: Dictionary = session.active_room_restore.get("room_state", {}).get("object_states", {})
+
+	# 0. Blockierende Vordergrund-/Abdeck-Objekte prüfen ("Blockiert darunterliegende Objekte bis entfernt/benutzt"!)
+	var objs: Array = room.get("objects", []).duplicate()
+	objs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("z_index", 10)) > int(b.get("z_index", 10)))
+	for obj in objs:
+		if not RoomDocument.is_object_active_for_variant(obj, active_variant):
+			continue
+		if not RoomDocument.is_active_in_room_state(obj, active_rstate):
+			continue
+		if not bool(obj.get("blocks_objects_below", false)):
+			continue
+		var oid := str(obj.get("id", ""))
+		var vis := bool(obj.get("visible_by_default", true))
+		var cur_st := int(obj.get("default_state", 0))
+		if obj_states.has(oid):
+			if obj_states[oid].has("visible"):
+				vis = bool(obj_states[oid]["visible"])
+			if obj_states[oid].has("state"):
+				cur_st = int(obj_states[oid]["state"])
+		if vis and cur_st == 0 and _point_hits_object(obj, lpos):
+			return {"id": oid, "kind": "object"}
+
 	# 1. Sichtbare Gegenstände im Raum
 	for raw_item in InventoryService.get_visible_items_in_room(session.bundle, session.save_data, room):
 		var iid := str(raw_item["id"])
@@ -490,7 +560,8 @@ func _hit_test(lpos: Vector2) -> Dictionary:
 		var ipos := Vector2(float(pos_arr[0]), float(pos_arr[1])) if pos_arr.size() >= 2 else Vector2(360, 500)
 		if lpos.distance_to(ipos) <= 32.0:
 			return {"id": iid, "kind": "item"}
-	# 2. NPCs im Raum
+
+	# 2. NPCs im Raum (v1.x placed_characters + v2.0 npcs mit Bedingung)
 	var npc_states: Dictionary = session.save_data.get("global_state", {}).get("npc_states", {})
 	for pc in room.get("placed_characters", []):
 		if typeof(pc) != TYPE_DICTIONARY:
@@ -505,13 +576,29 @@ func _hit_test(lpos: Vector2) -> Dictionary:
 		var p := Vector2(float(pa[0]), float(pa[1]))
 		if Rect2(p.x - 28, p.y - 80, 56, 84).has_point(lpos):
 			return {"id": cid, "kind": "npc"}
-	# 3. Raumobjekte (höchstes Z zuerst, gefiltert nach aktiver Hintergrund-Variante!)
-	var active_variant := session.get_active_background_variant_id()
-	var objs: Array = room.get("objects", []).duplicate()
-	objs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("z_index", 10)) > int(b.get("z_index", 10)))
-	var obj_states: Dictionary = session.active_room_restore.get("room_state", {}).get("object_states", {})
+	for npc in RoomDocument.get_npcs(room):
+		if typeof(npc) != TYPE_DICTIONARY:
+			continue
+		if not RoomDocument.is_active_in_room_state(npc, active_rstate) or not _is_room_npc_visible(npc):
+			continue
+		var pa2: Array = npc.get("position", [420, 540])
+		var p2 := Vector2(float(pa2[0]), float(pa2[1]))
+		if Rect2(p2.x - 28, p2.y - 84, 56, 88).has_point(lpos):
+			return {"id": str(npc.get("id", "")), "kind": "npc"}
+
+	# 3. 11 Ausgangs-Felder (Exits)
+	for ex in RoomDocument.get_exits(room):
+		if typeof(ex) != TYPE_DICTIONARY or not RoomDocument.is_active_in_room_state(ex, active_rstate):
+			continue
+		var er: Array = ex.get("rect", [])
+		if er.size() == 4 and Rect2(float(er[0]), float(er[1]), float(er[2]), float(er[3])).has_point(lpos):
+			return {"id": str(ex.get("id", "")), "kind": "exit"}
+
+	# 4. Raumobjekte (höchstes Z zuerst, gefiltert nach Variante & Raum-Zustand A/B!)
 	for obj in objs:
 		if not RoomDocument.is_object_active_for_variant(obj, active_variant):
+			continue
+		if not RoomDocument.is_active_in_room_state(obj, active_rstate):
 			continue
 		var oid := str(obj.get("id", ""))
 		var vis := bool(obj.get("visible_by_default", true))

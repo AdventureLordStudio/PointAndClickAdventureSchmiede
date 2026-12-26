@@ -73,7 +73,7 @@ static func _pack_dir_recursive(
 		var rel := item if rel_prefix.is_empty() else (rel_prefix + "/" + item)
 		var abs_item := cur_dir.path_join(item)
 		if dir.current_is_dir():
-			if rel == "_backups" or item == "_backups":
+			if rel == "_backups" or item == "_backups" or rel == "backups" or item == "backups":
 				stats["skipped"] = int(stats["skipped"]) + 1
 				item = dir.get_next()
 				continue
@@ -240,6 +240,13 @@ static func load_bundle_from_pack(p_pack_path: String) -> Dictionary:
 			var rdata: Dictionary = rres["data"]
 			var rid := str(rdata.get("id", rfile.get_file().get_basename()))
 			rooms[rid] = rdata
+	for cfile in pkg.list_files_in_dir("chapters", "json"):
+		if cfile.contains("/rooms/"):
+			var crres := pkg.read_json(cfile)
+			if crres["ok"] and typeof(crres["data"]) == TYPE_DICTIONARY:
+				var crdata: Dictionary = crres["data"]
+				var crid := str(crdata.get("id", cfile.get_file().get_basename()))
+				rooms[crid] = crdata
 
 	var bundle := {
 		"project_dir": p_pack_path.get_base_dir(),

@@ -4,11 +4,12 @@ extends RefCounted
 ## Lädt und importiert Bilddateien (BMP, PNG inkl. Transparenz, sowie klassische Windows .cur-Cursor)
 ## zuverlässig zur Laufzeit in den Projekt-Asset-Ordner.
 
-const SUPPORTED_EXTENSIONS := ["png", "bmp", "jpg", "jpeg", "webp", "cur"]
+const SUPPORTED_EXTENSIONS := ["png", "bmp", "gif", "jpg", "jpeg", "webp", "cur", "ico"]
+const MAX_CURSOR_SIZE := 128
 
 
 static func load_image_any(file_path: String) -> Dictionary:
-	## Lädt eine beliebige unterstützte Grafikdatei.
+	## Lädt eine beliebige unterstützte Grafikdatei (24-Bit-BMP, PNG, GIF mit Transparenz, CUR/ICO).
 	## Rückgabe: {"ok": bool, "image": Image, "hotspot": Vector2i, "error": String}
 	if not FileAccess.file_exists(file_path):
 		return {"ok": false, "image": null, "hotspot": Vector2i.ZERO, "error": "Datei nicht gefunden: %s" % file_path}
@@ -16,6 +17,8 @@ static func load_image_any(file_path: String) -> Dictionary:
 	var ext := file_path.get_extension().to_lower()
 	if ext == "cur" or ext == "ico":
 		return load_windows_cursor(file_path)
+	if ext == "gif":
+		return GifAndBmpCodec.load_gif_first_frame(file_path)
 
 	var img := Image.new()
 	var err := img.load(file_path)
@@ -36,9 +39,15 @@ static func load_texture_any(file_path: String) -> Dictionary:
 	return {"ok": true, "texture": tex, "image": res["image"], "hotspot": res["hotspot"], "error": ""}
 
 
-static func import_into_project(source_path: String, project_dir: String, target_subfolder: String = "assets/objects") -> Dictionary:
-	## Importiert eine externe Datei (BMP, PNG, CUR, ...) sicher in den Projektordner.
-	## BMP/PNG werden als Original oder bei CUR als PNG + Hotspot-Metadaten abgelegt.
+static func import_into_project(
+	source_path: String,
+	project_dir: String,
+	target_subfolder: String = "assets/objects",
+	custom_hotspot: Variant = null
+) -> Dictionary:
+	## Importiert eine externe Datei (BMP, PNG, GIF, CUR, ICO) sicher in den Projektordner:
+	## - GIF wird automatisch verlustfrei als transparentes PNG gespeichert.
+	## - Cursor (.cur, .ico oder Zielordner assets/cursors) werden auf max. 128x128 px als PNG + Hotspot gespeichert.
 	if project_dir.strip_edges().is_empty():
 		return {"ok": false, "relative_path": "", "absolute_path": "", "hotspot": Vector2i.ZERO, "error": "Kein Projekt geöffnet."}
 
@@ -52,8 +61,9 @@ static func import_into_project(source_path: String, project_dir: String, target
 		return {"ok": false, "relative_path": "", "absolute_path": "", "hotspot": Vector2i.ZERO, "error": "Zielordner konnte nicht erstellt werden."}
 
 	var ext := source_path.get_extension().to_lower()
+	var is_cursor := (ext == "cur" or ext == "ico" or target_subfolder.begins_with("assets/cursors"))
 	var base_slug := IdGenerator.slugify(source_path.get_file().get_basename())
-	var out_ext := "png" if ext == "cur" or ext == "ico" else ext
+	var out_ext := "png" if (is_cursor or ext == "gif") else ext
 	if out_ext.is_empty():
 		out_ext = "png"
 
@@ -65,12 +75,27 @@ static func import_into_project(source_path: String, project_dir: String, target
 		abs_dest = dest_folder.path_join(filename)
 		suffix += 1
 
-	var img: Image = loaded["image"]
+	var img: Image = (loaded["image"] as Image).duplicate()
+	var hotspot: Vector2i = loaded["hotspot"]
+	if typeof(custom_hotspot) == TYPE_VECTOR2I:
+		hotspot = custom_hotspot
+
+	# Cursor auf maximal 128x128 px begrenzen (Hotspot proportional mitskalieren)
+	if is_cursor and (img.get_width() > MAX_CURSOR_SIZE or img.get_height() > MAX_CURSOR_SIZE):
+		var factor := minf(float(MAX_CURSOR_SIZE) / float(img.get_width()), float(MAX_CURSOR_SIZE) / float(img.get_height()))
+		var nw := maxi(1, int(roundf(float(img.get_width()) * factor)))
+		var nh := maxi(1, int(roundf(float(img.get_height()) * factor)))
+		img.resize(nw, nh, Image.INTERPOLATE_LANCZOS)
+		hotspot = Vector2i(
+			clampi(int(roundf(float(hotspot.x) * factor)), 0, nw - 1),
+			clampi(int(roundf(float(hotspot.y) * factor)), 0, nh - 1)
+		)
+
 	var save_err := OK
 	if out_ext == "png":
 		save_err = img.save_png(abs_dest)
 	else:
-		# Originaldatei (z. B. 1024x768 BMP) direkt verlustfrei kopieren
+		# Originaldatei (z. B. 1024x768 24-Bit-BMP) direkt verlustfrei kopieren
 		save_err = DirAccess.copy_absolute(source_path, abs_dest)
 		if save_err != OK:
 			filename = "%s.png" % base_slug
@@ -80,8 +105,7 @@ static func import_into_project(source_path: String, project_dir: String, target
 	if save_err != OK:
 		return {"ok": false, "relative_path": "", "absolute_path": "", "hotspot": Vector2i.ZERO, "error": "Importierte Grafik konnte nicht gespeichert werden."}
 
-	var hotspot: Vector2i = loaded["hotspot"]
-	if ext == "cur":
+	if is_cursor:
 		var meta_path := abs_dest + ".cursor.json"
 		var meta_file := FileAccess.open(meta_path, FileAccess.WRITE)
 		if meta_file != null:
@@ -101,6 +125,7 @@ static func import_into_project(source_path: String, project_dir: String, target
 		"width": img.get_width(),
 		"height": img.get_height(),
 		"hotspot": hotspot,
+		"converted_from_gif": (ext == "gif"),
 		"error": "",
 	}
 

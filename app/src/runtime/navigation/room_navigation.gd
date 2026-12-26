@@ -16,12 +16,12 @@ var _rows: int = 1
 var _walkable_cells: Array[Vector2i] = []
 
 
-func build_from_room(room: Dictionary, p_cell_size: int = 16) -> void:
+func build_from_room(room: Dictionary, p_cell_size: int = 16, state_key: String = "A") -> void:
 	cell_size = clampi(p_cell_size, 8, 64)
 	var ls: Array = room.get("logical_size", [1024, 768])
 	logical_size = Vector2(float(ls[0]), float(ls[1])) if ls.size() == 2 else Vector2(1024, 768)
-	walkable_polygons = _parse_polygons(room.get("walkable_polygons", []))
-	obstacle_polygons = _parse_polygons(room.get("obstacle_polygons", []))
+	walkable_polygons = _parse_polygons(RoomDocument.get_state_walkable_polygons(room, state_key))
+	obstacle_polygons = _parse_polygons(RoomDocument.get_state_obstacle_polygons(room, state_key))
 	rebuild_grid()
 
 

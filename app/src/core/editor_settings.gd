@@ -8,7 +8,7 @@ extends RefCounted
 ## - Fenster beim Start automatisch maximieren (ideal für FullHD / 2K / 4K)
 ## - Portabler Speicherort: `./config/editor_settings.json` direkt neben der .exe!
 
-const MIN_FONT_SIZE := 12
+const MIN_FONT_SIZE := 15
 const MAX_FONT_SIZE := 24
 const AUTOSAVE_INTERVAL_OPTIONS := [
 	{"minutes": 0, "label": "Aus (nur manuell mit Strg+S)"},
@@ -26,7 +26,7 @@ static func get_default_settings() -> Dictionary:
 		"editor_font_id": FontManager.DEFAULT_EDITOR_FONT_ID,
 		"editor_font_size": 15,
 		"autosave_interval_minutes": 3,
-		"max_project_backups": 5,
+		"max_project_backups": 10,
 		"start_maximized": true,
 		"portable_projects_enabled": true,
 	}
@@ -55,7 +55,7 @@ static func load_settings(custom_path: String = "") -> Dictionary:
 			parsed[k] = defaults[k]
 	parsed["editor_font_size"] = clampi(int(parsed.get("editor_font_size", 15)), MIN_FONT_SIZE, MAX_FONT_SIZE)
 	parsed["autosave_interval_minutes"] = clampi(int(parsed.get("autosave_interval_minutes", 3)), 0, 60)
-	parsed["max_project_backups"] = clampi(int(parsed.get("max_project_backups", 5)), 1, 20)
+	parsed["max_project_backups"] = clampi(int(parsed.get("max_project_backups", 10)), 1, 20)
 	return parsed
 
 
@@ -92,8 +92,36 @@ static func build_editor_theme(settings: Dictionary = {}) -> Theme:
 	return AppTheme.build_theme(fsize, custom_font)
 
 
+static func compute_auto_content_scale(screen_scale: float, window_height: int) -> float:
+	## Berechnet den optimalen content_scale_factor für FullHD (1080p), 2K (1440p) und 4K (2160p).
+	var by_dpi := clampf(screen_scale, 1.0, 2.5) if screen_scale > 0.1 else 1.0
+	var by_height := 1.0
+	if window_height >= 2000:
+		by_height = 1.65
+	elif window_height >= 1350:
+		by_height = 1.25
+	elif window_height >= 1000:
+		by_height = 1.0
+	else:
+		by_height = 0.95
+	return clampf(maxf(by_dpi, by_height), 0.9, 2.25)
+
+
+static func apply_auto_content_scale(win: Window) -> float:
+	if win == null or DisplayServer.get_name() == "headless":
+		return 1.0
+	var screen_idx := win.current_screen
+	var s_scale := DisplayServer.screen_get_scale(screen_idx)
+	var h := win.size.y
+	if h <= 0:
+		h = DisplayServer.screen_get_usable_rect(screen_idx).size.y
+	var factor := compute_auto_content_scale(s_scale, h)
+	win.content_scale_factor = factor
+	return factor
+
+
 static func apply_window_startup_geometry(win: Window, settings: Dictionary = {}) -> void:
-	## Passt das Editor-Fenster beim Start automatisch an FullHD / 2K / 4K an.
+	## Passt das Editor-Fenster beim Start automatisch an FullHD / 2K / 4K an und setzt content_scale_factor.
 	if win == null or DisplayServer.get_name() == "headless":
 		return
 	var cfg := settings if not settings.is_empty() else load_settings()
@@ -106,3 +134,4 @@ static func apply_window_startup_geometry(win: Window, settings: Dictionary = {}
 		var target_h := mini(1020, int(roundf(float(usable.size.y) * 0.90)))
 		win.size = Vector2i(target_w, target_h)
 		win.position = usable.position + (usable.size - win.size) / 2
+	apply_auto_content_scale(win)

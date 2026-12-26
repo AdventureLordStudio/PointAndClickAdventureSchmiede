@@ -62,10 +62,12 @@ func save_current_project() -> Dictionary:
 	if not res["ok"]:
 		status_message.emit(res["error"], true)
 		return res
+	var bres := ProjectRepository.create_rotating_numbered_backup(current_bundle, 10)
 	_set_dirty(false)
 	RecentProjects.add_project(current_bundle["project_dir"], current_bundle["config"]["title"], recent_store_path)
 	project_saved.emit(current_bundle["project_dir"])
-	status_message.emit("Projekt erfolgreich gespeichert.", false)
+	var bnote := " (Sicherung %s erstellt)" % str(bres.get("slot_name", "")) if bool(bres.get("ok", false)) else ""
+	status_message.emit("Projekt erfolgreich gespeichert%s." % bnote, false)
 	return res
 
 

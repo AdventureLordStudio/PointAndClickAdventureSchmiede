@@ -36,6 +36,7 @@ func _run_all() -> void:
 	TestUpdate11ComfortFeatures.run(Callable(self, "_assert"), tmp_base, root.get_node("ActionLockManager"), root)
 	TestUpdate14FontsPlayerPortable.run(Callable(self, "_assert"), tmp_base, root)
 	TestUpdate15GameplayUiPolish.run(Callable(self, "_assert"), tmp_base, root.get_node("ActionLockManager"), root)
+	TestV20SingleWindowAndTools.run(Callable(self, "_assert"), tmp_base, root.get_node("ActionLockManager"), root)
 
 	_cleanup_dir(tmp_base)
 
@@ -45,7 +46,7 @@ func _run_all() -> void:
 			printerr("  FEHLER: " + f)
 		quit(1)
 	else:
-		print("ALLE TESTS (STUFE 1 BIS 9 + UPDATES 1.1–1.5) ERFOLGREICH BESTANDEN!")
+		print("ALLE TESTS (v2.0 RELAISE 001 + ALLE STUFEN) ERFOLGREICH BESTANDEN!")
 		quit(0)
 
 
@@ -228,15 +229,16 @@ func _test_main_shell_ui_instantiation(tmp_base: String) -> void:
 	root.add_child(main_node)
 	await process_frame
 
+	var single_shell := main_node.get_node("%SingleWindowShell")
 	var start_screen := main_node.get_node("%StartScreen")
 	var workspace_shell := main_node.get_node("%WorkspaceShell")
-	_assert(start_screen.visible and not workspace_shell.visible, "Startbildschirm ist beim Start sichtbar")
+	_assert(single_shell.visible and not start_screen.visible, "Maker startet direkt in die leere Ein-Fenster-Raumansicht (KEIN Startmenü!)")
 
 	var ui_proj_dir := tmp_base.path_join("ui_workflow_projekt")
 	var res: Dictionary = pm.create_project(ui_proj_dir, "UI-Test-Adventure", "Autor")
 	await process_frame
 	_assert(res["ok"], "Projektanlage über ProjectManager erfolgreich")
-	_assert(not start_screen.visible and workspace_shell.visible, "Nach Projektanlage wechselt die Oberfläche in den Arbeitsbereich")
+	_assert(single_shell.visible and not start_screen.visible, "Nach Projektanlage bleibt der Ein-Fenster-Baukasten aktiv")
 
 	workspace_shell.select_section("rooms")
 	await process_frame
@@ -296,7 +298,7 @@ func _test_main_shell_ui_instantiation(tmp_base: String) -> void:
 
 	pm.close_current_project()
 	await process_frame
-	_assert(start_screen.visible and not workspace_shell.visible, "Schließen kehrt sauber zum Startbildschirm zurück")
+	_assert(single_shell.visible and not start_screen.visible, "Schließen bleibt sauber in der Ein-Fenster-Raumansicht")
 
 	main_node.queue_free()
 	await process_frame

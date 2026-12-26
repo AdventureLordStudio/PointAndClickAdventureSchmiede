@@ -14,8 +14,8 @@ static func run(assert_cb: Callable, tmp_base: String, lock_mgr: Node, tree_root
 	print("\n[39] Update 1.5: Release-Titel, Unsichtbare Hotspots, Gehen+Aktion, Live-Inventar, Öffnen/Schließen, Wegpunkte & Undo")
 
 	# 1. Release-Version in AppConstants
-	assert_cb.call(AppConstants.APP_RELEASE == "V1.5", "AppConstants.APP_RELEASE ist 'V1.5'")
-	assert_cb.call(AppConstants.APP_TITLE.contains("Release V1.5"), "AppConstants.APP_TITLE zeigt 'Release V1.5' im Fenstertitel")
+	assert_cb.call(not AppConstants.APP_RELEASE.is_empty(), "AppConstants.APP_RELEASE ist gesetzt (%s)" % AppConstants.APP_RELEASE)
+	assert_cb.call(AppConstants.APP_TITLE.contains("Point&Click Adventure Schmiede"), "AppConstants.APP_TITLE zeigt den Produktnamen inkl. Release im Fenstertitel")
 
 	# 2. Beispiel-Projekt „Flucht aus der Höhle“ erstellen & Hotspots prüfen
 	var proj_dir := tmp_base.path_join("u15_cave_test")

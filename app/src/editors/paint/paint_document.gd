@@ -6,7 +6,10 @@ extends RefCounted
 ## (Stift, Pinsel, Radierer, Füllen, Linie, Rechteck, Ellipse, Auswahl, Pipette, Text),
 ## Rückgängig/Wiederholen sowie PNG-Export und mehrschichtiges Speichern (.pncpaint.json).
 
-const MAX_UNDO_STEPS := 25
+const MAX_UNDO_STEPS := 60
+const SHAPE_OUTLINE := 0
+const SHAPE_FILLED := 1
+const SHAPE_OUTLINE_AND_FILL := 2
 
 var width: int = 1024
 var height: int = 768
@@ -239,57 +242,214 @@ func draw_line(p0: Vector2i, p1: Vector2i, color: Color, size: int = 3) -> void:
 
 
 func draw_rect_shape(p0: Vector2i, p1: Vector2i, color: Color, size: int = 2, filled: bool = false) -> void:
-	var img := get_active_image()
-	if img == null:
-		return
-	var x0 := clampi(mini(p0.x, p1.x), 0, width - 1)
-	var y0 := clampi(mini(p0.y, p1.y), 0, height - 1)
-	var x1 := clampi(maxi(p0.x, p1.x), 0, width - 1)
-	var y1 := clampi(maxi(p0.y, p1.y), 0, height - 1)
-	if filled:
-		for y in range(y0, y1 + 1):
-			for x in range(x0, x1 + 1):
-				_blend_pixel(img, x, y, color)
-	else:
-		var thickness := maxi(1, size)
-		_stroke_segment(img, Vector2i(x0, y0), Vector2i(x1, y0), color, thickness, false, false)
-		_stroke_segment(img, Vector2i(x1, y0), Vector2i(x1, y1), color, thickness, false, false)
-		_stroke_segment(img, Vector2i(x1, y1), Vector2i(x0, y1), color, thickness, false, false)
-		_stroke_segment(img, Vector2i(x0, y1), Vector2i(x0, y0), color, thickness, false, false)
+	draw_rect_shape_styled(p0, p1, color, size, SHAPE_FILLED if filled else SHAPE_OUTLINE, color)
+
+
+func draw_rect_shape_styled(p0: Vector2i, p1: Vector2i, outline_color: Color, size: int = 2, style: int = SHAPE_OUTLINE, fill_color: Color = Color.WHITE) -> void:
+	var pts := build_rect_points(p0, p1)
+	draw_polygon_shape(pts, outline_color, size, style, fill_color)
+
+
+func draw_rounded_rect_shape(p0: Vector2i, p1: Vector2i, outline_color: Color, size: int = 2, style: int = SHAPE_OUTLINE, fill_color: Color = Color.WHITE) -> void:
+	var pts := build_rounded_rect_points(p0, p1)
+	draw_polygon_shape(pts, outline_color, size, style, fill_color)
 
 
 func draw_ellipse_shape(p0: Vector2i, p1: Vector2i, color: Color, size: int = 2, filled: bool = false) -> void:
-	var img := get_active_image()
-	if img == null:
-		return
-	var x0 := mini(p0.x, p1.x)
-	var y0 := mini(p0.y, p1.y)
-	var x1 := maxi(p0.x, p1.x)
-	var y1 := maxi(p0.y, p1.y)
-	var rx := maxf(1.0, float(x1 - x0) * 0.5)
-	var ry := maxf(1.0, float(y1 - y0) * 0.5)
-	var cx := float(x0) + rx
-	var cy := float(y0) + ry
-	var min_x := clampi(x0, 0, width - 1)
-	var max_x := clampi(x1, 0, width - 1)
-	var min_y := clampi(y0, 0, height - 1)
-	var max_y := clampi(y1, 0, height - 1)
+	draw_ellipse_shape_styled(p0, p1, color, size, SHAPE_FILLED if filled else SHAPE_OUTLINE, color)
 
-	if filled:
-		for y in range(min_y, max_y + 1):
-			var dy := (float(y) - cy) / ry
-			for x in range(min_x, max_x + 1):
-				var dx := (float(x) - cx) / rx
-				if dx * dx + dy * dy <= 1.0:
-					_blend_pixel(img, x, y, color)
+
+func draw_ellipse_shape_styled(p0: Vector2i, p1: Vector2i, outline_color: Color, size: int = 2, style: int = SHAPE_OUTLINE, fill_color: Color = Color.WHITE, force_circle: bool = false) -> void:
+	var pts := build_ellipse_points(p0, p1, force_circle)
+	draw_polygon_shape(pts, outline_color, size, style, fill_color)
+
+
+func draw_circle_shape(p0: Vector2i, p1: Vector2i, outline_color: Color, size: int = 2, style: int = SHAPE_OUTLINE, fill_color: Color = Color.WHITE) -> void:
+	draw_ellipse_shape_styled(p0, p1, outline_color, size, style, fill_color, true)
+
+
+func draw_triangle_shape(p0: Vector2i, p1: Vector2i, outline_color: Color, size: int = 2, style: int = SHAPE_OUTLINE, fill_color: Color = Color.WHITE) -> void:
+	var pts := build_triangle_points(p0, p1)
+	draw_polygon_shape(pts, outline_color, size, style, fill_color)
+
+
+func draw_star_shape(p0: Vector2i, p1: Vector2i, outline_color: Color, size: int = 2, style: int = SHAPE_OUTLINE, fill_color: Color = Color.WHITE) -> void:
+	var pts := build_star_points(p0, p1, 5)
+	draw_polygon_shape(pts, outline_color, size, style, fill_color)
+
+
+func draw_arrow_shape(p0: Vector2i, p1: Vector2i, outline_color: Color, size: int = 3, style: int = SHAPE_FILLED, fill_color: Color = Color.WHITE) -> void:
+	var pts := build_arrow_points(p0, p1, maxf(6.0, float(size) * 2.2))
+	if pts.size() >= 3:
+		draw_polygon_shape(pts, outline_color, maxi(1, size / 2), style, fill_color if style == SHAPE_OUTLINE_AND_FILL else outline_color)
 	else:
-		var steps := maxi(32, int(2.0 * PI * maxf(rx, ry)))
-		var prev := Vector2i(int(round(cx + rx)), int(round(cy)))
-		for i in range(1, steps + 1):
-			var angle := (float(i) / float(steps)) * TAU
-			var cur := Vector2i(int(round(cx + cos(angle) * rx)), int(round(cy + sin(angle) * ry)))
-			_stroke_segment(img, prev, cur, color, maxi(1, size), false, false)
-			prev = cur
+		draw_line(p0, p1, outline_color, size)
+
+
+func draw_polygon_shape(pts: PackedVector2Array, outline_color: Color, size: int = 2, style: int = SHAPE_OUTLINE, fill_color: Color = Color.WHITE) -> void:
+	var img := get_active_image()
+	if img == null or pts.size() < 2:
+		return
+	if (style == SHAPE_FILLED or style == SHAPE_OUTLINE_AND_FILL) and pts.size() >= 3:
+		var fc := outline_color if style == SHAPE_FILLED else fill_color
+		_fill_polygon_scanline(img, pts, fc)
+	if style == SHAPE_OUTLINE or style == SHAPE_OUTLINE_AND_FILL:
+		var thickness := maxi(1, size)
+		for i in range(pts.size()):
+			var a := Vector2i(int(round(pts[i].x)), int(round(pts[i].y)))
+			var b := Vector2i(int(round(pts[(i + 1) % pts.size()].x)), int(round(pts[(i + 1) % pts.size()].y)))
+			_stroke_segment(img, a, b, outline_color, thickness, false, false)
+
+
+func move_active_layer(delta: Vector2i) -> bool:
+	## Verschiebt die gesamte aktive Ebene frei um delta Pixel, ohne andere Ebenen zu verändern.
+	var img := get_active_image()
+	if img == null or delta == Vector2i.ZERO:
+		return false
+	var moved := Image.create(width, height, false, Image.FORMAT_RGBA8)
+	moved.fill(Color(0, 0, 0, 0))
+	moved.blend_rect(img, Rect2i(0, 0, width, height), delta)
+	layers[active_layer_index]["image"] = moved
+	return true
+
+
+static func constrain_square_end(p0: Vector2i, p1: Vector2i) -> Vector2i:
+	var dx := p1.x - p0.x
+	var dy := p1.y - p0.y
+	var side := maxi(absi(dx), absi(dy))
+	return Vector2i(p0.x + (side if dx >= 0 else -side), p0.y + (side if dy >= 0 else -side))
+
+
+static func build_rect_points(p0: Vector2i, p1: Vector2i) -> PackedVector2Array:
+	var x0 := float(mini(p0.x, p1.x))
+	var y0 := float(mini(p0.y, p1.y))
+	var x1 := float(maxi(p0.x, p1.x))
+	var y1 := float(maxi(p0.y, p1.y))
+	return PackedVector2Array([Vector2(x0, y0), Vector2(x1, y0), Vector2(x1, y1), Vector2(x0, y1)])
+
+
+static func build_rounded_rect_points(p0: Vector2i, p1: Vector2i, radius_ratio: float = 0.22) -> PackedVector2Array:
+	var x0 := float(mini(p0.x, p1.x))
+	var y0 := float(mini(p0.y, p1.y))
+	var x1 := float(maxi(p0.x, p1.x))
+	var y1 := float(maxi(p0.y, p1.y))
+	var w := maxf(2.0, x1 - x0)
+	var h := maxf(2.0, y1 - y0)
+	var r := clampf(minf(w, h) * radius_ratio, 2.0, minf(w, h) * 0.45)
+	var pts := PackedVector2Array()
+	var corners := [
+		[Vector2(x1 - r, y0 + r), -PI * 0.5, 0.0],
+		[Vector2(x1 - r, y1 - r), 0.0, PI * 0.5],
+		[Vector2(x0 + r, y1 - r), PI * 0.5, PI],
+		[Vector2(x0 + r, y0 + r), PI, PI * 1.5],
+	]
+	for c in corners:
+		var center: Vector2 = c[0]
+		var a0: float = float(c[1])
+		var a1: float = float(c[2])
+		for s in range(7):
+			var ang := lerpf(a0, a1, float(s) / 6.0)
+			pts.append(center + Vector2(cos(ang), sin(ang)) * r)
+	return pts
+
+
+static func build_ellipse_points(p0: Vector2i, p1: Vector2i, force_circle: bool = false) -> PackedVector2Array:
+	var ep1 := constrain_square_end(p0, p1) if force_circle else p1
+	var x0 := float(mini(p0.x, ep1.x))
+	var y0 := float(mini(p0.y, ep1.y))
+	var x1 := float(maxi(p0.x, ep1.x))
+	var y1 := float(maxi(p0.y, ep1.y))
+	var rx := maxf(1.0, (x1 - x0) * 0.5)
+	var ry := maxf(1.0, (y1 - y0) * 0.5)
+	var cx := x0 + rx
+	var cy := y0 + ry
+	var steps := clampi(int(maxf(rx, ry) * 0.9), 28, 96)
+	var pts := PackedVector2Array()
+	for i in range(steps):
+		var ang := (float(i) / float(steps)) * TAU
+		pts.append(Vector2(cx + cos(ang) * rx, cy + sin(ang) * ry))
+	return pts
+
+
+static func build_triangle_points(p0: Vector2i, p1: Vector2i) -> PackedVector2Array:
+	var x0 := float(mini(p0.x, p1.x))
+	var y0 := float(mini(p0.y, p1.y))
+	var x1 := float(maxi(p0.x, p1.x))
+	var y1 := float(maxi(p0.y, p1.y))
+	var mid_x := (x0 + x1) * 0.5
+	if p1.y >= p0.y:
+		return PackedVector2Array([Vector2(mid_x, y0), Vector2(x1, y1), Vector2(x0, y1)])
+	return PackedVector2Array([Vector2(mid_x, y1), Vector2(x1, y0), Vector2(x0, y0)])
+
+
+static func build_star_points(p0: Vector2i, p1: Vector2i, spikes: int = 5) -> PackedVector2Array:
+	var x0 := float(mini(p0.x, p1.x))
+	var y0 := float(mini(p0.y, p1.y))
+	var x1 := float(maxi(p0.x, p1.x))
+	var y1 := float(maxi(p0.y, p1.y))
+	var rx := maxf(2.0, (x1 - x0) * 0.5)
+	var ry := maxf(2.0, (y1 - y0) * 0.5)
+	var cx := x0 + rx
+	var cy := y0 + ry
+	var pts := PackedVector2Array()
+	var total := spikes * 2
+	for i in range(total):
+		var ang := -PI * 0.5 + (float(i) / float(total)) * TAU
+		var mult := 1.0 if (i % 2 == 0) else 0.42
+		pts.append(Vector2(cx + cos(ang) * rx * mult, cy + sin(ang) * ry * mult))
+	return pts
+
+
+static func build_arrow_points(p0: Vector2i, p1: Vector2i, shaft_width: float = 10.0) -> PackedVector2Array:
+	var v0 := Vector2(p0)
+	var v1 := Vector2(p1)
+	var diff := v1 - v0
+	var length := diff.length()
+	if length < 4.0:
+		return PackedVector2Array()
+	var dir := diff / length
+	var perp := Vector2(-dir.y, dir.x)
+	var half_shaft := maxf(2.0, minf(shaft_width * 0.5, length * 0.18))
+	var head_len := clampf(length * 0.34, half_shaft * 2.2, maxf(24.0, shaft_width * 3.2))
+	var head_half := maxf(half_shaft * 2.3, 10.0)
+	var neck := v1 - dir * head_len
+	return PackedVector2Array([
+		v0 + perp * half_shaft,
+		neck + perp * half_shaft,
+		neck + perp * head_half,
+		v1,
+		neck - perp * head_half,
+		neck - perp * half_shaft,
+		v0 - perp * half_shaft,
+	])
+
+
+func _fill_polygon_scanline(img: Image, pts: PackedVector2Array, color: Color) -> void:
+	var min_y := height - 1
+	var max_y := 0
+	for p in pts:
+		min_y = mini(min_y, int(floor(p.y)))
+		max_y = maxi(max_y, int(ceil(p.y)))
+	min_y = clampi(min_y, 0, height - 1)
+	max_y = clampi(max_y, 0, height - 1)
+	var n := pts.size()
+	for y in range(min_y, max_y + 1):
+		var sy := float(y) + 0.5
+		var nodes: Array[float] = []
+		for i in range(n):
+			var a := pts[i]
+			var b := pts[(i + 1) % n]
+			if (a.y <= sy and b.y > sy) or (b.y <= sy and a.y > sy):
+				var ix := a.x + (sy - a.y) / (b.y - a.y) * (b.x - a.x)
+				nodes.append(ix)
+		nodes.sort()
+		var k := 0
+		while k + 1 < nodes.size():
+			var x_start := clampi(int(ceil(nodes[k])), 0, width - 1)
+			var x_end := clampi(int(floor(nodes[k + 1])), 0, width - 1)
+			for x in range(x_start, x_end + 1):
+				_blend_pixel(img, x, y, color)
+			k += 2
 
 
 func flood_fill(start: Vector2i, fill_color: Color, tolerance: float = 0.04) -> int:
@@ -429,6 +589,13 @@ func composite_image() -> Image:
 func export_png(abs_path: String) -> int:
 	var comp := composite_image()
 	return comp.save_png(abs_path)
+
+
+func export_bmp_24(abs_path: String, force_1024x768: bool = false, bg_color: Color = Color(0.0, 0.0, 0.0, 1.0)) -> int:
+	var comp := composite_image()
+	if force_1024x768 and (comp.get_width() != 1024 or comp.get_height() != 768):
+		comp.resize(1024, 768, Image.INTERPOLATE_LANCZOS)
+	return GifAndBmpCodec.save_bmp_24(comp, abs_path, bg_color)
 
 
 func save_layered_file(abs_path: String) -> Dictionary:

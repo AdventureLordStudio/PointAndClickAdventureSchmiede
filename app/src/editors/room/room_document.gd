@@ -504,3 +504,297 @@ static func resolve_object_image(obj: Dictionary, current_state: int = 0) -> Str
 	return str(obj.get("image", ""))
 
 
+# --- v2.0: 11 Ausgangs-Schablonen, Startpunkt, NPCs, Ebenen, Blockieren & Raum-Zustände A/B ---
+
+const EXIT_TEMPLATES := [
+	{"id": "norden", "name": "Norden", "hover_cursor": "exit_north", "default_facing": "back", "icon": "⬆"},
+	{"id": "sueden", "name": "Süden", "hover_cursor": "exit_south", "default_facing": "front", "icon": "⬇"},
+	{"id": "osten", "name": "Osten", "hover_cursor": "exit_east", "default_facing": "right", "icon": "➡"},
+	{"id": "westen", "name": "Westen", "hover_cursor": "exit_west", "default_facing": "left", "icon": "⬅"},
+	{"id": "tuer", "name": "Tür", "hover_cursor": "exit_door", "default_facing": "back", "icon": "🚪"},
+	{"id": "tor", "name": "Tor", "hover_cursor": "exit_gate", "default_facing": "back", "icon": "⛩"},
+	{"id": "durchgang", "name": "Durchgang", "hover_cursor": "exit_passage", "default_facing": "right", "icon": "🏛"},
+	{"id": "tunnel", "name": "Tunnel", "hover_cursor": "exit_tunnel", "default_facing": "back", "icon": "🕳"},
+	{"id": "schlucht", "name": "Schlucht", "hover_cursor": "exit_chasm", "default_facing": "front", "icon": "⛰"},
+	{"id": "waldweg", "name": "Waldweg", "hover_cursor": "exit_forest", "default_facing": "right", "icon": "🌲"},
+	{"id": "finsternis", "name": "Finsternis", "hover_cursor": "exit_darkness", "default_facing": "back", "icon": "🌑"},
+]
+
+const LAYER_DEPTH_OPTIONS := [
+	{"id": "back", "label": "Hinten (hinter der Figur)", "z_index": -10},
+	{"id": "middle", "label": "Mitte (normal)", "z_index": 10},
+	{"id": "front", "label": "Vorne (verdeckt Figur / Dahinter)", "z_index": 30},
+]
+
+
+static func get_exit_template(template_id: String) -> Dictionary:
+	for t in EXIT_TEMPLATES:
+		if str(t["id"]) == template_id:
+			return t
+	return EXIT_TEMPLATES[0]
+
+
+static func ensure_v2_room_fields(room: Dictionary) -> void:
+	if not room.has("exits") or typeof(room["exits"]) != TYPE_ARRAY:
+		room["exits"] = []
+	if not room.has("npcs") or typeof(room["npcs"]) != TYPE_ARRAY:
+		room["npcs"] = []
+	if not room.has("player_start") or typeof(room["player_start"]) != TYPE_DICTIONARY:
+		var sp: Array = room.get("spawn_points", {}).get("default", [512.0, 580.0])
+		var px := float(sp[0]) if sp.size() >= 2 else 512.0
+		var py := float(sp[1]) if sp.size() >= 2 else 580.0
+		room["player_start"] = {"position": [px, py], "facing": "front"}
+	if not room.has("room_states") or typeof(room["room_states"]) != TYPE_DICTIONARY:
+		room["room_states"] = {}
+	var rs: Dictionary = room["room_states"]
+	if not rs.has("A") or typeof(rs["A"]) != TYPE_DICTIONARY:
+		rs["A"] = {"label": "Zustand A (Standard)"}
+	if not rs.has("B") or typeof(rs["B"]) != TYPE_DICTIONARY:
+		rs["B"] = {
+			"enabled": false,
+			"label": "Zustand B (Verändert)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+		}
+
+
+static func get_player_start(room: Dictionary) -> Dictionary:
+	ensure_v2_room_fields(room)
+	return room["player_start"]
+
+
+static func set_player_start(room: Dictionary, pos: Vector2, facing: String = "") -> void:
+	ensure_v2_room_fields(room)
+	var ps: Dictionary = room["player_start"]
+	ps["position"] = [roundf(pos.x), roundf(pos.y)]
+	if not facing.is_empty():
+		ps["facing"] = facing
+	if not room.has("spawn_points") or typeof(room["spawn_points"]) != TYPE_DICTIONARY:
+		room["spawn_points"] = {}
+	room["spawn_points"]["default"] = [roundf(pos.x), roundf(pos.y)]
+
+
+static func add_gray_field(room: Dictionary, field_name: String, rect: Rect2, only_in_state: String = "") -> Dictionary:
+	var norm := rect.abs()
+	var obj := add_object(room, field_name if not field_name.strip_edges().is_empty() else "Objektfeld", "", norm.position, "gray_field", 10, 1.0, norm.size)
+	obj["hotspot_rect"] = [roundf(norm.position.x), roundf(norm.position.y), roundf(norm.size.x), roundf(norm.size.y)]
+	obj["layer_depth"] = "middle"
+	obj["blocks_objects_below"] = false
+	obj["only_in_state"] = only_in_state
+	return obj
+
+
+static func set_object_layer_depth(room: Dictionary, obj_id: String, depth_id: String) -> bool:
+	var obj := find_object(room, obj_id)
+	if obj.is_empty():
+		return false
+	obj["layer_depth"] = depth_id
+	for opt in LAYER_DEPTH_OPTIONS:
+		if str(opt["id"]) == depth_id:
+			obj["z_index"] = int(opt["z_index"])
+			break
+	return true
+
+
+static func set_object_blocks_below(room: Dictionary, obj_id: String, blocks: bool) -> bool:
+	var obj := find_object(room, obj_id)
+	if obj.is_empty():
+		return false
+	obj["blocks_objects_below"] = blocks
+	return true
+
+
+static func get_exits(room: Dictionary) -> Array:
+	ensure_v2_room_fields(room)
+	return room["exits"]
+
+
+static func find_exit(room: Dictionary, exit_id: String) -> Dictionary:
+	for ex in get_exits(room):
+		if typeof(ex) == TYPE_DICTIONARY and str(ex.get("id", "")) == exit_id:
+			return ex
+	return {}
+
+
+static func add_exit_from_template(room: Dictionary, template_id: String, rect: Rect2, target_room_id: String = "", only_in_state: String = "") -> Dictionary:
+	ensure_v2_room_fields(room)
+	var tmpl := get_exit_template(template_id)
+	var norm := rect.abs()
+	var walk_pt := Vector2(norm.position.x + norm.size.x * 0.5, minf(750.0, norm.end.y + 18.0))
+	var ex := {
+		"id": IdGenerator.generate("exit", str(tmpl["id"])),
+		"template_id": str(tmpl["id"]),
+		"name": str(tmpl["name"]),
+		"hover_cursor": str(tmpl["hover_cursor"]),
+		"rect": [roundf(norm.position.x), roundf(norm.position.y), roundf(norm.size.x), roundf(norm.size.y)],
+		"walk_target": [roundf(walk_pt.x), roundf(walk_pt.y)],
+		"target_room_id": target_room_id,
+		"target_facing": str(tmpl.get("default_facing", "front")),
+		"only_in_state": only_in_state,
+	}
+	room["exits"].append(ex)
+	return ex
+
+
+static func remove_exit(room: Dictionary, exit_id: String) -> bool:
+	var list := get_exits(room)
+	for i in range(list.size()):
+		if typeof(list[i]) == TYPE_DICTIONARY and str(list[i].get("id", "")) == exit_id:
+			list.remove_at(i)
+			return true
+	return false
+
+
+static func move_exit(room: Dictionary, exit_id: String, new_pos: Vector2) -> bool:
+	var ex := find_exit(room, exit_id)
+	if ex.is_empty():
+		return false
+	var r: Array = ex.get("rect", [0, 0, 100, 100])
+	var old_pos := Vector2(float(r[0]), float(r[1]))
+	var delta := new_pos - old_pos
+	ex["rect"] = [roundf(new_pos.x), roundf(new_pos.y), float(r[2]), float(r[3])]
+	var wt: Array = ex.get("walk_target", [new_pos.x + float(r[2]) * 0.5, new_pos.y + float(r[3])])
+	ex["walk_target"] = [roundf(float(wt[0]) + delta.x), roundf(float(wt[1]) + delta.y)]
+	return true
+
+
+static func set_exit_walk_target(room: Dictionary, exit_id: String, target_pos: Vector2) -> bool:
+	var ex := find_exit(room, exit_id)
+	if ex.is_empty():
+		return false
+	ex["walk_target"] = [roundf(target_pos.x), roundf(target_pos.y)]
+	return true
+
+
+static func get_npcs(room: Dictionary) -> Array:
+	ensure_v2_room_fields(room)
+	return room["npcs"]
+
+
+static func find_npc(room: Dictionary, npc_id: String) -> Dictionary:
+	for n in get_npcs(room):
+		if typeof(n) == TYPE_DICTIONARY and str(n.get("id", "")) == npc_id:
+			return n
+	return {}
+
+
+static func add_npc_to_room(room: Dictionary, npc_name: String, character_id: String, pos: Vector2, facing: String = "front") -> Dictionary:
+	ensure_v2_room_fields(room)
+	var clean := npc_name.strip_edges() if not npc_name.strip_edges().is_empty() else "NPC %d" % (room["npcs"].size() + 1)
+	var npc := {
+		"id": IdGenerator.generate("npc", clean),
+		"character_id": character_id,
+		"name": clean,
+		"position": [roundf(pos.x), roundf(pos.y)],
+		"facing": facing,
+		"scale": 1.0,
+		"movement_bounds": [roundf(maxf(20.0, pos.x - 90.0)), roundf(maxf(20.0, pos.y - 45.0)), 180.0, 90.0],
+		"visible_condition": {"mode": "always", "flag_name": ""},
+		"only_in_state": "",
+	}
+	room["npcs"].append(npc)
+	return npc
+
+
+static func remove_npc(room: Dictionary, npc_id: String) -> bool:
+	var list := get_npcs(room)
+	for i in range(list.size()):
+		if typeof(list[i]) == TYPE_DICTIONARY and str(list[i].get("id", "")) == npc_id:
+			list.remove_at(i)
+			return true
+	return false
+
+
+static func move_npc(room: Dictionary, npc_id: String, new_pos: Vector2) -> bool:
+	var npc := find_npc(room, npc_id)
+	if npc.is_empty():
+		return false
+	npc["position"] = [roundf(new_pos.x), roundf(new_pos.y)]
+	return true
+
+
+static func set_npc_movement_bounds(room: Dictionary, npc_id: String, rect: Rect2) -> bool:
+	var npc := find_npc(room, npc_id)
+	if npc.is_empty():
+		return false
+	var norm := rect.abs()
+	npc["movement_bounds"] = [roundf(norm.position.x), roundf(norm.position.y), roundf(norm.size.x), roundf(norm.size.y)]
+	return true
+
+
+# --- Raum-Zustände A & B (wie If/Then: eigenes Bild, eigene Walkmap, eigene Aktionen) ---
+
+static func get_state_background(room: Dictionary, state_key: String = "A") -> String:
+	ensure_v2_room_fields(room)
+	if state_key == "B":
+		var sb: Dictionary = room["room_states"]["B"]
+		var b_img := str(sb.get("background_image", "")).strip_edges()
+		if not b_img.is_empty():
+			return b_img
+	return str(room.get("background_image", ""))
+
+
+static func set_state_background(room: Dictionary, state_key: String, rel_path: String) -> void:
+	ensure_v2_room_fields(room)
+	if state_key == "B":
+		room["room_states"]["B"]["background_image"] = rel_path
+		room["room_states"]["B"]["enabled"] = true
+	else:
+		room["background_image"] = rel_path
+
+
+static func get_state_polygon_container(room: Dictionary, state_key: String = "A") -> Dictionary:
+	ensure_v2_room_fields(room)
+	if state_key == "B":
+		return room["room_states"]["B"]
+	return room
+
+
+static func get_state_walkable_polygons(room: Dictionary, state_key: String = "A") -> Array:
+	var c := get_state_polygon_container(room, state_key)
+	var list: Variant = c.get("walkable_polygons", [])
+	if state_key == "B" and (typeof(list) != TYPE_ARRAY or (list as Array).is_empty()):
+		return room.get("walkable_polygons", [])
+	return list if typeof(list) == TYPE_ARRAY else []
+
+
+static func get_state_obstacle_polygons(room: Dictionary, state_key: String = "A") -> Array:
+	var c := get_state_polygon_container(room, state_key)
+	var list: Variant = c.get("obstacle_polygons", [])
+	return list if typeof(list) == TYPE_ARRAY else []
+
+
+static func add_state_walkable_polygon(room: Dictionary, state_key: String, points: PackedVector2Array, label: String = "Laufbereich") -> Dictionary:
+	var c := get_state_polygon_container(room, state_key)
+	if state_key == "B":
+		c["enabled"] = true
+	return _add_polygon_to_key(c, "walkable_polygons", points, label)
+
+
+static func add_state_obstacle_polygon(room: Dictionary, state_key: String, points: PackedVector2Array, label: String = "Sperr-Insel") -> Dictionary:
+	var c := get_state_polygon_container(room, state_key)
+	if state_key == "B":
+		c["enabled"] = true
+	return _add_polygon_to_key(c, "obstacle_polygons", points, label)
+
+
+static func add_state_obstacle_rect(room: Dictionary, state_key: String, rect: Rect2, label: String = "Sperr-Insel") -> Dictionary:
+	var r := rect.abs()
+	var pts := PackedVector2Array([
+		r.position,
+		Vector2(r.end.x, r.position.y),
+		r.end,
+		Vector2(r.position.x, r.end.y),
+	])
+	return add_state_obstacle_polygon(room, state_key, pts, label)
+
+
+static func is_active_in_room_state(entry: Dictionary, state_key: String) -> bool:
+	var only := str(entry.get("only_in_state", "")).strip_edges().to_upper()
+	if only.is_empty():
+		return true
+	return only == state_key.to_upper()
+
+
+

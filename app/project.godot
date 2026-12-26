@@ -10,9 +10,9 @@ config_version=5
 
 [application]
 
-config/name="Point&Click Adventure Schmiede 1.0 Release V1.5"
-config/description="Einfacher Point-and-Click-Adventure-Maker für Windows (ohne Programmierkenntnisse)"
-config/version="1.5.0"
+config/name="Point&Click Adventure Schmiede v2.0 Relaise 001"
+config/description="Einfacher Ein-Fenster Point-and-Click-Adventure-Maker für Windows (ohne Programmierkenntnisse)"
+config/version="2.0.1"
 run/main_scene="res://src/ui/main_shell.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
@@ -28,7 +28,8 @@ window/size/viewport_width=1280
 window/size/viewport_height=760
 window/size/window_width_override=1280
 window/size/window_height_override=760
-window/stretch/mode="disabled"
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 
 [internationalization]
 

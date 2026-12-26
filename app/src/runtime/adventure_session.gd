@@ -36,6 +36,11 @@ var skip_epilog_in_test: bool = false
 var event_log: Array[String] = []
 var _last_auto_snapshot_path: String = ""
 var _pending_interaction: Dictionary = {}
+var room_fade_alpha: float = 0.0
+var _fade_state: String = "" # "", "out", "in"
+var _fade_target_room_id: String = ""
+var _fade_target_facing: String = ""
+const ROOM_FADE_DURATION_SEC := 0.22
 
 
 func start_normal_game(
@@ -134,6 +139,12 @@ func _start_session(
 		target_room,
 	])
 
+	if bool(options.get("epilog_only", false)):
+		enter_room(target_room, null, false, false)
+		trigger_chapter_epilog()
+		state_changed.emit()
+		return {"ok": true, "chapter_id": chap_id, "room_id": target_room, "phase": phase}
+
 	var prolog_id := str(chapter.get("prolog_cutscene_id", "")).strip_edges()
 	if not prolog_id.is_empty() and not skip_prolog_in_test:
 		_start_chapter_prolog(chap_id, prolog_id, target_room)
@@ -160,11 +171,10 @@ func enter_room(
 	save_data["current_room_id"] = room_id
 	var rstate := StateSchema.ensure_room_state(save_data, room_id)
 	rstate["visited"] = true
+	if str(rstate.get("active_room_state", "")).is_empty():
+		rstate["active_room_state"] = "A"
 
 	var room_data: Dictionary = rooms[room_id]
-	# Persistenz-Regeln anwenden: standardmäßig bleiben Hintergrund-Variante (z. B. 4c/5b)
-	# und Objekt-Endzustände (z. B. geöffneter Schrank) erhalten – außer der Ersteller
-	# schaltet die Persistenz für diesen Raum / dieses Objekt ausdrücklich ab!
 	if not RoomDocument.get_persist_background_state(room_data):
 		rstate["active_background_variant_id"] = "default"
 	elif str(rstate.get("active_background_variant_id", "")).is_empty():
@@ -180,12 +190,14 @@ func enter_room(
 	# Strikte Raum-Isolation: immer nur den Zustand dieses Raumes wiederherstellen
 	active_room_restore = SaveManager.build_isolated_room_restore(save_data, room_id)
 
-	navigation.build_from_room(room_data)
+	navigation.build_from_room(room_data, 16, str(rstate.get("active_room_state", "A")))
 
 	var spawn := _resolve_spawn_position(room_data, custom_spawn)
-	var facing := str(save_data["player"].get("facing", "front"))
+	var ps := RoomDocument.get_player_start(room_data)
+	var facing := str(ps.get("facing", save_data["player"].get("facing", "front")))
 	mover.set_start_position(spawn, facing)
 	save_data["player"]["position"] = [roundf(spawn.x), roundf(spawn.y)]
+	save_data["player"]["facing"] = facing
 
 	_log("Raum betreten: %s (%s)" % [str(room_data.get("name", room_id)), room_id])
 	room_entered.emit(room_id, active_room_restore)
@@ -207,6 +219,72 @@ func enter_room(
 
 	state_changed.emit()
 	return {"ok": true, "room_id": room_id, "restore_payload": active_room_restore}
+
+
+func get_active_room_state_key() -> String:
+	var rid := str(save_data.get("current_room_id", ""))
+	if rid.is_empty():
+		return "A"
+	var rstate := StateSchema.ensure_room_state(save_data, rid)
+	var st := str(rstate.get("active_room_state", "A")).to_upper()
+	return "B" if st == "B" else "A"
+
+
+func set_room_state_key(room_id: String, state_key: String) -> bool:
+	## Schaltet einen Raum dauerhaft zwischen Zustand A und Zustand B um (eigenes Bild + eigene Walkmap).
+	if not bundle.get("rooms", {}).has(room_id):
+		return false
+	var clean_key := "B" if state_key.to_upper() == "B" else "A"
+	var rstate := StateSchema.ensure_room_state(save_data, room_id)
+	rstate["active_room_state"] = clean_key
+	if str(save_data.get("current_room_id", "")) == room_id:
+		navigation.build_from_room(bundle["rooms"][room_id], 16, clean_key)
+		refresh_active_room_restore()
+		state_changed.emit()
+	_log("Raum „%s“ dauerhaft auf Zustand %s umgeschaltet." % [room_id, clean_key])
+	return true
+
+
+func walk_to_exit_and_transition(exit_id: String) -> Dictionary:
+	## Klassischer Ausgangs-Übergang: Figur läuft zuerst zum Zielpunkt des Ausgangs,
+	## dann blendet ein schwarzes 1024×768-Bild kurz ein & aus und lädt den Zielraum.
+	if not is_active or phase != "gameplay":
+		return {"ok": false, "error": "Ausgang aktuell nicht aktiv."}
+	if lock_manager != null and lock_manager.is_locked():
+		return {"ok": false, "blocked_by_lock": true, "error": "Aktion gesperrt."}
+	var room := get_current_room()
+	var ex := RoomDocument.find_exit(room, exit_id)
+	if ex.is_empty():
+		return {"ok": false, "error": "Ausgang nicht gefunden: %s" % exit_id}
+	var target_room := str(ex.get("target_room_id", "")).strip_edges()
+	if target_room.is_empty() or not bundle.get("rooms", {}).has(target_room):
+		return {"ok": false, "error": "Für diesen Ausgang ist noch kein gültiger Zielraum gewählt."}
+	var wt: Array = ex.get("walk_target", [512, 580])
+	var walk_pos := Vector2(float(wt[0]), float(wt[1])) if wt.size() >= 2 else mover.position
+	var target_facing := str(ex.get("target_facing", "front"))
+
+	_pending_interaction.clear()
+	var path := navigation.find_path(mover.position, walk_pos, true)
+	if path.size() >= 2 and mover.position.distance_to(path[path.size() - 1]) > 26.0:
+		_pending_interaction = {
+			"kind": "exit_transition",
+			"target_room_id": target_room,
+			"target_facing": target_facing,
+		}
+		mover.start_path(path)
+		state_changed.emit()
+		return {"ok": true, "walking_to_exit": true, "target_room_id": target_room}
+
+	_begin_room_fade_transition(target_room, target_facing)
+	return {"ok": true, "fading_to_room": true, "target_room_id": target_room}
+
+
+func _begin_room_fade_transition(target_room_id: String, target_facing: String = "front") -> void:
+	_fade_state = "out"
+	_fade_target_room_id = target_room_id
+	_fade_target_facing = target_facing
+	room_fade_alpha = maxf(room_fade_alpha, 0.02)
+	state_changed.emit()
 
 
 func get_active_background_variant_id() -> String:
@@ -411,6 +489,28 @@ func advance(delta: float) -> void:
 	if not is_active or delta <= 0.0:
 		return
 
+	# Kurze Schwarzblende (1024×768) beim Raumwechsel ohne Tür-Animation
+	if _fade_state == "out":
+		room_fade_alpha = minf(1.0, room_fade_alpha + delta / ROOM_FADE_DURATION_SEC)
+		if room_fade_alpha >= 1.0:
+			var next_rid := _fade_target_room_id
+			var next_fac := _fade_target_facing
+			_fade_target_room_id = ""
+			_fade_state = "in"
+			if not next_rid.is_empty():
+				enter_room(next_rid)
+				if not next_fac.is_empty():
+					mover.facing = next_fac
+					save_data["player"]["facing"] = next_fac
+		state_changed.emit()
+		return
+	elif _fade_state == "in":
+		room_fade_alpha = maxf(0.0, room_fade_alpha - delta / ROOM_FADE_DURATION_SEC)
+		if room_fade_alpha <= 0.0:
+			_fade_state = ""
+		state_changed.emit()
+		return
+
 	if cutscene_runner.is_running:
 		var prev_room := str(save_data.get("current_room_id", ""))
 		var finished := cutscene_runner.advance(delta)
@@ -447,7 +547,10 @@ func advance(delta: float) -> void:
 		elif not mover.is_moving and not _pending_interaction.is_empty():
 			var pend := _pending_interaction.duplicate()
 			_pending_interaction.clear()
-			perform_verb(str(pend.get("verb", "")), str(pend.get("target_id", "")), str(pend.get("with_item_id", "")))
+			if str(pend.get("kind", "")) == "exit_transition":
+				_begin_room_fade_transition(str(pend.get("target_room_id", "")), str(pend.get("target_facing", "front")))
+			else:
+				perform_verb(str(pend.get("verb", "")), str(pend.get("target_id", "")), str(pend.get("with_item_id", "")))
 		state_changed.emit()
 
 

@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://src/ui/main_shell.gd" id="1_main"]
-[ext_resource type="PackedScene" path="res://src/ui/start_screen.tscn" id="2_start"]
-[ext_resource type="PackedScene" path="res://src/ui/workspace_shell.tscn" id="3_ws"]
-[ext_resource type="PackedScene" path="res://src/runtime/standalone_player.tscn" id="4_player"]
-[ext_resource type="PackedScene" path="res://src/ui/editor_settings_dialog.tscn" id="5_esd"]
+[ext_resource type="PackedScene" path="res://src/ui/single_window_shell.tscn" id="2_single"]
+[ext_resource type="PackedScene" path="res://src/ui/start_screen.tscn" id="3_start"]
+[ext_resource type="PackedScene" path="res://src/ui/workspace_shell.tscn" id="4_ws"]
+[ext_resource type="PackedScene" path="res://src/runtime/standalone_player.tscn" id="5_player"]
+[ext_resource type="PackedScene" path="res://src/ui/editor_settings_dialog.tscn" id="6_esd"]
 
 [node name="MainShell" type="Control"]
 layout_mode = 3
@@ -15,19 +16,24 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_main")
 
-[node name="StartScreen" parent="." instance=ExtResource("2_start")]
+[node name="SingleWindowShell" parent="." instance=ExtResource("2_single")]
 unique_name_in_owner = true
 layout_mode = 1
 
-[node name="WorkspaceShell" parent="." instance=ExtResource("3_ws")]
-unique_name_in_owner = true
-visible = false
-layout_mode = 1
-
-[node name="StandalonePlayer" parent="." instance=ExtResource("4_player")]
+[node name="StartScreen" parent="." instance=ExtResource("3_start")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
 
-[node name="EditorSettingsDialog" parent="." instance=ExtResource("5_esd")]
+[node name="WorkspaceShell" parent="." instance=ExtResource("4_ws")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="StandalonePlayer" parent="." instance=ExtResource("5_player")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="EditorSettingsDialog" parent="." instance=ExtResource("6_esd")]
 unique_name_in_owner = true
