@@ -14,19 +14,19 @@ const COLOR_SUCCESS := Color("#34D399")
 const COLOR_ERROR := Color("#F87171")
 
 
-static func build_theme(font_size: int = 15, custom_font: Font = null) -> Theme:
+static func build_theme(font_size: int = 13, custom_font: Font = null) -> Theme:
 	var theme := Theme.new()
-	theme.default_font_size = clampi(font_size, 12, 24)
+	theme.default_font_size = clampi(font_size, 11, 24)
 	if custom_font != null:
 		theme.default_font = custom_font
 
-	var panel_box := _make_box(COLOR_SURFACE, COLOR_CARD_BORDER, 1, 8, 12, 12)
+	var panel_box := _make_box(COLOR_SURFACE, COLOR_CARD_BORDER, 1, 6, 6, 6)
 	theme.set_stylebox("panel", "PanelContainer", panel_box)
 
-	var btn_normal := _make_box(COLOR_CARD, COLOR_CARD_BORDER, 1, 8, 14, 9)
-	var btn_hover := _make_box(Color("#303B50"), COLOR_ACCENT, 1, 8, 14, 9)
-	var btn_pressed := _make_box(Color("#202838"), COLOR_ACCENT, 2, 8, 14, 9)
-	var btn_disabled := _make_box(Color("#1A1F2B"), Color("#273043"), 1, 8, 14, 9)
+	var btn_normal := _make_box(COLOR_CARD, COLOR_CARD_BORDER, 1, 6, 8, 4)
+	var btn_hover := _make_box(Color("#303B50"), COLOR_ACCENT, 1, 6, 8, 4)
+	var btn_pressed := _make_box(Color("#202838"), COLOR_ACCENT, 2, 6, 8, 4)
+	var btn_disabled := _make_box(Color("#1A1F2B"), Color("#273043"), 1, 6, 8, 4)
 
 	for ctrl in ["Button", "OptionButton", "MenuButton"]:
 		theme.set_stylebox("normal", ctrl, btn_normal)
@@ -39,8 +39,8 @@ static func build_theme(font_size: int = 15, custom_font: Font = null) -> Theme:
 		theme.set_color("font_pressed_color", ctrl, COLOR_ACCENT_HOVER)
 		theme.set_color("font_disabled_color", ctrl, Color("#6B7280"))
 
-	var input_normal := _make_box(Color("#121620"), COLOR_CARD_BORDER, 1, 6, 10, 8)
-	var input_focus := _make_box(Color("#121620"), COLOR_ACCENT, 2, 6, 10, 8)
+	var input_normal := _make_box(Color("#121620"), COLOR_CARD_BORDER, 1, 5, 6, 4)
+	var input_focus := _make_box(Color("#121620"), COLOR_ACCENT, 2, 5, 6, 4)
 	for input_ctrl in ["LineEdit", "TextEdit"]:
 		theme.set_stylebox("normal", input_ctrl, input_normal)
 		theme.set_stylebox("focus", input_ctrl, input_focus)
@@ -51,23 +51,23 @@ static func build_theme(font_size: int = 15, custom_font: Font = null) -> Theme:
 	theme.set_color("font_color", "CheckBox", COLOR_TEXT)
 	theme.set_color("font_color", "CheckButton", COLOR_TEXT)
 
-	var popup_box := _make_box(Color("#1B212E"), COLOR_CARD_BORDER, 1, 8, 8, 8)
+	var popup_box := _make_box(Color("#1B212E"), COLOR_CARD_BORDER, 1, 6, 6, 6)
 	theme.set_stylebox("panel", "PopupMenu", popup_box)
 	theme.set_color("font_color", "PopupMenu", COLOR_TEXT)
 	return theme
 
 
 static func style_primary_button(button: Button) -> void:
-	button.add_theme_stylebox_override("normal", _make_box(COLOR_ACCENT, COLOR_ACCENT_HOVER, 1, 8, 18, 10))
-	button.add_theme_stylebox_override("hover", _make_box(COLOR_ACCENT_HOVER, COLOR_ACCENT_HOVER, 1, 8, 18, 10))
-	button.add_theme_stylebox_override("pressed", _make_box(Color("#D97706"), COLOR_ACCENT, 1, 8, 18, 10))
+	button.add_theme_stylebox_override("normal", _make_box(COLOR_ACCENT, COLOR_ACCENT_HOVER, 1, 6, 10, 4))
+	button.add_theme_stylebox_override("hover", _make_box(COLOR_ACCENT_HOVER, COLOR_ACCENT_HOVER, 1, 6, 10, 4))
+	button.add_theme_stylebox_override("pressed", _make_box(Color("#D97706"), COLOR_ACCENT, 1, 6, 10, 4))
 	button.add_theme_color_override("font_color", COLOR_ACCENT_TEXT)
 	button.add_theme_color_override("font_hover_color", COLOR_ACCENT_TEXT)
 	button.add_theme_color_override("font_pressed_color", COLOR_ACCENT_TEXT)
 
 
 static func style_card_panel(panel: PanelContainer) -> void:
-	panel.add_theme_stylebox_override("panel", _make_box(COLOR_CARD, COLOR_CARD_BORDER, 1, 10, 18, 16))
+	panel.add_theme_stylebox_override("panel", _make_box(COLOR_CARD, COLOR_CARD_BORDER, 1, 8, 12, 10))
 
 
 static func _make_box(

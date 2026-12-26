@@ -8,8 +8,9 @@ extends RefCounted
 ## - Fenster beim Start automatisch maximieren (ideal für FullHD / 2K / 4K)
 ## - Portabler Speicherort: `./config/editor_settings.json` direkt neben der .exe!
 
-const MIN_FONT_SIZE := 15
+const MIN_FONT_SIZE := 12
 const MAX_FONT_SIZE := 24
+const DEFAULT_FONT_SIZE := 13
 const AUTOSAVE_INTERVAL_OPTIONS := [
 	{"minutes": 0, "label": "Aus (nur manuell mit Strg+S)"},
 	{"minutes": 2, "label": "Alle 2 Minuten (sehr sicher)"},
@@ -24,7 +25,7 @@ static func get_default_settings() -> Dictionary:
 	return {
 		"schema_version": AppConstants.SCHEMA_VERSION,
 		"editor_font_id": FontManager.DEFAULT_EDITOR_FONT_ID,
-		"editor_font_size": 15,
+		"editor_font_size": DEFAULT_FONT_SIZE,
 		"autosave_interval_minutes": 3,
 		"max_project_backups": 10,
 		"start_maximized": true,
@@ -53,7 +54,7 @@ static func load_settings(custom_path: String = "") -> Dictionary:
 	for k in defaults.keys():
 		if not parsed.has(k):
 			parsed[k] = defaults[k]
-	parsed["editor_font_size"] = clampi(int(parsed.get("editor_font_size", 15)), MIN_FONT_SIZE, MAX_FONT_SIZE)
+	parsed["editor_font_size"] = clampi(int(parsed.get("editor_font_size", DEFAULT_FONT_SIZE)), MIN_FONT_SIZE, MAX_FONT_SIZE)
 	parsed["autosave_interval_minutes"] = clampi(int(parsed.get("autosave_interval_minutes", 3)), 0, 60)
 	parsed["max_project_backups"] = clampi(int(parsed.get("max_project_backups", 10)), 1, 20)
 	return parsed
@@ -86,25 +87,20 @@ static func save_settings(settings: Dictionary, custom_path: String = "") -> Dic
 
 static func build_editor_theme(settings: Dictionary = {}) -> Theme:
 	var cfg := settings if not settings.is_empty() else load_settings()
-	var fsize := clampi(int(cfg.get("editor_font_size", 15)), MIN_FONT_SIZE, MAX_FONT_SIZE)
+	var fsize := clampi(int(cfg.get("editor_font_size", DEFAULT_FONT_SIZE)), MIN_FONT_SIZE, MAX_FONT_SIZE)
 	var fid := str(cfg.get("editor_font_id", FontManager.DEFAULT_EDITOR_FONT_ID))
 	var custom_font := FontManager.load_font(fid)
 	return AppTheme.build_theme(fsize, custom_font)
 
 
 static func compute_auto_content_scale(screen_scale: float, window_height: int) -> float:
-	## Berechnet den optimalen content_scale_factor für FullHD (1080p), 2K (1440p) und 4K (2160p).
-	var by_dpi := clampf(screen_scale, 1.0, 2.5) if screen_scale > 0.1 else 1.0
-	var by_height := 1.0
-	if window_height >= 2000:
-		by_height = 1.65
-	elif window_height >= 1350:
-		by_height = 1.25
-	elif window_height >= 1000:
-		by_height = 1.0
-	else:
-		by_height = 0.95
-	return clampf(maxf(by_dpi, by_height), 0.9, 2.25)
+	## Verhindert doppelte Vergrößerung bei FullHD / 2K / 4K:
+	## Da canvas_items+expand (Basis 1920×1080) bereits proportional skaliert,
+	## bleibt content_scale_factor bei 1.0 als Basis (sanft geclampt 1.0..1.25).
+	var factor := 1.0
+	if window_height >= 2000 and screen_scale <= 1.05:
+		factor = 1.05
+	return clampf(factor, 1.0, 1.25)
 
 
 static func apply_auto_content_scale(win: Window) -> float:
@@ -121,13 +117,14 @@ static func apply_auto_content_scale(win: Window) -> float:
 
 
 static func apply_window_startup_geometry(win: Window, settings: Dictionary = {}) -> void:
-	## Passt das Editor-Fenster beim Start automatisch an FullHD / 2K / 4K an und setzt content_scale_factor.
+	## Startet das Maker-Fenster maximiert (DisplayServer.WINDOW_MODE_MAXIMIZED) ohne Doppel-Skalierung.
 	if win == null or DisplayServer.get_name() == "headless":
 		return
 	var cfg := settings if not settings.is_empty() else load_settings()
 	var screen_idx := win.current_screen
 	var usable := DisplayServer.screen_get_usable_rect(screen_idx)
 	if bool(cfg.get("start_maximized", true)):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
 		win.mode = Window.MODE_MAXIMIZED
 	elif usable.size.x >= 1200 and usable.size.y >= 720:
 		var target_w := mini(1680, int(roundf(float(usable.size.x) * 0.90)))

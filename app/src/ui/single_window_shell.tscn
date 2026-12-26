@@ -29,19 +29,19 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
 [node name="HeaderPanel" type="PanelContainer" parent="RootVBox"]
+unique_name_in_owner = true
 layout_mode = 2
 
 [node name="HeaderVBox" type="VBoxContainer" parent="RootVBox/HeaderPanel"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
-[node name="Row1" type="HFlowContainer" parent="RootVBox/HeaderPanel/HeaderVBox"]
+[node name="Row1" type="HBoxContainer" parent="RootVBox/HeaderPanel/HeaderVBox"]
 layout_mode = 2
-theme_override_constants/h_separation = 8
-theme_override_constants/v_separation = 6
+theme_override_constants/separation = 4
 
 [node name="NewProjectBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
@@ -51,7 +51,7 @@ text = "Neues Projekt"
 [node name="OpenProjectBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Projekt öffnen"
+text = "Öffnen"
 
 [node name="SaveProjectBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
@@ -67,6 +67,9 @@ text = "↶ Rückgängig"
 unique_name_in_owner = true
 layout_mode = 2
 text = "↷ Wiederherstellen"
+
+[node name="Sep1" type="VSeparator" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
+layout_mode = 2
 
 [node name="ChapterOption" type="OptionButton" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
@@ -85,7 +88,7 @@ text = "Raum ◀"
 [node name="RoomCounterLabel" type="Label" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 13
 text = "Startraum (1/1)"
 
 [node name="NextRoomBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
@@ -101,548 +104,522 @@ text = "+ Raum"
 [node name="DeleteCurrentRoomBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Aktuellen Raum löschen"
+text = "Raum löschen"
 
-[node name="TestWithPrologBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
+[node name="Row2" type="HBoxContainer" parent="RootVBox/HeaderPanel/HeaderVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ToolsMenuBtn" type="MenuButton" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "☰ Werkzeuge ▾"
+flat = false
+
+[node name="Sep2" type="VSeparator" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
+layout_mode = 2
+
+[node name="TestWithPrologBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "▶ Mit Prolog testen"
 
-[node name="TestWithoutPrologBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
+[node name="TestWithoutPrologBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "▶ Ohne Prolog testen"
 
-[node name="TestEpilogOnlyBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
+[node name="TestEpilogOnlyBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "▶ Nur Epilog testen"
 
-[node name="Row2" type="HFlowContainer" parent="RootVBox/HeaderPanel/HeaderVBox"]
+[node name="Row2Spacer" type="Control" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
 layout_mode = 2
-theme_override_constants/h_separation = 8
-theme_override_constants/v_separation = 6
-
-[node name="PopPaintBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Grafik-Editor"
-
-[node name="PopPrologBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Prolog"
-
-[node name="PopCutscenesBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Zwischensequenzen"
-
-[node name="PopEpilogBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Epilog"
-
-[node name="PopStartMenuBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Startmenü"
-
-[node name="PopFontsBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Schriften"
-
-[node name="PopInventoryStylesBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Inventar-Stile"
-
-[node name="PopAudioBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Audio"
-
-[node name="PopPuzzlesBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Rätsel-Profile"
-
-[node name="PopItemsBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Gegenstände"
-
-[node name="PopCharactersBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Figuren"
-
-[node name="PopDialogsBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Dialoge"
-
-[node name="PopEventsBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Aktionen"
+size_flags_horizontal = 3
 
 [node name="PopExportBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Spiel exportieren"
 
-[node name="MainSplit" type="HSplitContainer" parent="RootVBox"]
+[node name="MainColumns" type="HBoxContainer" parent="RootVBox"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
+theme_override_constants/separation = 6
 
-[node name="StageColumn" type="VBoxContainer" parent="RootVBox/MainSplit"]
+[node name="LeftToolsScroll" type="ScrollContainer" parent="RootVBox/MainColumns"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="LeftToolsPanel" type="PanelContainer" parent="RootVBox/MainColumns/LeftToolsScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 8
 
-[node name="ModeBarPanel" type="PanelContainer" parent="RootVBox/MainSplit/StageColumn"]
+[node name="LeftToolsVBox" type="VBoxContainer" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel"]
 layout_mode = 2
+theme_override_constants/separation = 4
 
-[node name="ModeBarVBox" type="VBoxContainer" parent="RootVBox/MainSplit/StageColumn/ModeBarPanel"]
+[node name="LeftToolsTitle" type="Label" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_font_sizes/font_size = 14
+text = "Raum-Werkzeuge"
 
-[node name="ModeFlow" type="HFlowContainer" parent="RootVBox/MainSplit/StageColumn/ModeBarPanel/ModeBarVBox"]
-layout_mode = 2
-theme_override_constants/h_separation = 6
-theme_override_constants/v_separation = 6
-
-[node name="ModeSelectBtn" type="Button" parent="RootVBox/MainSplit/StageColumn/ModeBarPanel/ModeBarVBox/ModeFlow"]
+[node name="ModeSelectBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 toggle_mode = true
 text = "Auswählen"
+alignment = 0
 
-[node name="ModeGrayFieldBtn" type="Button" parent="RootVBox/MainSplit/StageColumn/ModeBarPanel/ModeBarVBox/ModeFlow"]
+[node name="ModeGrayFieldBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 toggle_mode = true
 text = "Grauschleier-Feld"
+alignment = 0
 
-[node name="ModeStartPointBtn" type="Button" parent="RootVBox/MainSplit/StageColumn/ModeBarPanel/ModeBarVBox/ModeFlow"]
+[node name="ModeStartPointBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 toggle_mode = true
 text = "Startpunkt"
+alignment = 0
 
-[node name="ModeNpcBtn" type="Button" parent="RootVBox/MainSplit/StageColumn/ModeBarPanel/ModeBarVBox/ModeFlow"]
+[node name="ModeNpcBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 toggle_mode = true
 text = "NPC setzen"
+alignment = 0
 
-[node name="ModeExitBtn" type="Button" parent="RootVBox/MainSplit/StageColumn/ModeBarPanel/ModeBarVBox/ModeFlow"]
+[node name="ModeExitBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 toggle_mode = true
 text = "Ausgang (11 Vorlagen)"
+alignment = 0
 
-[node name="ModeWalkGreenBtn" type="Button" parent="RootVBox/MainSplit/StageColumn/ModeBarPanel/ModeBarVBox/ModeFlow"]
-unique_name_in_owner = true
-layout_mode = 2
-toggle_mode = true
-text = "Laufbereich (Grün)"
-
-[node name="ModeObstRectBtn" type="Button" parent="RootVBox/MainSplit/StageColumn/ModeBarPanel/ModeBarVBox/ModeFlow"]
-unique_name_in_owner = true
-layout_mode = 2
-toggle_mode = true
-text = "Sperr-Insel (Rot · Rechteck)"
-
-[node name="ModeObstPolyBtn" type="Button" parent="RootVBox/MainSplit/StageColumn/ModeBarPanel/ModeBarVBox/ModeFlow"]
-unique_name_in_owner = true
-layout_mode = 2
-toggle_mode = true
-text = "Sperr-Insel (Rot · Polygon)"
-
-[node name="PopLastVertexBtn" type="Button" parent="RootVBox/MainSplit/StageColumn/ModeBarPanel/ModeBarVBox/ModeFlow"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Letzten Punkt entfernen"
-
-[node name="StateABtn" type="Button" parent="RootVBox/MainSplit/StageColumn/ModeBarPanel/ModeBarVBox/ModeFlow"]
-unique_name_in_owner = true
-layout_mode = 2
-toggle_mode = true
-text = "Zustand A"
-
-[node name="StateBBtn" type="Button" parent="RootVBox/MainSplit/StageColumn/ModeBarPanel/ModeBarVBox/ModeFlow"]
-unique_name_in_owner = true
-layout_mode = 2
-toggle_mode = true
-text = "Zustand B"
-
-[node name="LoadBgQuickBtn" type="Button" parent="RootVBox/MainSplit/StageColumn/ModeBarPanel/ModeBarVBox/ModeFlow"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Kulisse laden (BMP/PNG/GIF)"
-
-[node name="ExitTemplatesBar" type="HFlowContainer" parent="RootVBox/MainSplit/StageColumn/ModeBarPanel/ModeBarVBox"]
+[node name="ExitTemplatesBar" type="GridContainer" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_override_constants/h_separation = 6
-theme_override_constants/v_separation = 6
+columns = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
 
-[node name="RoomViewport" type="Control" parent="RootVBox/MainSplit/StageColumn"]
+[node name="ModeWalkGreenBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+text = "Laufbereich (Grün)"
+alignment = 0
+
+[node name="ModeObstRectBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+text = "Sperr-Insel (Rechteck)"
+alignment = 0
+
+[node name="ModeObstPolyBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+text = "Sperr-Insel (Polygon)"
+alignment = 0
+
+[node name="PopLastVertexBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Letzten Punkt entfernen"
+alignment = 0
+
+[node name="ToolsSep" type="HSeparator" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
+layout_mode = 2
+
+[node name="StateRow" type="HBoxContainer" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="StateABtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox/StateRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+text = "Zustand A"
+
+[node name="StateBBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox/StateRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+text = "Zustand B"
+
+[node name="LoadBgQuickBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Kulisse laden (BMP/PNG/GIF)"
+alignment = 0
+
+[node name="RoomViewport" type="Control" parent="RootVBox/MainColumns"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 script = ExtResource("2_rvp")
 
-[node name="InspectorScroll" type="ScrollContainer" parent="RootVBox/MainSplit"]
-custom_minimum_size = Vector2(340, 0)
+[node name="InspectorScroll" type="ScrollContainer" parent="RootVBox/MainColumns"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(250, 0)
 layout_mode = 2
+size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="InspectorPanel" type="PanelContainer" parent="RootVBox/MainSplit/InspectorScroll"]
+[node name="InspectorPanel" type="PanelContainer" parent="RootVBox/MainColumns/InspectorScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="InspectorVBox" type="VBoxContainer" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel"]
+[node name="InspectorVBox" type="VBoxContainer" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 6
 
-[node name="InspectorTitle" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox"]
+[node name="InspectorTitle" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 15
 text = "Raum-Einstellungen"
 autowrap_mode = 3
 
-[node name="RoomSection" type="VBoxContainer" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox"]
+[node name="RoomSection" type="VBoxContainer" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 6
 
-[node name="RoomNameLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
+[node name="RoomNameLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
 layout_mode = 2
 text = "Name dieses Raumes:"
 
-[node name="RoomNameEdit" type="LineEdit" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
+[node name="RoomNameEdit" type="LineEdit" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
 unique_name_in_owner = true
 layout_mode = 2
 placeholder_text = "z. B. Waldlichtung"
 
-[node name="RoomStateHint" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
+[node name="RoomStateHint" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Du bearbeitest gerade Zustand A (Standard)."
 autowrap_mode = 3
 
-[node name="RoomBgBtn" type="Button" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
+[node name="RoomBgBtn" type="Button" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Hintergrundbild für aktiven Zustand laden …"
+text = "Hintergrundbild laden …"
 
-[node name="RoomBgPathLabel" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
+[node name="RoomBgPathLabel" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.68, 0.74, 0.84, 1)
 text = "Noch kein Bild gewählt."
 autowrap_mode = 3
 
-[node name="RoomStateBEnabledCheck" type="CheckBox" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
+[node name="RoomStateBEnabledCheck" type="CheckBox" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Zustand B für diesen Raum nutzen (z. B. Fluss mit Brett)"
+text = "Zustand B nutzen (z. B. Fluss mit Brett)"
 autowrap_mode = 3
 
-[node name="WalkHelpLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
+[node name="WalkHelpLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.68, 0.74, 0.84, 1)
-text = "Laufbereich (Grün): Linksklick setzt Punkt, Rechtsklick auf Punkt löscht ihn. Sperr-Insel (Rot): Figur läuft automatisch herum."
+text = "Laufbereich (Grün): Linksklick setzt Punkt, Rechtsklick löscht ihn. Sperr-Insel (Rot): Figur läuft herum."
 autowrap_mode = 3
 
-[node name="ClearWalkBtn" type="Button" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
+[node name="ClearWalkBtn" type="Button" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Laufbereich in diesem Zustand leeren"
+text = "Laufbereich leeren"
 
-[node name="ClearObstaclesBtn" type="Button" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
+[node name="ClearObstaclesBtn" type="Button" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Sperr-Inseln in diesem Zustand leeren"
+text = "Sperr-Inseln leeren"
 
-[node name="ObjectSection" type="VBoxContainer" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox"]
+[node name="ObjectSection" type="VBoxContainer" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 6
 
-[node name="ObjNameLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+[node name="ObjNameLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 layout_mode = 2
-text = "Name (im Editor im Grauschleier sichtbar):"
+text = "Name (im Grauschleier sichtbar):"
 autowrap_mode = 3
 
-[node name="ObjNameEdit" type="LineEdit" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+[node name="ObjNameEdit" type="LineEdit" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="ObjTooltipLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+[node name="ObjTooltipLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 layout_mode = 2
-text = "Schwebetext im Spiel (beim Drüberfahren):"
+text = "Schwebetext im Spiel:"
 autowrap_mode = 3
 
-[node name="ObjTooltipEdit" type="LineEdit" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+[node name="ObjTooltipEdit" type="LineEdit" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="ObjDepthLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+[node name="ObjDepthLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 layout_mode = 2
 text = "Ebene:"
 
-[node name="ObjDepthOption" type="OptionButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+[node name="ObjDepthOption" type="OptionButton" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="ObjBlocksBelowCheck" type="CheckBox" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+[node name="ObjBlocksBelowCheck" type="CheckBox" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Blockiert darunterliegende Objekte bis entfernt/benutzt"
+text = "Blockiert darunterliegende Objekte"
 autowrap_mode = 3
 
-[node name="ObjStateLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+[node name="ObjStateLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 layout_mode = 2
 text = "Sichtbar in Raum-Zustand:"
 
-[node name="ObjStateOption" type="OptionButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+[node name="ObjStateOption" type="OptionButton" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="ObjLoadImageBtn" type="Button" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+[node name="ObjLoadImageBtn" type="Button" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Eigenes Bild laden (PNG/BMP/GIF) …"
+text = "Eigenes Bild laden …"
 
-[node name="ObjCutsceneLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+[node name="ObjCutsceneLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 layout_mode = 2
 text = "Verknüpfte Zwischensequenz:"
 
-[node name="ObjCutsceneRow" type="HBoxContainer" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="ObjCutsceneOption" type="OptionButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection/ObjCutsceneRow"]
+[node name="ObjCutsceneOption" type="OptionButton" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
 
-[node name="ObjTestCutsceneBtn" type="Button" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection/ObjCutsceneRow"]
+[node name="ObjTestCutsceneBtn" type="Button" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Verknüpfte Sequenz testen"
 
-[node name="ObjPuzzleLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+[node name="ObjPuzzleLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 layout_mode = 2
 text = "Rätsel-Profil auf diesem Feld:"
 
-[node name="ObjPuzzleProfileOption" type="OptionButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+[node name="ObjPuzzleProfileOption" type="OptionButton" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="ObjDeleteFieldBtn" type="Button" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+[node name="ObjDeleteFieldBtn" type="Button" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Ausgewähltes Feld löschen"
 
-[node name="ExitSection" type="VBoxContainer" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox"]
+[node name="ExitSection" type="VBoxContainer" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 6
 
-[node name="ExitTmplLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
+[node name="ExitTmplLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
 layout_mode = 2
-text = "Ausgangs-Vorlage (11 Vorlagen):"
+text = "Ausgangs-Vorlage (11):"
 
-[node name="ExitTemplateOption" type="OptionButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
+[node name="ExitTemplateOption" type="OptionButton" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="ExitNameLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
+[node name="ExitNameLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
 layout_mode = 2
 text = "Beschriftung im Spiel:"
 
-[node name="ExitNameEdit" type="LineEdit" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
+[node name="ExitNameEdit" type="LineEdit" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="ExitTargetRoomLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
+[node name="ExitTargetRoomLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
 layout_mode = 2
-text = "Zielraum (wohin geht die Figur):"
+text = "Zielraum:"
 
-[node name="ExitTargetRoomOption" type="OptionButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
+[node name="ExitTargetRoomOption" type="OptionButton" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="ExitCutsceneLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
+[node name="ExitCutsceneLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
 layout_mode = 2
 text = "Zwischensequenz beim Übergang:"
 
-[node name="ExitCutsceneRow" type="HBoxContainer" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="ExitCutsceneOption" type="OptionButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection/ExitCutsceneRow"]
+[node name="ExitCutsceneOption" type="OptionButton" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
 
-[node name="ExitTestCutsceneBtn" type="Button" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection/ExitCutsceneRow"]
+[node name="ExitTestCutsceneBtn" type="Button" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Verknüpfte Sequenz testen"
 
-[node name="ExitCursorLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
+[node name="ExitCursorLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.68, 0.74, 0.84, 1)
 text = "Hover-Mauszeiger: exit_door"
 autowrap_mode = 3
 
-[node name="ExitWalkInfoLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
+[node name="ExitWalkInfoLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.68, 0.74, 0.84, 1)
-text = "Tipp: Den gelben Zielpunkt-Kreis kannst du direkt auf der Kulisse verschieben."
+text = "Tipp: Den gelben Zielpunkt-Kreis direkt auf der Kulisse verschieben."
 autowrap_mode = 3
 
-[node name="ExitDeleteFieldBtn" type="Button" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
+[node name="ExitDeleteFieldBtn" type="Button" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Ausgewähltes Feld löschen"
 
-[node name="StartPointSection" type="VBoxContainer" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox"]
+[node name="StartPointSection" type="VBoxContainer" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox"]
 unique_name_in_owner = true
 visible = false
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="StartInfoLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/StartPointSection"]
-layout_mode = 2
-text = "Hier erscheint deine Spielfigur beim Start oder nach einem Raumwechsel."
-autowrap_mode = 3
-
-[node name="StartPosRow" type="HBoxContainer" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/StartPointSection"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="StartXSpin" type="SpinBox" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/StartPointSection/StartPosRow"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-max_value = 4096.0
-prefix = "X: "
-
-[node name="StartYSpin" type="SpinBox" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/StartPointSection/StartPosRow"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-max_value = 4096.0
-prefix = "Y: "
-
-[node name="StartFacingLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/StartPointSection"]
-layout_mode = 2
-text = "Blickrichtung:"
-
-[node name="StartFacingOption" type="OptionButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/StartPointSection"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="NpcSection" type="VBoxContainer" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox"]
-unique_name_in_owner = true
-visible = false
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="NpcNameLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
-layout_mode = 2
-text = "Name des NPCs:"
-
-[node name="NpcNameEdit" type="LineEdit" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="NpcCharLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
-layout_mode = 2
-text = "Figur / Aussehen:"
-
-[node name="NpcCharOption" type="OptionButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="NpcFontLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
-layout_mode = 2
-text = "Eigene Dialog-Schrift für diesen NPC:"
-
-[node name="NpcFontOption" type="OptionButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="NpcFontStyleRow" type="HBoxContainer" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="NpcFontSizeSpin" type="SpinBox" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection/NpcFontStyleRow"]
+[node name="StartInfoLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/StartPointSection"]
+layout_mode = 2
+text = "Hier erscheint die Spielfigur beim Start oder nach Raumwechsel."
+autowrap_mode = 3
+
+[node name="StartPosRow" type="HBoxContainer" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/StartPointSection"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="StartXSpin" type="SpinBox" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/StartPointSection/StartPosRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 4096.0
+prefix = "X:"
+
+[node name="StartYSpin" type="SpinBox" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/StartPointSection/StartPosRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 4096.0
+prefix = "Y:"
+
+[node name="StartFacingLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/StartPointSection"]
+layout_mode = 2
+text = "Blickrichtung:"
+
+[node name="StartFacingOption" type="OptionButton" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/StartPointSection"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="NpcSection" type="VBoxContainer" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="NpcNameLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
+layout_mode = 2
+text = "Name des NPCs:"
+
+[node name="NpcNameEdit" type="LineEdit" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="NpcCharLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
+layout_mode = 2
+text = "Figur / Aussehen:"
+
+[node name="NpcCharOption" type="OptionButton" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="NpcFontLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
+layout_mode = 2
+text = "Dialog-Schrift (NPC):"
+
+[node name="NpcFontOption" type="OptionButton" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="NpcFontStyleRow" type="HBoxContainer" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="NpcFontSizeSpin" type="SpinBox" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection/NpcFontStyleRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = 12.0
 max_value = 36.0
 value = 18.0
-suffix = " px"
+suffix = "px"
 
-[node name="NpcTextColorBtn" type="ColorPickerButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection/NpcFontStyleRow"]
+[node name="NpcTextColorBtn" type="ColorPickerButton" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection/NpcFontStyleRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(44, 34)
+custom_minimum_size = Vector2(36, 28)
 layout_mode = 2
 tooltip_text = "Textfarbe dieses NPCs"
 color = Color(0.655, 0.847, 1, 1)
 
-[node name="NpcOutlineColorBtn" type="ColorPickerButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection/NpcFontStyleRow"]
+[node name="NpcOutlineColorBtn" type="ColorPickerButton" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection/NpcFontStyleRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(44, 34)
+custom_minimum_size = Vector2(36, 28)
 layout_mode = 2
 tooltip_text = "Umrandungsfarbe"
 color = Color(0, 0, 0, 1)
 
-[node name="NpcOutlineSizeSpin" type="SpinBox" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection/NpcFontStyleRow"]
+[node name="NpcOutlineSizeSpin" type="SpinBox" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection/NpcFontStyleRow"]
 unique_name_in_owner = true
 layout_mode = 2
 min_value = 0.0
 max_value = 10.0
 value = 2.0
-prefix = "Rand "
+prefix = "R"
 
-[node name="NpcCondLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
+[node name="NpcCondLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
 layout_mode = 2
-text = "Wann ist dieser NPC hier sichtbar?"
+text = "Sichtbarkeit:"
 
-[node name="NpcCondModeOption" type="OptionButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
+[node name="NpcCondModeOption" type="OptionButton" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="NpcCondFlagEdit" type="LineEdit" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
+[node name="NpcCondFlagEdit" type="LineEdit" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
 unique_name_in_owner = true
 layout_mode = 2
-placeholder_text = "Name des Ereignis-Schalters (z. B. bruecke_frei)"
+placeholder_text = "Ereignis-Schalter (z. B. bruecke_frei)"
 
-[node name="NpcDrawBoundsBtn" type="Button" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
+[node name="NpcDrawBoundsBtn" type="Button" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Bewegungsbereich auf Kulisse ziehen"
+text = "Bewegungsbereich ziehen"
 
-[node name="NpcDeleteFieldBtn" type="Button" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
+[node name="NpcDeleteFieldBtn" type="Button" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Ausgewähltes Feld löschen"
@@ -652,13 +629,13 @@ layout_mode = 2
 
 [node name="FooterHBox" type="HBoxContainer" parent="RootVBox/FooterBar"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 
 [node name="StatusHintLabel" type="Label" parent="RootVBox/FooterBar/FooterHBox"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Bereit – lade oben eine 1024×768-Kulisse oder öffne den Grafik-Editor."
+text = "Bereit – lade links eine 1024×768-Kulisse oder öffne „Werkzeuge → Grafik-Editor“."
 autowrap_mode = 3
 
 [node name="CoordsLabel" type="Label" parent="RootVBox/FooterBar/FooterHBox"]

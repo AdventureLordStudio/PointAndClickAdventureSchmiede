@@ -1,14 +1,18 @@
 # Projektstatus – Point&Click Adventure Schmiede v2.0 Relaise 001
 
 Letzte Aktualisierung: 2026-12-26  
-Aktuelle Ausbaustufe: **v2.0 Relaise 001 (`v2.0.1`) – Teil 1 & Teil 2 komplett umgesetzt & getestet ✅**  
+Aktuelle Ausbaustufe: **v2.0 Relaise 001 (`v2.0.2` – Layout- & Skalierungs-Fix) – komplett umgesetzt & getestet ✅**  
 Archivierte Vorgängerversion: **Branch `archiv/v1.5` & Release `v1.5`**  
 Engine: **Godot 4.8 (stable)**  
 Zielplattform: **Windows 10 / 11+ (64-Bit)** *(Windows 7 wird von Godot 4.8 nicht unterstützt)*
 
 ---
 
-## 1. Was ist fertig? (v2.0 Relaise 001 – komplett ✅)
+## 1. Was ist fertig? (v2.0 Relaise 001 – inkl. Layout- & Skalierungs-Fix `v2.0.2` ✅)
+- **Layout- & Skalierungs-Fix (`v2.0.2` ✅):**
+  - **Normalisierte Skalierung (FullHD / 2K / 4K):** Basis `1920×1080` (`canvas_items`/`expand`), `content_scale_factor = 1.0` (sanft geclampt `1.0–1.25`), maximierter Start (`DisplayServer.WINDOW_MODE_MAXIMIZED`), kompakte 13-px-Grundschrift & 8×4-Button-Abstände – keine doppelte Vergrößerung mehr.
+  - **Schlanke 2-Reihen-Kopfzeile (`68 px ≤ 76 px`):** Reihe 1 (Datei, Undo/Redo, Kapitel & Raum), Reihe 2 (`☰ Werkzeuge ▾`-Dropdown mit allen 13 Popup-Werkzeugen + 3 Direkt-Testbuttons + *Spiel exportieren*).
+  - **3-Spalten-Hauptlayout (`HBoxContainer`):** Links `200 px` kompakte Raum-Werkzeuge, Mitte `SIZE_EXPAND_FILL` für die große `1024×768`-Kulisse (**68,9 % der Fensterfläche**, mehrzeilig umbrochener Platzhaltertext), Rechts `250 px` Eigenschaften.
 - **Teil 1 von 2 – Ein-Fenster-Baukasten & Kernwerkzeuge (✅):**
   - Exakter Fenstertitel **`Point&Click Adventure Schmiede v2.0 Relaise 001`**, Direktstart in die leere `1024×768`-Ein-Fenster-Raumansicht (`SingleWindowShell`, kein Spiel-Startmenü im Maker), automatische Skalierung für FullHD (`1920×1080`), 2K (`2560×1440`) und 4K (`3840×2160`) (`canvas_items`/`expand`, Grundschrift ≥ 15 px).
   - Kapitel getrennt unter `<projekt>/chapters/kapitel_XX/`, automatisch rotierende Sicherungen **`backup_01` bis `backup_10`** unter `<projekt>/backups/` (sauber aus `.pncpack` ausgeschlossen), globales **60-Schritte-Undo/Redo** (`Strg+Z` / `Strg+Y`).

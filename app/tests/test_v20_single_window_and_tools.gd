@@ -14,12 +14,15 @@ extends RefCounted
 static func run(assert_cb: Callable, tmp_base: String, lock_mgr: Node, tree_root: Window) -> void:
 	print("\n[40] v2.0 Relaise 001 – Ein-Fenster-Baukasten, Grafik-Editor (36 Farben), GIF/BMP, 11 Ausgänge, A/B-Zustände & Lösch-Schutz")
 
-	# 1. Fenstertitel, Stretch & Auto-Skalierung (FullHD, 2K, 4K)
+	# 1. Fenstertitel, Stretch & normalisierte Skalierung ohne Doppel-Vergrößerung (FullHD, 2K, 4K)
 	assert_cb.call(AppConstants.APP_TITLE == "Point&Click Adventure Schmiede v2.0 Relaise 001", "Exakter Fenstertitel 'Point&Click Adventure Schmiede v2.0 Relaise 001'")
-	assert_cb.call(MakerSettings.MIN_FONT_SIZE >= 15, "Grundschrift ist mindestens 15 px (%d px)" % MakerSettings.MIN_FONT_SIZE)
-	assert_cb.call(MakerSettings.compute_auto_content_scale(1.0, 1080) >= 1.0, "Auto-Skalierung für FullHD (1080p) gültig")
-	assert_cb.call(MakerSettings.compute_auto_content_scale(1.0, 1440) >= 1.2, "Auto-Skalierung für 2K (1440p) vergrößert sauber")
-	assert_cb.call(MakerSettings.compute_auto_content_scale(1.0, 2160) >= 1.5, "Auto-Skalierung für 4K (2160p) vergrößert sauber")
+	assert_cb.call(MakerSettings.DEFAULT_FONT_SIZE >= 12 and MakerSettings.DEFAULT_FONT_SIZE <= 13, "Kompakte Grundschrift liegt bei 12–13 px (%d px)" % MakerSettings.DEFAULT_FONT_SIZE)
+	var sc_fhd := MakerSettings.compute_auto_content_scale(1.0, 1080)
+	var sc_2k := MakerSettings.compute_auto_content_scale(1.0, 1440)
+	var sc_4k := MakerSettings.compute_auto_content_scale(2.0, 2160)
+	assert_cb.call(sc_fhd >= 1.0 and sc_fhd <= 1.25, "Skalierung FullHD (1080p) ohne Doppel-Vergrößerung (%.2f)" % sc_fhd)
+	assert_cb.call(sc_2k >= 1.0 and sc_2k <= 1.25, "Skalierung 2K (1440p) sanft zwischen 1.0 und 1.25 (%.2f)" % sc_2k)
+	assert_cb.call(sc_4k >= 1.0 and sc_4k <= 1.25, "Skalierung 4K (2160p) sanft zwischen 1.0 und 1.25 (%.2f)" % sc_4k)
 
 	# 2. Kapitel-Ordner (chapters/kapitel_01/, kapitel_02/) & rotierende Sicherungen (backups/backup_01..10)
 	var proj_dir := tmp_base.path_join("v20_kapitel_backup_test")

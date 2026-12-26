@@ -199,11 +199,22 @@ static func run(assert_fn: Callable, tmp_base: String, lock_mgr: Node, tree_root
 	tree_root.remove_child(sp)
 	sp.free()
 
-	# 10. SingleWindowShell instanziieren: 3 Direkt-Testbuttons vorhanden & alle neuen Popups sauber instanziierbar!
+	# 10. SingleWindowShell instanziieren: 2-reihige Kopfzeile (<=76 px), Werkzeuge-Menü (13 Punkte), 3-Spalten-Layout (200 px / Mitte >=65% / 250 px)!
 	var shell_scene: PackedScene = load("res://src/ui/single_window_shell.tscn")
 	var shell: Control = shell_scene.instantiate()
+	shell.theme = AppTheme.build_theme(13)
+	shell.size = Vector2(1920, 1080)
 	tree_root.add_child(shell)
 	assert_fn.call(shell.test_with_prolog_btn != null and shell.test_without_prolog_btn != null and shell.test_epilog_only_btn != null, "Alle 3 Direkt-Testbuttons in der Kopfzeile vorhanden")
+	assert_fn.call(shell.tools_menu_btn.get_popup().item_count == 13, "Kompaktes Werkzeuge-Menü enthält alle 13 Popup-Werkzeuge")
+	assert_fn.call(int(shell.left_tools_scroll.custom_minimum_size.x) == 200, "Linke Werkzeugleiste hat exakt 200 px Breite")
+	assert_fn.call(int(shell.inspector_scroll.custom_minimum_size.x) == 250, "Rechte Eigenschaften-Leiste hat exakt 250 px Breite")
+	var hdr_min_h: float = shell.header_panel.get_combined_minimum_size().y
+	assert_fn.call(hdr_min_h <= 76.0, "2-reihige Kopfzeile bleibt schlank (%.0f px <= 76 px)" % hdr_min_h)
+	var stage_w := 1920.0 - 200.0 - 250.0 - 12.0
+	var stage_h := 1080.0 - hdr_min_h - 32.0
+	var stage_share := (stage_w * stage_h) / (1920.0 * 1080.0)
+	assert_fn.call(stage_share >= 0.65, "1024×768-Kulissenfeld nutzt mindestens 65%% der Fensterfläche (%.1f%%)" % (stage_share * 100.0))
 	for ppath in [
 		"res://src/editors/story/story_sequence_editor_panel.tscn",
 		"res://src/editors/startmenu/start_menu_editor_panel.tscn",

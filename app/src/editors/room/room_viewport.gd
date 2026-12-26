@@ -656,7 +656,19 @@ func _draw() -> void:
 		while gy < stage_screen.end.y:
 			draw_line(Vector2(stage_screen.position.x, gy), Vector2(stage_screen.end.x, gy), Color(1, 1, 1, 0.05), 1.0)
 			gy += step
-		draw_string(font, stage_screen.position + Vector2(20, 36), "Leere 1024×768-Kulisse (Zustand %s) – oben Bild laden oder im Grafik-Editor zeichnen" % active_state_key, HORIZONTAL_ALIGNMENT_LEFT, stage_screen.size.x - 40.0, 15, Color(0.65, 0.72, 0.84))
+		var pad_x := 16.0
+		var box_w := maxf(80.0, stage_screen.size.x - pad_x * 2.0)
+		var placeholder_txt := "Leere 1024×768-Kulisse (Zustand %s)\nLinks „Kulisse laden“ oder oben unter „Werkzeuge → Grafik-Editor“ zeichnen." % active_state_key
+		draw_multiline_string(
+			font,
+			stage_screen.position + Vector2(pad_x, 30.0),
+			placeholder_txt,
+			HORIZONTAL_ALIGNMENT_CENTER,
+			box_w,
+			13,
+			4,
+			Color(0.68, 0.75, 0.86)
+		)
 
 	# Laufbereiche (Grün) & Sperr-Inseln (Rot) für aktiven Raum-Zustand
 	if show_navigation:

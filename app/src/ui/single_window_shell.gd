@@ -21,24 +21,16 @@ const MAX_UNDO_STEPS := 60
 @onready var room_counter_label: Label = %RoomCounterLabel
 @onready var next_room_btn: Button = %NextRoomBtn
 @onready var add_room_btn: Button = %AddRoomBtn
+@onready var header_panel: PanelContainer = %HeaderPanel
+@onready var main_columns: HBoxContainer = %MainColumns
+@onready var left_tools_scroll: ScrollContainer = %LeftToolsScroll
+@onready var inspector_scroll: ScrollContainer = %InspectorScroll
+
 @onready var delete_current_room_btn: Button = %DeleteCurrentRoomBtn
+@onready var tools_menu_btn: MenuButton = %ToolsMenuBtn
 @onready var test_with_prolog_btn: Button = %TestWithPrologBtn
 @onready var test_without_prolog_btn: Button = %TestWithoutPrologBtn
 @onready var test_epilog_only_btn: Button = %TestEpilogOnlyBtn
-
-@onready var pop_paint_btn: Button = %PopPaintBtn
-@onready var pop_prolog_btn: Button = %PopPrologBtn
-@onready var pop_cutscenes_btn: Button = %PopCutscenesBtn
-@onready var pop_epilog_btn: Button = %PopEpilogBtn
-@onready var pop_start_menu_btn: Button = %PopStartMenuBtn
-@onready var pop_fonts_btn: Button = %PopFontsBtn
-@onready var pop_inv_styles_btn: Button = %PopInventoryStylesBtn
-@onready var pop_audio_btn: Button = %PopAudioBtn
-@onready var pop_puzzles_btn: Button = %PopPuzzlesBtn
-@onready var pop_items_btn: Button = %PopItemsBtn
-@onready var pop_characters_btn: Button = %PopCharactersBtn
-@onready var pop_dialogs_btn: Button = %PopDialogsBtn
-@onready var pop_events_btn: Button = %PopEventsBtn
 @onready var pop_export_btn: Button = %PopExportBtn
 
 @onready var mode_select_btn: Button = %ModeSelectBtn
@@ -53,7 +45,7 @@ const MAX_UNDO_STEPS := 60
 @onready var state_a_btn: Button = %StateABtn
 @onready var state_b_btn: Button = %StateBBtn
 @onready var load_bg_quick_btn: Button = %LoadBgQuickBtn
-@onready var exit_templates_bar: HFlowContainer = %ExitTemplatesBar
+@onready var exit_templates_bar: GridContainer = %ExitTemplatesBar
 
 @onready var room_viewport: RoomViewport = %RoomViewport
 @onready var inspector_title: Label = %InspectorTitle
@@ -124,18 +116,61 @@ var _pending_clear_kind: String = ""
 var _exit_template_buttons: Dictionary = {}
 var _popup_windows: Dictionary = {} # key -> Window
 
+const TOOLS_MENU_ITEMS := [
+	{"id": 0, "label": "Grafik-Editor"},
+	{"id": 1, "label": "Prolog"},
+	{"id": 2, "label": "Zwischensequenzen"},
+	{"id": 3, "label": "Epilog"},
+	{"id": 4, "label": "Startmenü (Player)"},
+	{"id": 5, "label": "Schriften"},
+	{"id": 6, "label": "Inventar-Stile"},
+	{"id": 7, "label": "Audio"},
+	{"id": 8, "label": "Rätsel-Profile"},
+	{"id": 9, "label": "Gegenstände"},
+	{"id": 10, "label": "Figuren"},
+	{"id": 11, "label": "Dialoge"},
+	{"id": 12, "label": "Aktionen"},
+]
+
 
 func _ready() -> void:
 	AppTheme.style_primary_button(save_project_btn)
 	AppTheme.style_primary_button(test_without_prolog_btn)
 
 	_populate_static_options()
+	_setup_tools_menu()
 	_build_exit_template_buttons()
 	_connect_signals()
 	_ensure_scratch_project_ready()
 	_select_edit_mode(RoomViewport.EditMode.SELECT_MOVE)
 	_set_room_state_key("A")
 	_refresh_all()
+
+
+func _setup_tools_menu() -> void:
+	var pop := tools_menu_btn.get_popup()
+	pop.clear()
+	for entry in TOOLS_MENU_ITEMS:
+		pop.add_item(str(entry["label"]), int(entry["id"]))
+	if not pop.id_pressed.is_connected(open_tool_by_id):
+		pop.id_pressed.connect(open_tool_by_id)
+
+
+func open_tool_by_id(tool_id: int) -> void:
+	match tool_id:
+		0: open_popup("paint", "Grafik-Editor", "res://src/editors/paint/paint_editor_panel.tscn", Vector2i(1240, 800))
+		1: _open_story_popup("prolog", "Prolog bearbeiten")
+		2: _open_story_popup("cutscene", "Zwischensequenzen")
+		3: _open_story_popup("epilog", "Epilog bearbeiten")
+		4: open_popup("start_menu", "Startmenü (nur für den Player)", "res://src/editors/startmenu/start_menu_editor_panel.tscn", Vector2i(1040, 760))
+		5: open_popup("fonts", "Schriften (Editor & Spiel)", "res://src/editors/ui_style/ui_style_editor_panel.tscn", Vector2i(1180, 780))
+		6: open_popup("ui_style", "Inventar-Stile & Schablonen", "res://src/editors/ui_style/ui_style_editor_panel.tscn", Vector2i(1180, 780))
+		7: open_popup("audio", "Audio-Browser & Stimmen", "res://src/editors/audio/audio_browser_panel.tscn", Vector2i(1120, 740))
+		8: open_popup("puzzles", "Rätsel-Profile", "res://src/editors/puzzle/puzzle_profile_panel.tscn", Vector2i(1120, 760))
+		9: open_popup("items", "Gegenstände & Inventar", "res://src/editors/item/item_editor_panel.tscn", Vector2i(1120, 740))
+		10: open_popup("characters", "Figuren & Animationen", "res://src/editors/character/character_editor_panel.tscn", Vector2i(1120, 740))
+		11: open_popup("dialogs", "Dialoge", "res://src/editors/dialog/dialog_editor_panel.tscn", Vector2i(1120, 740))
+		12: open_popup("events", "Aktionen & Bedingungen", "res://src/editors/event/event_editor_panel.tscn", Vector2i(1140, 740))
 
 
 func _populate_static_options() -> void:
@@ -169,6 +204,8 @@ func _build_exit_template_buttons() -> void:
 		var tid := str(tmpl["id"])
 		var btn := Button.new()
 		btn.toggle_mode = true
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.clip_text = true
 		btn.text = "%s %s" % [str(tmpl["icon"]), str(tmpl["name"])]
 		btn.tooltip_text = "Ausgangs-Vorlage „%s“ (Mauszeiger: %s) – auf der Kulisse aufziehen" % [str(tmpl["name"]), str(tmpl["hover_cursor"])]
 		btn.pressed.connect(func() -> void:
@@ -210,20 +247,6 @@ func _connect_signals() -> void:
 	test_with_prolog_btn.pressed.connect(func() -> void: _run_test_mode("with_prolog"))
 	test_without_prolog_btn.pressed.connect(func() -> void: _run_test_mode("without_prolog"))
 	test_epilog_only_btn.pressed.connect(func() -> void: _run_test_mode("epilog_only"))
-
-	pop_paint_btn.pressed.connect(func() -> void: open_popup("paint", "Grafik-Editor", "res://src/editors/paint/paint_editor_panel.tscn", Vector2i(1240, 800)))
-	pop_prolog_btn.pressed.connect(func() -> void: _open_story_popup("prolog", "Prolog bearbeiten"))
-	pop_cutscenes_btn.pressed.connect(func() -> void: _open_story_popup("cutscene", "Zwischensequenzen"))
-	pop_epilog_btn.pressed.connect(func() -> void: _open_story_popup("epilog", "Epilog bearbeiten"))
-	pop_start_menu_btn.pressed.connect(func() -> void: open_popup("start_menu", "Startmenü (nur für den Player)", "res://src/editors/startmenu/start_menu_editor_panel.tscn", Vector2i(1040, 760)))
-	pop_fonts_btn.pressed.connect(func() -> void: open_popup("fonts", "Schriften (Editor & Spiel)", "res://src/editors/ui_style/ui_style_editor_panel.tscn", Vector2i(1180, 780)))
-	pop_inv_styles_btn.pressed.connect(func() -> void: open_popup("ui_style", "Inventar-Stile & Schablonen", "res://src/editors/ui_style/ui_style_editor_panel.tscn", Vector2i(1180, 780)))
-	pop_audio_btn.pressed.connect(func() -> void: open_popup("audio", "Audio-Browser & Stimmen", "res://src/editors/audio/audio_browser_panel.tscn", Vector2i(1120, 740)))
-	pop_puzzles_btn.pressed.connect(func() -> void: open_popup("puzzles", "Rätsel-Profile", "res://src/editors/puzzle/puzzle_profile_panel.tscn", Vector2i(1120, 760)))
-	pop_items_btn.pressed.connect(func() -> void: open_popup("items", "Gegenstände & Inventar", "res://src/editors/item/item_editor_panel.tscn", Vector2i(1120, 740)))
-	pop_characters_btn.pressed.connect(func() -> void: open_popup("characters", "Figuren & Animationen", "res://src/editors/character/character_editor_panel.tscn", Vector2i(1120, 740)))
-	pop_dialogs_btn.pressed.connect(func() -> void: open_popup("dialogs", "Dialoge", "res://src/editors/dialog/dialog_editor_panel.tscn", Vector2i(1120, 740)))
-	pop_events_btn.pressed.connect(func() -> void: open_popup("events", "Aktionen & Bedingungen", "res://src/editors/event/event_editor_panel.tscn", Vector2i(1140, 740)))
 	pop_export_btn.pressed.connect(func() -> void: open_popup("export", "Fertiges Spiel exportieren", "res://src/editors/export/export_panel.tscn", Vector2i(1020, 720)))
 
 	mode_select_btn.pressed.connect(func() -> void: _select_edit_mode(RoomViewport.EditMode.SELECT_MOVE))
