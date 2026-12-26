@@ -62,6 +62,9 @@ static func create_new_project(
 		"audio_library": AudioCatalogSchema.create_default_project_audio_library(),
 		"voice_profiles": AudioCatalogSchema.create_default_project_voice_profiles(),
 		"ui_styles": UiStyleDocument.create_default_ui_styles(),
+		"startmenu": StartMenuDocument.create_default(title),
+		"story_sequences": {"prologs": {}, "epilogs": {}, "named_cutscenes": {}},
+		"puzzle_profiles": {},
 	}
 
 	if create_starter_sample:
@@ -90,6 +93,7 @@ static func save_project(bundle: Dictionary) -> Dictionary:
 
 	var writes := [
 		[project_dir.path_join(AppConstants.PROJECT_FILENAME), config],
+		[project_dir.path_join(StartMenuDocument.FILENAME), StartMenuDocument.ensure_startmenu(bundle)],
 		[project_dir.path_join("chapters/chapters.json"), bundle.get("chapters", ProjectSchema.create_default_chapters())],
 		[project_dir.path_join("items/items.json"), bundle.get("items", ProjectSchema.create_empty_collection("items"))],
 		[project_dir.path_join("characters/characters.json"), bundle.get("characters", ProjectSchema.create_default_characters(false))],
@@ -108,6 +112,7 @@ static func save_project(bundle: Dictionary) -> Dictionary:
 		if not err_msg.is_empty():
 			return _fail(err_msg)
 
+	var story := StorySequenceDocument.ensure_story_data(bundle)
 	var chapters_list: Array = bundle.get("chapters", {}).get("chapters", [])
 	var chap_folder_by_id: Dictionary = {}
 	for ci in range(chapters_list.size()):
@@ -121,6 +126,31 @@ static func save_project(bundle: Dictionary) -> Dictionary:
 		var ch_err := _write_json_safe(chap_dir.path_join("chapter.json"), ch)
 		if not ch_err.is_empty():
 			return _fail(ch_err)
+		if story["prologs"].has(cid):
+			_write_json_safe(chap_dir.path_join("prolog.json"), story["prologs"][cid])
+		if story["epilogs"].has(cid):
+			_write_json_safe(chap_dir.path_join("epilog.json"), story["epilogs"][cid])
+
+	# Einzeln gespeicherte Zwischensequenzen unter <projekt>/cutscenes/<name>.json
+	var cut_dir := project_dir.path_join("cutscenes")
+	DirAccess.make_dir_recursive_absolute(cut_dir)
+	var named_cuts: Dictionary = story.get("named_cutscenes", {})
+	for sid in named_cuts.keys():
+		var slug := IdGenerator.slugify(str(sid))
+		if slug == "cutscenes":
+			slug = "seq_cutscenes"
+		_write_json_safe(cut_dir.path_join("%s.json" % slug), named_cuts[sid])
+
+	# Einzeln gespeicherte Rätsel-Profile unter <projekt>/profiles/<name>.json
+	var prof_dir := project_dir.path_join("profiles")
+	DirAccess.make_dir_recursive_absolute(prof_dir)
+	var profiles: Dictionary = PuzzleProfileDocument.ensure_profiles(bundle)
+	var valid_prof_files: Dictionary = {}
+	for pid in profiles.keys():
+		var pslug := IdGenerator.slugify(str(pid))
+		_write_json_safe(prof_dir.path_join("%s.json" % pslug), profiles[pid])
+		valid_prof_files[pslug + ".json"] = ""
+	_prune_deleted_room_files(prof_dir, valid_prof_files, "")
 
 	var rooms: Dictionary = bundle.get("rooms", {})
 	var valid_room_files: Dictionary = {}
@@ -189,7 +219,11 @@ static func load_project(path_or_dir: String) -> Dictionary:
 	if not errors.is_empty():
 		return _fail("Ungültiges Projektformat: %s" % "; ".join(errors))
 
-	# Zuerst Legacy rooms/, dann vorrangig kapitelgetrennte rooms unter chapters/kapitel_XX/rooms/ laden
+	var chapters_data := _read_json_or_default(project_dir.path_join("chapters/chapters.json"), ProjectSchema.create_default_chapters())
+	var prologs: Dictionary = {}
+	var epilogs: Dictionary = {}
+
+	# Zuerst Legacy rooms/, dann vorrangig kapitelgetrennte rooms + prolog/epilog unter chapters/kapitel_XX/ laden
 	var rooms := _load_rooms_from_dir(project_dir.path_join("rooms"))
 	var chap_root := project_dir.path_join("chapters")
 	var cdir := DirAccess.open(chap_root)
@@ -203,15 +237,40 @@ static func load_project(path_or_dir: String) -> Dictionary:
 			sub = cdir.get_next()
 		cdir.list_dir_end()
 		chap_subdirs.sort()
-		for sd in chap_subdirs:
-			var crooms := _load_rooms_from_dir(chap_root.path_join(sd).path_join("rooms"))
+		for si in range(chap_subdirs.size()):
+			var sd := chap_subdirs[si]
+			var chap_path := chap_root.path_join(sd)
+			var crooms := _load_rooms_from_dir(chap_path.path_join("rooms"))
 			for rid in crooms.keys():
 				rooms[rid] = crooms[rid]
+			var cid := "chap_%02d" % (si + 1)
+			var ch_meta := _read_json(chap_path.path_join("chapter.json"))
+			if ch_meta["ok"] and typeof(ch_meta["data"]) == TYPE_DICTIONARY:
+				cid = str(ch_meta["data"].get("id", cid))
+			var p_res := _read_json(chap_path.path_join("prolog.json"))
+			if p_res["ok"] and typeof(p_res["data"]) == TYPE_DICTIONARY:
+				prologs[cid] = p_res["data"]
+			var e_res := _read_json(chap_path.path_join("epilog.json"))
+			if e_res["ok"] and typeof(e_res["data"]) == TYPE_DICTIONARY:
+				epilogs[cid] = e_res["data"]
+
+	# Einzeln gespeicherte Zwischensequenzen (<projekt>/cutscenes/<name>.json) laden
+	var named_cutscenes: Dictionary = {}
+	var raw_cuts := _load_rooms_from_dir(project_dir.path_join("cutscenes"))
+	for ck in raw_cuts.keys():
+		if str(ck) == "cutscenes":
+			continue
+		var cdata: Dictionary = raw_cuts[ck]
+		if cdata.has("steps"):
+			named_cutscenes[str(cdata.get("id", ck))] = cdata
+
+	# Einzeln gespeicherte Rätsel-Profile (<projekt>/profiles/<name>.json) laden
+	var puzzle_profiles := _load_rooms_from_dir(project_dir.path_join("profiles"))
 
 	var bundle := {
 		"project_dir": project_dir,
 		"config": config,
-		"chapters": _read_json_or_default(project_dir.path_join("chapters/chapters.json"), ProjectSchema.create_default_chapters()),
+		"chapters": chapters_data,
 		"rooms": rooms,
 		"items": _read_json_or_default(project_dir.path_join("items/items.json"), ProjectSchema.create_empty_collection("items")),
 		"characters": _read_json_or_default(project_dir.path_join("characters/characters.json"), ProjectSchema.create_default_characters(false)),
@@ -223,6 +282,9 @@ static func load_project(path_or_dir: String) -> Dictionary:
 		"audio_library": _read_json_or_default(project_dir.path_join("audio/audio_library.json"), AudioCatalogSchema.create_default_project_audio_library()),
 		"voice_profiles": _read_json_or_default(project_dir.path_join("audio/voice_profiles.json"), AudioCatalogSchema.create_default_project_voice_profiles()),
 		"ui_styles": _read_json_or_default(project_dir.path_join("ui_styles/ui_styles.json"), UiStyleDocument.create_default_ui_styles()),
+		"startmenu": _read_json_or_default(project_dir.path_join(StartMenuDocument.FILENAME), StartMenuDocument.create_default(str(config.get("title", "Adventure")))),
+		"story_sequences": {"prologs": prologs, "epilogs": epilogs, "named_cutscenes": named_cutscenes},
+		"puzzle_profiles": puzzle_profiles,
 	}
 
 	return {"ok": true, "bundle": bundle, "error": ""}
@@ -452,6 +514,7 @@ static func list_numbered_backups(project_dir: String) -> Array[String]:
 static func _copy_project_jsons_into_backup(project_dir: String, backup_dir: String) -> int:
 	var json_files := [
 		AppConstants.PROJECT_FILENAME,
+		StartMenuDocument.FILENAME,
 		"chapters/chapters.json",
 		"items/items.json",
 		"characters/characters.json",
@@ -485,8 +548,10 @@ static func _copy_project_jsons_into_backup(project_dir: String, backup_dir: Str
 			sub = cdir.get_next()
 		cdir.list_dir_end()
 
-	# Flachen rooms/-Ordner ebenfalls mitsichern
+	# Flachen rooms/-, cutscenes/- und profiles/-Ordner ebenfalls mitsichern
 	copied += _copy_json_tree(project_dir.path_join("rooms"), backup_dir.path_join("rooms"))
+	copied += _copy_json_tree(project_dir.path_join("cutscenes"), backup_dir.path_join("cutscenes"))
+	copied += _copy_json_tree(project_dir.path_join("profiles"), backup_dir.path_join("profiles"))
 	return copied
 
 

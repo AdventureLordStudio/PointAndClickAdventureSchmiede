@@ -12,6 +12,10 @@ signal phase_changed(new_phase: String, chapter_id: String)
 signal snapshot_created(info: Dictionary)
 signal log_event(message: String)
 signal game_completed()
+signal epilog_test_finished()
+signal story_sequence_started(seq_data: Dictionary)
+signal story_sequence_finished(seq_data: Dictionary)
+signal story_step_changed(step_data: Dictionary)
 
 var is_active: bool = false
 var is_test_mode: bool = false
@@ -42,13 +46,22 @@ var _fade_target_room_id: String = ""
 var _fade_target_facing: String = ""
 const ROOM_FADE_DURATION_SEC := 0.22
 
+# Aktive Schritt-Sequenz (Prolog, Epilog oder einzelne benannte Zwischensequenz v2.0)
+var active_story_sequence: Dictionary = {}
+var story_step_index: int = -1
+var story_step_timer: float = 0.0
+var story_return_mode: String = "" # "", "prolog", "cutscene", "epilog", "epilog_only"
+var _story_lock_token: int = -1
+var _epilog_only_mode: bool = false
+
 
 func start_normal_game(
 	project_bundle: Dictionary,
 	p_lock_manager: Node = null,
-	p_save_root_dir: String = ""
+	p_save_root_dir: String = "",
+	options: Dictionary = {}
 ) -> Dictionary:
-	return _start_session(project_bundle, {}, false, p_lock_manager, p_save_root_dir)
+	return _start_session(project_bundle, options, false, p_lock_manager, p_save_root_dir)
 
 
 func start_test_session(
@@ -63,9 +76,136 @@ func start_test_session(
 func stop_session() -> void:
 	_pending_interaction.clear()
 	_abort_running_actions()
+	_epilog_only_mode = false
 	is_active = false
 	phase = "idle"
 	state_changed.emit()
+
+
+func is_story_sequence_active() -> bool:
+	return not active_story_sequence.is_empty() and story_step_index >= 0
+
+
+func get_current_story_step() -> Dictionary:
+	if not is_story_sequence_active():
+		return {}
+	var steps: Array = active_story_sequence.get("steps", [])
+	if story_step_index < 0 or story_step_index >= steps.size():
+		return {}
+	var st: Variant = steps[story_step_index]
+	return st if typeof(st) == TYPE_DICTIONARY else {}
+
+
+func is_action_bar_locked() -> bool:
+	## WICHTIGE LAUFZEIT-REGEL v2.0:
+	## Sobald Interaktion, Dialog, Zwischensequenz, Prolog/Epilog oder Raumblende läuft,
+	## werden die 7 Aktions-Buttons (Gehe, Nimm, Benutzen, Öffne, Rede, Schaue, Schließe)
+	## automatisch gesperrt; nur "Weiter" bleibt anklickbar!
+	if lock_manager != null and lock_manager.is_locked():
+		return true
+	if dialog_runner.is_active or cutscene_runner.is_running or is_story_sequence_active():
+		return true
+	if not _fade_state.is_empty():
+		return true
+	return false
+
+
+func can_advance_weiter() -> bool:
+	return dialog_runner.is_active or is_story_sequence_active()
+
+
+func start_story_sequence(seq_data: Dictionary, return_mode: String = "cutscene") -> Dictionary:
+	var steps: Array = seq_data.get("steps", [])
+	if steps.is_empty():
+		return {"ok": false, "error": "Diese Sequenz enthält noch keine Schritte."}
+	_pending_interaction.clear()
+	mover.stop()
+	if dialog_runner.is_active:
+		dialog_runner.abort_dialog()
+	if cutscene_runner.is_running:
+		cutscene_runner.abort_cutscene()
+	if _story_lock_token > 0 and lock_manager != null:
+		lock_manager.release_lock(_story_lock_token)
+		_story_lock_token = -1
+
+	active_story_sequence = seq_data.duplicate(true)
+	story_return_mode = return_mode
+	if lock_manager != null:
+		_story_lock_token = int(lock_manager.acquire_lock("story_sequence:%s" % str(seq_data.get("id", "seq"))))
+
+	var chap_id := str(save_data.get("current_chapter_id", "chap_01"))
+	if return_mode == "prolog":
+		phase = "prolog"
+		phase_changed.emit(phase, chap_id)
+	elif return_mode == "epilog" or return_mode == "epilog_only":
+		phase = "epilog"
+		phase_changed.emit(phase, chap_id)
+
+	_log("Sequenz gestartet: „%s“ (%d Schritte)" % [str(seq_data.get("name", "Sequenz")), steps.size()])
+	story_sequence_started.emit(active_story_sequence)
+	_enter_story_step(0)
+	state_changed.emit()
+	return {"ok": true, "steps": steps.size()}
+
+
+func _enter_story_step(idx: int) -> void:
+	story_step_index = idx
+	var step := get_current_story_step()
+	var adv := str(step.get("advance_mode", "click"))
+	story_step_timer = maxf(0.1, float(step.get("duration_sec", 4.0))) if (adv == "timer" or adv == "both") else 0.0
+	var ch_room := str(step.get("change_room_id", "")).strip_edges()
+	if not ch_room.is_empty() and bundle.get("rooms", {}).has(ch_room):
+		enter_room(ch_room, null, false, false)
+	story_step_changed.emit(step)
+
+
+func advance_story_sequence() -> bool:
+	if not is_story_sequence_active():
+		return false
+	var steps: Array = active_story_sequence.get("steps", [])
+	var next_idx := story_step_index + 1
+	if next_idx < steps.size():
+		_enter_story_step(next_idx)
+		state_changed.emit()
+		return true
+
+	# Sequenz sauber beenden und Aktionssperre freigeben!
+	var finished_seq := active_story_sequence.duplicate(true)
+	var ret_mode := story_return_mode
+	active_story_sequence = {}
+	story_step_index = -1
+	story_step_timer = 0.0
+	story_return_mode = ""
+	if _story_lock_token > 0 and lock_manager != null:
+		lock_manager.release_lock(_story_lock_token)
+	_story_lock_token = -1
+	story_sequence_finished.emit(finished_seq)
+
+	var chap_id := str(save_data.get("current_chapter_id", ""))
+	if ret_mode == "prolog":
+		var target_room := str(save_data.get("current_room_id", ""))
+		phase = "gameplay"
+		phase_changed.emit(phase, chap_id)
+		enter_room(target_room, null, false)
+	elif ret_mode == "epilog_only":
+		phase = "game_completed"
+		phase_changed.emit(phase, chap_id)
+		_log("Epilog-Test sauber abgeschlossen.")
+		epilog_test_finished.emit()
+		game_completed.emit()
+	elif ret_mode == "epilog":
+		_advance_after_epilog()
+	state_changed.emit()
+	return false
+
+
+func advance_active_dialog_or_sequence() -> Dictionary:
+	if dialog_runner.is_active:
+		return advance_dialog()
+	if is_story_sequence_active():
+		var more := advance_story_sequence()
+		return {"ok": true, "finished": not more}
+	return {}
 
 
 func _start_session(
@@ -87,8 +227,9 @@ func _start_session(
 	auto_save_on_room_change = bool(options.get("auto_save_on_room_change", test_cfg.get("auto_save_on_room_change", true))) if test_mode else false
 	auto_save_on_major_event = bool(options.get("auto_save_on_major_event", test_cfg.get("auto_save_on_major_event", true))) if test_mode else false
 	max_auto_snapshots = int(test_cfg.get("max_auto_snapshots", 50))
-	skip_prolog_in_test = bool(options.get("skip_prolog", true)) if test_mode else false
-	skip_epilog_in_test = bool(options.get("skip_epilog", false)) if test_mode else false
+	skip_prolog_in_test = bool(options.get("skip_prolog", true if test_mode else false))
+	skip_epilog_in_test = bool(options.get("skip_epilog", false))
+	_epilog_only_mode = bool(options.get("epilog_only", false))
 
 	var chapter: Dictionary
 	var req_chap := str(options.get("chapter_id", "")).strip_edges()
@@ -115,6 +256,10 @@ func _start_session(
 	save_data["player"]["character_id"] = _find_playable_character_id()
 	InventoryService.initialize_runtime_item_states(bundle, save_data)
 
+	# Laufgeschwindigkeit aus Startmenü / Optionen anwenden
+	var walk_speed_key := str(options.get("walk_speed", StartMenuDocument.ensure_startmenu(bundle).get("default_walk_speed", "medium")))
+	mover.walk_speed = StartMenuDocument.get_walk_speed_px(walk_speed_key)
+
 	# Optionales Start-Inventar & Start-Flags im Testmodus (verändert niemals das Projekt!)
 	var start_inv: Array = options.get("starting_inventory", [])
 	for raw_iid in start_inv:
@@ -139,11 +284,21 @@ func _start_session(
 		target_room,
 	])
 
-	if bool(options.get("epilog_only", false)):
+	if _epilog_only_mode:
 		enter_room(target_room, null, false, false)
 		trigger_chapter_epilog()
 		state_changed.emit()
 		return {"ok": true, "chapter_id": chap_id, "room_id": target_room, "phase": phase}
+
+	if not skip_prolog_in_test:
+		var story_prolog := StorySequenceDocument.get_chapter_prolog(bundle, chap_id)
+		var prolog_steps: Array = story_prolog.get("steps", [])
+		if not prolog_steps.is_empty():
+			save_data["current_chapter_id"] = chap_id
+			save_data["current_room_id"] = target_room
+			start_story_sequence(story_prolog, "prolog")
+			state_changed.emit()
+			return {"ok": true, "chapter_id": chap_id, "room_id": target_room, "phase": phase}
 
 	var prolog_id := str(chapter.get("prolog_cutscene_id", "")).strip_edges()
 	if not prolog_id.is_empty() and not skip_prolog_in_test:
@@ -256,6 +411,11 @@ func walk_to_exit_and_transition(exit_id: String) -> Dictionary:
 	var ex := RoomDocument.find_exit(room, exit_id)
 	if ex.is_empty():
 		return {"ok": false, "error": "Ausgang nicht gefunden: %s" % exit_id}
+	var linked_cid := str(ex.get("linked_cutscene_id", "")).strip_edges()
+	if not linked_cid.is_empty():
+		var cseq := StorySequenceDocument.find_named_cutscene(bundle, linked_cid)
+		if not cseq.is_empty():
+			return start_story_sequence(cseq, "cutscene")
 	var target_room := str(ex.get("target_room_id", "")).strip_edges()
 	if target_room.is_empty() or not bundle.get("rooms", {}).has(target_room):
 		return {"ok": false, "error": "Für diesen Ausgang ist noch kein gültiger Zielraum gewählt."}
@@ -435,6 +595,14 @@ func perform_verb(verb: String, target_id: String, with_item_id: String = "") ->
 					_last_auto_snapshot_path = str(snap["path"])
 					snapshot_created.emit(snap)
 	else:
+		# Prüfen, ob am angeklickten Grauschleier-Feld direkt eine Zwischensequenz gekoppelt ist!
+		var cur_room := get_current_room()
+		var hit_obj := RoomDocument.find_object(cur_room, target_id)
+		var linked_cid := str(hit_obj.get("linked_cutscene_id", "")).strip_edges()
+		if not linked_cid.is_empty():
+			var cseq := StorySequenceDocument.find_named_cutscene(bundle, linked_cid)
+			if not cseq.is_empty():
+				return start_story_sequence(cseq, "cutscene")
 		_log("Keine Regel für „%s“ auf „%s“." % [verb, target_id])
 
 	state_changed.emit()
@@ -469,6 +637,14 @@ func trigger_chapter_epilog() -> Dictionary:
 	if chapter.is_empty():
 		return {"ok": false, "error": "Aktuelles Kapitel nicht gefunden."}
 
+	if not skip_epilog_in_test:
+		var story_epilog := StorySequenceDocument.get_chapter_epilog(bundle, chap_id)
+		var ep_steps: Array = story_epilog.get("steps", [])
+		if not ep_steps.is_empty():
+			var rmode := "epilog_only" if _epilog_only_mode else "epilog"
+			start_story_sequence(story_epilog, rmode)
+			return {"ok": true, "phase": phase, "story_sequence": true}
+
 	var epilog_id := str(chapter.get("epilog_cutscene_id", "")).strip_edges()
 	if not epilog_id.is_empty() and not skip_epilog_in_test:
 		phase = "epilog"
@@ -487,6 +663,15 @@ func trigger_chapter_epilog() -> Dictionary:
 
 func advance(delta: float) -> void:
 	if not is_active or delta <= 0.0:
+		return
+
+	# Aktive v2.0 Schritt-Sequenz (Prolog, Epilog oder einzelne Zwischensequenz)
+	if is_story_sequence_active():
+		if story_step_timer > 0.0:
+			story_step_timer -= delta
+			if story_step_timer <= 0.0:
+				advance_story_sequence()
+		state_changed.emit()
 		return
 
 	# Kurze Schwarzblende (1024×768) beim Raumwechsel ohne Tür-Animation
@@ -645,6 +830,13 @@ func _on_cutscene_completed() -> void:
 
 func _advance_after_epilog() -> void:
 	var chap_id := str(save_data.get("current_chapter_id", ""))
+	if _epilog_only_mode:
+		phase = "game_completed"
+		phase_changed.emit(phase, chap_id)
+		_log("Epilog-Test abgeschlossen – Rückkehr in den Editor.")
+		epilog_test_finished.emit()
+		game_completed.emit()
+		return
 	var next_chap := ChapterDocument.get_next_chapter(bundle, chap_id)
 	if next_chap.is_empty():
 		phase = "game_completed"
@@ -658,6 +850,14 @@ func _advance_after_epilog() -> void:
 	save_data["current_chapter_id"] = next_id
 	_log("Wechsel zu nächstem Kapitel: „%s“." % str(next_chap.get("title", next_id)))
 
+	if not skip_prolog_in_test:
+		var next_story_prolog := StorySequenceDocument.get_chapter_prolog(bundle, next_id)
+		var next_steps: Array = next_story_prolog.get("steps", [])
+		if not next_steps.is_empty():
+			save_data["current_room_id"] = next_room
+			start_story_sequence(next_story_prolog, "prolog")
+			return
+
 	var next_prolog := str(next_chap.get("prolog_cutscene_id", "")).strip_edges()
 	if not next_prolog.is_empty() and not skip_prolog_in_test:
 		_start_chapter_prolog(next_id, next_prolog, next_room)
@@ -668,6 +868,11 @@ func _advance_after_epilog() -> void:
 
 
 func _abort_running_actions() -> void:
+	active_story_sequence = {}
+	story_step_index = -1
+	story_step_timer = 0.0
+	story_return_mode = ""
+	_story_lock_token = -1
 	if dialog_runner.is_active:
 		dialog_runner.abort_dialog()
 	if cutscene_runner.is_running:

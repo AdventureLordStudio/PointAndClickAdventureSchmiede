@@ -113,7 +113,7 @@ static func run(assert_cb: Callable, tmp_base: String, lock_mgr: Node, tree_root
 	tree_root.add_child(test_panel)
 	test_panel.apply_active_ui_style_for_bundle(bundle)
 	assert_cb.call(test_panel.show_hotspots_debug_check.button_pressed == false, "TestModePanel Debug-Hotspot-Haken ist standardmäßig AUS")
-	assert_cb.call(test_panel.verb_open_btn.visible == false and test_panel.verb_close_btn.visible == false, "TestModePanel blendet Öffne/Schließe aus, wenn in Schablone deaktiviert")
+	assert_cb.call(test_panel.verb_open_btn.visible == true and test_panel.verb_close_btn.visible == true, "TestModePanel hält alle 8 festen v2.0-Aktionsbuttons inkl. Öffne/Schließe sichtbar")
 	assert_cb.call(test_panel.inv_slots_hbox.get_child_count() == 12, "TestModePanel zeigt live exakt 12 gestaltete Inventarfächer der aktiven Schablone")
 
 	style["enable_open_close_verbs"] = true

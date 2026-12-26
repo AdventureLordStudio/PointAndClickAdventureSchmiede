@@ -51,6 +51,12 @@ func _gui_input(event: InputEvent) -> void:
 		queue_redraw()
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		if session.is_story_sequence_active():
+			var st := session.get_current_story_step()
+			if str(st.get("advance_mode", "click")) != "timer":
+				session.advance_story_sequence()
+				queue_redraw()
+			return
 		if session.dialog_runner.is_active:
 			session.advance_dialog()
 			queue_redraw()
@@ -264,7 +270,7 @@ func _draw() -> void:
 		draw_rect(rect, Color(0.0, 0.0, 0.0, clampf(fade_alpha, 0.0, 1.0)), true)
 
 	# Klassischer Schwebetext / Tooltip direkt über dem Mauszeiger (aus aktiver UI-Schablone!)
-	if not _hover_tooltip.is_empty() and not session.dialog_runner.is_active and not session.cutscene_runner.is_running:
+	if not _hover_tooltip.is_empty() and not session.is_action_bar_locked():
 		var ui_style := UiStyleDocument.get_active_style(session.bundle)
 		var tt_font := FontManager.load_font(str(ui_style.get("ui_font_id", "")), session.bundle)
 		if tt_font == null:
@@ -280,10 +286,14 @@ func _draw() -> void:
 		draw_rect(tt_box, Color.html(str(ui_style.get("tooltip_border_color", "#222222"))), false, 1.4)
 		draw_string(tt_font, tt_box.position + Vector2(10, 18), _hover_tooltip, HORIZONTAL_ALIGNMENT_LEFT, tw - 16.0, tt_fsize, Color.html(str(ui_style.get("tooltip_text_color", "#111111"))))
 
+	# Aktive v2.0 Schritt-Sequenz (Prolog, Epilog oder einzelne Zwischensequenz)
+	if session.is_story_sequence_active():
+		_draw_story_sequence_overlay(rect, scale_f, font)
 	# Aktive Dialogzeile oder Cutscene-Textlabel (immer strikt innerhalb der Szene!)
-	if session.dialog_runner.is_active:
+	elif session.dialog_runner.is_active:
 		var line := session.dialog_runner.current_line_info
-		var speaker_lpos := _find_speaker_logical_pos(str(line.get("speaker_id", "")), player_id, player_pos, room)
+		var speaker_id := str(line.get("speaker_id", ""))
+		var speaker_lpos := _find_speaker_logical_pos(speaker_id, player_id, player_pos, room)
 		_draw_speech_overlay(
 			rect,
 			scale_f,
@@ -291,7 +301,8 @@ func _draw() -> void:
 			"%s: %s" % [str(line.get("speaker_name", "")), str(line.get("text", ""))],
 			Color.html(str(line.get("text_color", "#FFE066"))),
 			"Klick oder „Weiter“ für nächste Zeile",
-			font
+			font,
+			speaker_id
 		)
 	elif not session.cutscene_runner.active_text_label.is_empty():
 		var tinfo := session.cutscene_runner.active_text_label
@@ -400,6 +411,68 @@ func _wrap_text_lines(p_font: Font, text: String, font_size: int, max_width: flo
 	return lines
 
 
+func _draw_story_sequence_overlay(stage_rect: Rect2, scale_f: float, fallback_font: Font) -> void:
+	var step := session.get_current_story_step()
+	if step.is_empty():
+		return
+	var img_rel := str(step.get("image", "")).strip_edges()
+	if not img_rel.is_empty():
+		var tex := _load_tex(img_rel)
+		if tex != null:
+			draw_texture_rect(tex, stage_rect, false)
+	elif str(session.active_story_sequence.get("kind", "")) in ["prolog", "epilog"]:
+		draw_rect(stage_rect, Color(0.05, 0.07, 0.11, 0.94), true)
+
+	# Beteiligte Figuren / NPCs dieses Schritts zeichnen (falls definiert)
+	var parts: Array = step.get("participants", [])
+	for p in parts:
+		if typeof(p) != TYPE_DICTIONARY:
+			continue
+		var pa: Array = p.get("position", [512, 540])
+		var lpos := Vector2(float(pa[0]), float(pa[1])) if pa.size() >= 2 else Vector2(512, 540)
+		_draw_character({
+			"character_id": str(p.get("character_id", "")),
+			"position": lpos,
+			"facing": str(p.get("facing", "front")),
+		}, false, stage_rect, scale_f, fallback_font)
+
+	var text := str(step.get("text", "")).strip_edges()
+	var step_font := FontManager.load_font(str(step.get("font_id", "")), session.bundle)
+	if step_font == null:
+		step_font = fallback_font
+	var fsize := clampi(int(step.get("font_size", 22)), 12, 42)
+	var text_col := Color.html(str(step.get("text_color", "#FFFFFF")))
+	var out_col := Color.html(str(step.get("outline_color", "#000000")))
+	var out_sz := clampi(int(step.get("outline_size", 3)), 0, 12)
+	var show_bar := bool(step.get("show_text_bar", true))
+
+	var margin := 16.0
+	var pad_x := 18.0
+	var box_w := maxf(200.0, stage_rect.size.x - margin * 2.0)
+	var wrapped := _wrap_text_lines(step_font, text, fsize, box_w - pad_x * 2.0)
+	var line_h := float(fsize) + 8.0
+	var box_h := minf(stage_rect.size.y - margin * 2.0, 22.0 + float(wrapped.size()) * line_h + 26.0)
+	var box := Rect2(stage_rect.position.x + margin, stage_rect.end.y - box_h - margin, box_w, box_h)
+
+	if show_bar:
+		draw_rect(box, Color(0.04, 0.06, 0.10, 0.88), true)
+		draw_rect(box, text_col.darkened(0.25), false, 1.8)
+
+	var ty := box.position.y + float(fsize) + 10.0
+	for ln in wrapped:
+		if ty > box.end.y - 20.0:
+			break
+		var pos := Vector2(box.position.x + pad_x, ty)
+		if out_sz > 0:
+			draw_string_outline(step_font, pos, ln, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - pad_x * 2.0, fsize, out_sz, out_col)
+		draw_string(step_font, pos, ln, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - pad_x * 2.0, fsize, text_col)
+		ty += line_h
+
+	var steps_arr: Array = session.active_story_sequence.get("steps", [])
+	var hint := "Schritt %d/%d – Klick oder „Weiter“" % [session.story_step_index + 1, maxi(1, steps_arr.size())]
+	draw_string(fallback_font, Vector2(box.position.x + pad_x, box.end.y - 8.0), hint, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - pad_x * 2.0, 12, Color(0.75, 0.80, 0.88))
+
+
 func _draw_speech_overlay(
 	stage_rect: Rect2,
 	scale_f: float,
@@ -407,18 +480,41 @@ func _draw_speech_overlay(
 	text: String,
 	color: Color,
 	hint: String,
-	font: Font
+	font: Font,
+	speaker_id: String = ""
 ) -> void:
 	var dlg_font := font
 	var dlg_size := 18
 	var pos_mode := "bottom"
+	var out_col := Color(0.0, 0.0, 0.0, 1.0)
+	var out_sz := 2
 	if session != null and not session.bundle.is_empty():
 		var st := UiStyleDocument.get_active_style(session.bundle)
-		var loaded_f := FontManager.load_font(str(st.get("dialog_font_id", "")), session.bundle)
+		var chosen_font_id := str(st.get("dialog_font_id", ""))
+		dlg_size = clampi(int(st.get("dialog_font_size", 18)), 12, 36)
+		pos_mode = str(st.get("dialog_position_mode", "bottom"))
+		out_col = Color.html(str(st.get("dialog_outline_color", "#000000")))
+		out_sz = clampi(int(st.get("dialog_outline_size", 2)), 0, 12)
+
+		# Pro-Charakter- & Pro-NPC-Schriftart, Größe, Farbe und Umrandung berücksichtigen!
+		if not speaker_id.is_empty():
+			var ch := CharacterDocument.find_character(session.bundle, speaker_id)
+			var rnpc := RoomDocument.find_npc(session.get_current_room(), speaker_id)
+			var style_src: Dictionary = rnpc if (not rnpc.is_empty() and not str(rnpc.get("dialog_font_id", "")).is_empty()) else ch
+			if not style_src.is_empty():
+				var cfid := str(style_src.get("dialog_font_id", "")).strip_edges()
+				if not cfid.is_empty():
+					chosen_font_id = cfid
+				if style_src.has("dialog_font_size") and int(style_src.get("dialog_font_size", 0)) >= 12:
+					dlg_size = clampi(int(style_src.get("dialog_font_size", dlg_size)), 12, 36)
+				if style_src.has("outline_color"):
+					out_col = Color.html(str(style_src.get("outline_color", "#000000")))
+				if style_src.has("outline_size"):
+					out_sz = clampi(int(style_src.get("outline_size", out_sz)), 0, 12)
+
+		var loaded_f := FontManager.load_font(chosen_font_id, session.bundle)
 		if loaded_f != null:
 			dlg_font = loaded_f
-		dlg_size = clampi(int(st.get("dialog_font_size", 18)), 12, 32)
-		pos_mode = str(st.get("dialog_position_mode", "bottom"))
 
 	var pad_x := 16.0
 	var margin := 14.0
@@ -437,7 +533,7 @@ func _draw_speech_overlay(
 
 	var box_h := minf(stage_rect.size.y - margin * 2.0, 22.0 + float(wrapped.size()) * line_h + 24.0)
 	var bx := stage_rect.position.x + (stage_rect.size.x - box_w) * 0.5
-	var by := stage_rect.end.y - box_h - margin # Standard "bottom": direkt oberhalb des Inventars!
+	var by := stage_rect.end.y - box_h - margin # Standard "bottom": feste Leiste direkt oberhalb des Inventars!
 
 	if pos_mode == "top":
 		by = stage_rect.position.y + margin
@@ -446,7 +542,7 @@ func _draw_speech_overlay(
 		bx = sp_screen.x - box_w * 0.5
 		by = sp_screen.y - 125.0 * scale_f - box_h
 
-	# Strikt innerhalb der Szene einpassen – verlässt niemals links/rechts/oben/unten oder das Inventar!
+	# Strikt per clamp() innerhalb der 1024-px-Szene einpassen!
 	bx = clampf(bx, stage_rect.position.x + margin, stage_rect.end.x - box_w - margin)
 	by = clampf(by, stage_rect.position.y + margin, stage_rect.end.y - box_h - margin)
 
@@ -458,7 +554,10 @@ func _draw_speech_overlay(
 	for ln in wrapped:
 		if ty > box.end.y - 20.0:
 			break
-		draw_string(dlg_font, Vector2(box.position.x + pad_x, ty), ln, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - pad_x * 2.0, dlg_size, color)
+		var pos := Vector2(box.position.x + pad_x, ty)
+		if out_sz > 0:
+			draw_string_outline(dlg_font, pos, ln, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - pad_x * 2.0, dlg_size, out_sz, out_col)
+		draw_string(dlg_font, pos, ln, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - pad_x * 2.0, dlg_size, color)
 		ty += line_h
 	draw_string(font, Vector2(box.position.x + pad_x, box.end.y - 8.0), hint, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - pad_x * 2.0, 12, Color(0.68, 0.74, 0.82))
 

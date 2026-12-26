@@ -27,11 +27,13 @@ const DIALOG_POSITIONS := [
 static func create_default_ui_styles() -> Dictionary:
 	return {
 		"schema_version": AppConstants.SCHEMA_VERSION,
-		"active_style_id": "style_classic_warm",
+		"active_style_id": "style_ocker_stein",
 		"styles": [
-			_make_classic_warm_style(),
-			_make_dark_modern_style(),
-			_make_fantasy_parchment_style(),
+			_make_ocker_stein_style(),
+			_make_dunkelblau_metall_style(),
+			_make_holz_pergament_style(),
+			_make_fantasy_style(),
+			_make_horror_style(),
 		],
 	}
 
@@ -56,11 +58,11 @@ static func ensure_style_defaults(st: Dictionary) -> Dictionary:
 	if not st.has("inventory_slot_count"):
 		st["inventory_slot_count"] = 10
 	if not st.has("inventory_bg_color"):
-		st["inventory_bg_color"] = "#0A0A0A"
+		st["inventory_bg_color"] = "#1E1610"
 	if not st.has("slot_fill_color"):
-		st["slot_fill_color"] = "#A66B4C"
+		st["slot_fill_color"] = "#B5844A"
 	if not st.has("slot_border_color"):
-		st["slot_border_color"] = "#7A1818"
+		st["slot_border_color"] = "#5E3C19"
 	if not st.has("outer_frame_color"):
 		st["outer_frame_color"] = "#E5A93B"
 	if not st.has("outer_frame_width"):
@@ -68,11 +70,11 @@ static func ensure_style_defaults(st: Dictionary) -> Dictionary:
 	if not st.has("slot_border_width"):
 		st["slot_border_width"] = 2
 	if not st.has("action_bar_bg_color"):
-		st["action_bar_bg_color"] = "#DCDCDC"
+		st["action_bar_bg_color"] = "#3D2D1E"
 	if not st.has("action_button_bg_color"):
-		st["action_button_bg_color"] = "#ECECEC"
+		st["action_button_bg_color"] = "#C9A16B"
 	if not st.has("action_button_text_color"):
-		st["action_button_text_color"] = "#1A1A1A"
+		st["action_button_text_color"] = "#1A1208"
 	if not st.has("tooltip_bg_color"):
 		st["tooltip_bg_color"] = "#FFF7CC"
 	if not st.has("tooltip_text_color"):
@@ -83,12 +85,16 @@ static func ensure_style_defaults(st: Dictionary) -> Dictionary:
 		st["enable_open_close_verbs"] = true
 	if not st.has("dialog_position_mode"):
 		st["dialog_position_mode"] = "bottom"
+	if not st.has("dialog_outline_color"):
+		st["dialog_outline_color"] = "#000000"
+	if not st.has("dialog_outline_size"):
+		st["dialog_outline_size"] = 3
 	if not st.has("verb_labels") or typeof(st["verb_labels"]) != TYPE_DICTIONARY:
 		st["verb_labels"] = {}
 	var vl: Dictionary = st["verb_labels"]
 	if not vl.has("walk"): vl["walk"] = "Gehe"
 	if not vl.has("take"): vl["take"] = "Nimm"
-	if not vl.has("use"): vl["use"] = "Benütze"
+	if not vl.has("use"): vl["use"] = "Benutzen"
 	if not vl.has("open"): vl["open"] = "Öffne"
 	if not vl.has("close"): vl["close"] = "Schließe"
 	if not vl.has("talk"): vl["talk"] = "Rede"
@@ -244,66 +250,114 @@ static func apply_cursor_for_verb(bundle: Dictionary, verb: String) -> bool:
 
 
 static func _make_classic_warm_style() -> Dictionary:
+	return _make_ocker_stein_style()
+
+
+static func _make_ocker_stein_style() -> Dictionary:
 	return {
-		"id": "style_classic_warm",
-		"name": "Klassisch Warm (Retro-Stil · 10 Fächer)",
+		"id": "style_ocker_stein",
+		"name": "Ocker-Stein (90er Klassik · 10 Slots)",
 		"inventory_slot_count": 10,
-		"inventory_bg_color": "#0A0A0A",
-		"slot_fill_color": "#A66B4C",
-		"slot_border_color": "#7A1818",
+		"inventory_bg_color": "#211912",
+		"slot_fill_color": "#B5844A",
+		"slot_border_color": "#5E3C19",
 		"outer_frame_color": "#E5A93B",
 		"outer_frame_width": 3,
 		"slot_border_width": 2,
-		"action_bar_bg_color": "#DCDCDC",
-		"action_button_bg_color": "#EFEFEF",
-		"action_button_text_color": "#181818",
+		"action_bar_bg_color": "#453322",
+		"action_button_bg_color": "#C9A16B",
+		"action_button_text_color": "#1A1208",
 		"tooltip_bg_color": "#FFF7CC",
 		"tooltip_text_color": "#111111",
 		"tooltip_border_color": "#222222",
-		"verb_labels": {"walk": "Gehe", "take": "Nimm", "use": "Benütze", "talk": "Rede", "look": "Schaue"},
-		"cursors": {"default": "", "walk": "", "look": "", "take": "", "use": "", "talk": ""},
+		"verb_labels": {"walk": "Gehe", "take": "Nimm", "use": "Benutzen", "open": "Öffne", "close": "Schließe", "talk": "Rede", "look": "Schaue"},
+		"cursors": {"default": "", "walk": "", "look": "", "take": "", "use": "", "open": "", "close": "", "talk": ""},
 	}
 
 
-static func _make_dark_modern_style() -> Dictionary:
+static func _make_dunkelblau_metall_style() -> Dictionary:
 	return {
-		"id": "style_dark_modern",
-		"name": "Dunkel Modern (Adventure Schmiede · 12 Fächer)",
+		"id": "style_dunkelblau_metall",
+		"name": "Dunkelblau-Metall (90er Klassik · 12 Slots)",
 		"inventory_slot_count": 12,
-		"inventory_bg_color": "#10151F",
-		"slot_fill_color": "#1C2434",
-		"slot_border_color": "#384A66",
-		"outer_frame_color": "#F59E0B",
-		"outer_frame_width": 2,
-		"slot_border_width": 2,
-		"action_bar_bg_color": "#151B28",
-		"action_button_bg_color": "#232D40",
-		"action_button_text_color": "#F3F6FA",
-		"tooltip_bg_color": "#1B2332",
-		"tooltip_text_color": "#FFE066",
-		"tooltip_border_color": "#F59E0B",
-		"verb_labels": {"walk": "Gehen", "take": "Nehmen", "use": "Benutzen", "talk": "Reden", "look": "Schauen"},
-		"cursors": {"default": "", "walk": "", "look": "", "take": "", "use": "", "talk": ""},
-	}
-
-
-static func _make_fantasy_parchment_style() -> Dictionary:
-	return {
-		"id": "style_fantasy_parchment",
-		"name": "Fantasy Pergament & Gold (12 Fächer)",
-		"inventory_slot_count": 12,
-		"inventory_bg_color": "#241911",
-		"slot_fill_color": "#D9C39A",
-		"slot_border_color": "#6E4B23",
-		"outer_frame_color": "#D4AF37",
+		"inventory_bg_color": "#0C1524",
+		"slot_fill_color": "#1E324D",
+		"slot_border_color": "#54779E",
+		"outer_frame_color": "#8EB4DB",
 		"outer_frame_width": 3,
 		"slot_border_width": 2,
-		"action_bar_bg_color": "#3B291B",
-		"action_button_bg_color": "#E6D3B0",
-		"action_button_text_color": "#2A1B0E",
+		"action_bar_bg_color": "#132238",
+		"action_button_bg_color": "#263F5E",
+		"action_button_text_color": "#E6F0FA",
+		"tooltip_bg_color": "#102033",
+		"tooltip_text_color": "#93C5FD",
+		"tooltip_border_color": "#60A5FA",
+		"verb_labels": {"walk": "Gehe", "take": "Nimm", "use": "Benutzen", "open": "Öffne", "close": "Schließe", "talk": "Rede", "look": "Schaue"},
+		"cursors": {"default": "", "walk": "", "look": "", "take": "", "use": "", "open": "", "close": "", "talk": ""},
+	}
+
+
+static func _make_holz_pergament_style() -> Dictionary:
+	return {
+		"id": "style_holz_pergament",
+		"name": "Holz-Pergament (Abenteuer · 10 Slots)",
+		"inventory_slot_count": 10,
+		"inventory_bg_color": "#2B1B10",
+		"slot_fill_color": "#E0C9A1",
+		"slot_border_color": "#734B24",
+		"outer_frame_color": "#B37A3C",
+		"outer_frame_width": 3,
+		"slot_border_width": 2,
+		"action_bar_bg_color": "#3E2615",
+		"action_button_bg_color": "#EBD7B2",
+		"action_button_text_color": "#26160A",
 		"tooltip_bg_color": "#F8EED3",
-		"tooltip_text_color": "#2A1B0E",
+		"tooltip_text_color": "#26160A",
 		"tooltip_border_color": "#8C6226",
-		"verb_labels": {"walk": "Gehe", "take": "Nimm", "use": "Benütze", "talk": "Rede", "look": "Schaue"},
-		"cursors": {"default": "", "walk": "", "look": "", "take": "", "use": "", "talk": ""},
+		"verb_labels": {"walk": "Gehe", "take": "Nimm", "use": "Benutzen", "open": "Öffne", "close": "Schließe", "talk": "Rede", "look": "Schaue"},
+		"cursors": {"default": "", "walk": "", "look": "", "take": "", "use": "", "open": "", "close": "", "talk": ""},
+	}
+
+
+static func _make_fantasy_style() -> Dictionary:
+	return {
+		"id": "style_fantasy",
+		"name": "Fantasy (Smaragd & Gold · 12 Slots)",
+		"inventory_slot_count": 12,
+		"inventory_bg_color": "#10211B",
+		"slot_fill_color": "#204638",
+		"slot_border_color": "#C9A227",
+		"outer_frame_color": "#E5C158",
+		"outer_frame_width": 3,
+		"slot_border_width": 2,
+		"action_bar_bg_color": "#163026",
+		"action_button_bg_color": "#285745",
+		"action_button_text_color": "#FEF3C7",
+		"tooltip_bg_color": "#132920",
+		"tooltip_text_color": "#FDE68A",
+		"tooltip_border_color": "#D4AF37",
+		"verb_labels": {"walk": "Gehe", "take": "Nimm", "use": "Benutzen", "open": "Öffne", "close": "Schließe", "talk": "Rede", "look": "Schaue"},
+		"cursors": {"default": "", "walk": "", "look": "", "take": "", "use": "", "open": "", "close": "", "talk": ""},
+	}
+
+
+static func _make_horror_style() -> Dictionary:
+	return {
+		"id": "style_horror",
+		"name": "Horror (Obsidian & Blutrot · 10 Slots)",
+		"inventory_slot_count": 10,
+		"inventory_bg_color": "#0D090B",
+		"slot_fill_color": "#22151B",
+		"slot_border_color": "#7F1D1D",
+		"outer_frame_color": "#B91C1C",
+		"outer_frame_width": 3,
+		"slot_border_width": 2,
+		"action_bar_bg_color": "#160D11",
+		"action_button_bg_color": "#2B1820",
+		"action_button_text_color": "#FECACA",
+		"tooltip_bg_color": "#1A0D10",
+		"tooltip_text_color": "#FCA5A5",
+		"tooltip_border_color": "#DC2626",
+		"verb_labels": {"walk": "Gehe", "take": "Nimm", "use": "Benutzen", "open": "Öffne", "close": "Schließe", "talk": "Rede", "look": "Schaue"},
+		"cursors": {"default": "", "walk": "", "look": "", "take": "", "use": "", "open": "", "close": "", "talk": ""},
 	}

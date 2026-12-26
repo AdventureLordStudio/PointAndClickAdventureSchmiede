@@ -103,14 +103,20 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Aktuellen Raum löschen"
 
-[node name="TestModeOption" type="OptionButton" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
+[node name="TestWithPrologBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
 layout_mode = 2
+text = "▶ Mit Prolog testen"
 
-[node name="RunTestBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
+[node name="TestWithoutPrologBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "▶ Testen"
+text = "▶ Ohne Prolog testen"
+
+[node name="TestEpilogOnlyBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "▶ Nur Epilog testen"
 
 [node name="Row2" type="HFlowContainer" parent="RootVBox/HeaderPanel/HeaderVBox"]
 layout_mode = 2
@@ -418,6 +424,32 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Eigenes Bild laden (PNG/BMP/GIF) …"
 
+[node name="ObjCutsceneLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+layout_mode = 2
+text = "Verknüpfte Zwischensequenz:"
+
+[node name="ObjCutsceneRow" type="HBoxContainer" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ObjCutsceneOption" type="OptionButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection/ObjCutsceneRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ObjTestCutsceneBtn" type="Button" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection/ObjCutsceneRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Verknüpfte Sequenz testen"
+
+[node name="ObjPuzzleLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+layout_mode = 2
+text = "Rätsel-Profil auf diesem Feld:"
+
+[node name="ObjPuzzleProfileOption" type="OptionButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+unique_name_in_owner = true
+layout_mode = 2
+
 [node name="ObjDeleteFieldBtn" type="Button" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -452,6 +484,24 @@ text = "Zielraum (wohin geht die Figur):"
 [node name="ExitTargetRoomOption" type="OptionButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
 unique_name_in_owner = true
 layout_mode = 2
+
+[node name="ExitCutsceneLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
+layout_mode = 2
+text = "Zwischensequenz beim Übergang:"
+
+[node name="ExitCutsceneRow" type="HBoxContainer" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ExitCutsceneOption" type="OptionButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection/ExitCutsceneRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ExitTestCutsceneBtn" type="Button" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection/ExitCutsceneRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Verknüpfte Sequenz testen"
 
 [node name="ExitCursorLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/ExitSection"]
 unique_name_in_owner = true
@@ -530,6 +580,49 @@ text = "Figur / Aussehen:"
 [node name="NpcCharOption" type="OptionButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
 unique_name_in_owner = true
 layout_mode = 2
+
+[node name="NpcFontLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
+layout_mode = 2
+text = "Eigene Dialog-Schrift für diesen NPC:"
+
+[node name="NpcFontOption" type="OptionButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="NpcFontStyleRow" type="HBoxContainer" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="NpcFontSizeSpin" type="SpinBox" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection/NpcFontStyleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 12.0
+max_value = 36.0
+value = 18.0
+suffix = " px"
+
+[node name="NpcTextColorBtn" type="ColorPickerButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection/NpcFontStyleRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 34)
+layout_mode = 2
+tooltip_text = "Textfarbe dieses NPCs"
+color = Color(0.655, 0.847, 1, 1)
+
+[node name="NpcOutlineColorBtn" type="ColorPickerButton" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection/NpcFontStyleRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 34)
+layout_mode = 2
+tooltip_text = "Umrandungsfarbe"
+color = Color(0, 0, 0, 1)
+
+[node name="NpcOutlineSizeSpin" type="SpinBox" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection/NpcFontStyleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.0
+max_value = 10.0
+value = 2.0
+prefix = "Rand "
 
 [node name="NpcCondLbl" type="Label" parent="RootVBox/MainSplit/InspectorScroll/InspectorPanel/InspectorVBox/NpcSection"]
 layout_mode = 2

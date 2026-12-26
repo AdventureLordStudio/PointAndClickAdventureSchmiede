@@ -50,6 +50,14 @@ static func ensure_character_defaults(character: Dictionary) -> Dictionary:
 		character["default_facing"] = "front"
 	if not character.has("text_color"):
 		character["text_color"] = "#FFE066" if bool(character.get("is_playable", false)) else "#7DD3FC"
+	if not character.has("dialog_font_id"):
+		character["dialog_font_id"] = "" # leer = globale Dialog-Standardschrift
+	if not character.has("dialog_font_size"):
+		character["dialog_font_size"] = 0 # 0 = globale Standardgröße
+	if not character.has("outline_color"):
+		character["outline_color"] = "#000000"
+	if not character.has("outline_size"):
+		character["outline_size"] = 3
 	if not character.has("voice_profile_id"):
 		character["voice_profile_id"] = "voice_female_neutral"
 	if not character.has("animations") or typeof(character["animations"]) != TYPE_DICTIONARY:

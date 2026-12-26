@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release Tag (z. B. v1.5)"
+        description: "Release Tag (z. B. v2.0.1)"
         required: true
-        default: "v1.5"
+        default: "v2.0.1"
   push:
     tags:
       - "v*"
@@ -55,41 +55,43 @@ jobs:
           cat << 'EOF' > build/windows/fonts/HINWEIS_SCHRIFTEN.txt
           Hier kannst du jederzeit weitere eigene TrueType- (.ttf) oder OpenType-Schriften (.otf) ablegen!
           Alle hier gespeicherten Schriften erscheinen automatisch in der Adventure Schmiede
-          (sowohl unter "Editor-Einstellungen" als auch unter "Spiel-Design & Schriften").
+          (sowohl im Ein-Fenster-Editor als auch in Prolog, Zwischensequenzen, Epilog & Dialogen).
           42 lizenzfreie Schriften sind bereits fest eingebaut (siehe FONTS_LICENSES.txt).
           EOF
 
           cat << 'EOF' > build/windows/Projekte/HINWEIS_PROJEKTE.txt
           Alle neu erstellten Adventures werden portabel direkt in diesem Ordner abgelegt.
-          Wenn du den gesamten Ordner der Adventure Schmiede auf einen USB-Stick oder eine externe
-          Festplatte kopierst, nimmst du deine Einstellungen, eigenen Schriften und alle Projekte mit!
+          Jedes Kapitel liegt getrennt unter <projekt>/chapters/kapitel_XX/,
+          rotierende Sicherungen (backup_01 bis backup_10) liegen unter <projekt>/backups/.
           EOF
 
           cat << EOF > build/windows/LIESMICH_ZUERST.txt
           ========================================================================
-            Point&Click Adventure Schmiede 1.0 (${RELEASE_TAG}) – Windows 10/11 (64-Bit)
+            Point&Click Adventure Schmiede v2.0 Relaise 001 (${RELEASE_TAG})
+            Windows 10 / 11+ (64-Bit) – 100 % Portabel
           ========================================================================
 
-          KEINE INSTALLATION NÖTIG (100 % PORTABEL):
+          KEINE INSTALLATION NÖTIG:
             1. Entpacke diesen gesamten ZIP-Ordner auf deinen PC (oder USB-Stick).
             2. Starte „PointAndClickAdventureSchmiede.exe“ per Doppelklick!
+               Der Maker öffnet direkt den übersichtlichen Ein-Fenster-Baukasten
+               (ohne Spiel-Startmenü) mit automatischer Skalierung für FullHD, 2K & 4K.
             3. „templates\\windows\\AdventurePlayer.exe“ ist der REINE AdventurePlayer
-               (öffnet niemals den Editor!) und wird beim Export automatisch für dein
-               fertiges Spiel verwendet.
-            4. 42 lizenzfreie Schriften für Editor, Player-Oberfläche & alle
-               Adventure-Genres sind bereits fest eingebaut (siehe FONTS_LICENSES.txt).
-               Eigene .ttf/.otf-Schriften kannst du jederzeit in den Ordner „fonts\\“ legen!
-            5. Deine Einstellungen (Schriftgröße, Auto-Save, Backups) liegen portabel
-               in „config\\“, deine Projekte standardmäßig in „Projekte\\“.
-            6. Tipp: Über „Beispiel-Adventure: Flucht aus der Höhle“ kannst du sofort
-               ein komplettes 3-Raum-Escape-Adventure anlegen, testen & verändern!
+               (lädt beliebige Projektordner oder game_data.pncpack, zeigt dein
+               konfiguriertes Startmenü aus startmenu.json und öffnet niemals den Editor!).
+            4. 42 lizenzfreie Schriften sind integriert (siehe FONTS_LICENSES.txt);
+               eigene .ttf/.otf-Dateien können jederzeit über „Schriftdatei hinzufügen“
+               oder im Ordner „fonts\\“ ergänzt werden.
+            5. Alle 8 festen Aktions-Buttons (Gehe, Nimm, Benutzen, Öffne, Rede, Schaue,
+               Schließe, Weiter) sperren die 7 Aktionen automatisch während Dialogen &
+               Zwischensequenzen – nur „Weiter“ bleibt anklickbar!
 
           Systemvoraussetzung: Windows 10 oder Windows 11+ (64-Bit).
           EOF
 
           python3 -c '
           import os, zipfile
-          tag = os.environ.get("RELEASE_TAG", "v1.5")
+          tag = os.environ.get("RELEASE_TAG", "v2.0.1")
           src = "build/windows"
           out = f"build/PointAndClickAdventureSchmiede_{tag}_Windows64.zip"
           with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:

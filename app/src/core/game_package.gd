@@ -240,6 +240,8 @@ static func load_bundle_from_pack(p_pack_path: String) -> Dictionary:
 			var rdata: Dictionary = rres["data"]
 			var rid := str(rdata.get("id", rfile.get_file().get_basename()))
 			rooms[rid] = rdata
+	var prologs: Dictionary = {}
+	var epilogs: Dictionary = {}
 	for cfile in pkg.list_files_in_dir("chapters", "json"):
 		if cfile.contains("/rooms/"):
 			var crres := pkg.read_json(cfile)
@@ -247,6 +249,32 @@ static func load_bundle_from_pack(p_pack_path: String) -> Dictionary:
 				var crdata: Dictionary = crres["data"]
 				var crid := str(crdata.get("id", cfile.get_file().get_basename()))
 				rooms[crid] = crdata
+		elif cfile.ends_with("/prolog.json"):
+			var pr := pkg.read_json(cfile)
+			if pr["ok"] and typeof(pr["data"]) == TYPE_DICTIONARY:
+				var ch_folder := cfile.get_base_dir().get_file()
+				var num := ch_folder.replace("kapitel_", "").to_int()
+				prologs["chap_%02d" % maxi(1, num)] = pr["data"]
+		elif cfile.ends_with("/epilog.json"):
+			var er := pkg.read_json(cfile)
+			if er["ok"] and typeof(er["data"]) == TYPE_DICTIONARY:
+				var ch_folder := cfile.get_base_dir().get_file()
+				var num := ch_folder.replace("kapitel_", "").to_int()
+				epilogs["chap_%02d" % maxi(1, num)] = er["data"]
+
+	var named_cutscenes: Dictionary = {}
+	for cutf in pkg.list_files_in_dir("cutscenes", "json"):
+		if cutf.get_file() == "cutscenes.json":
+			continue
+		var cres := pkg.read_json(cutf)
+		if cres["ok"] and typeof(cres["data"]) == TYPE_DICTIONARY and cres["data"].has("steps"):
+			named_cutscenes[str(cres["data"].get("id", cutf.get_file().get_basename()))] = cres["data"]
+
+	var puzzle_profiles: Dictionary = {}
+	for pf in pkg.list_files_in_dir("profiles", "json"):
+		var pfres := pkg.read_json(pf)
+		if pfres["ok"] and typeof(pfres["data"]) == TYPE_DICTIONARY:
+			puzzle_profiles[str(pfres["data"].get("id", pf.get_file().get_basename()))] = pfres["data"]
 
 	var bundle := {
 		"project_dir": p_pack_path.get_base_dir(),
@@ -265,6 +293,9 @@ static func load_bundle_from_pack(p_pack_path: String) -> Dictionary:
 		"audio_library": _read_pack_json_or_default(pkg, "audio/audio_library.json", AudioCatalogSchema.create_default_project_audio_library()),
 		"voice_profiles": _read_pack_json_or_default(pkg, "audio/voice_profiles.json", AudioCatalogSchema.create_default_project_voice_profiles()),
 		"ui_styles": _read_pack_json_or_default(pkg, "ui_styles/ui_styles.json", UiStyleDocument.create_default_ui_styles()),
+		"startmenu": _read_pack_json_or_default(pkg, StartMenuDocument.FILENAME, StartMenuDocument.create_default(str(cfg.get("title", "Adventure")))),
+		"story_sequences": {"prologs": prologs, "epilogs": epilogs, "named_cutscenes": named_cutscenes},
+		"puzzle_profiles": puzzle_profiles,
 	}
 	return {"ok": true, "bundle": bundle, "error": ""}
 

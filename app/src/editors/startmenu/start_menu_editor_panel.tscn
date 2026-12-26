@@ -1,0 +1,260 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/editors/startmenu/start_menu_editor_panel.gd" id="1_sm"]
+
+[node name="StartMenuEditorPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_sm")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="Scroll" type="ScrollContainer" parent="Margin"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="RootVBox" type="VBoxContainer" parent="Margin/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="HeadRow" type="HBoxContainer" parent="Margin/Scroll/RootVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Margin/Scroll/RootVBox/HeadRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Startmenü des fertigen Spiels (startmenu.json – nur für den Player)"
+autowrap_mode = 3
+
+[node name="SmUndoBtn" type="Button" parent="Margin/Scroll/RootVBox/HeadRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "↶ Rückgängig"
+
+[node name="SmRedoBtn" type="Button" parent="Margin/Scroll/RootVBox/HeadRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "↷ Wiederherstellen"
+
+[node name="CardDesign" type="PanelContainer" parent="Margin/Scroll/RootVBox"]
+layout_mode = 2
+
+[node name="DesignVBox" type="VBoxContainer" parent="Margin/Scroll/RootVBox/CardDesign"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleRow" type="HBoxContainer" parent="Margin/Scroll/RootVBox/CardDesign/DesignVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLbl" type="Label" parent="Margin/Scroll/RootVBox/CardDesign/DesignVBox/TitleRow"]
+layout_mode = 2
+text = "Spieltitel:"
+
+[node name="SmTitleEdit" type="LineEdit" parent="Margin/Scroll/RootVBox/CardDesign/DesignVBox/TitleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SmTitleColorBtn" type="ColorPickerButton" parent="Margin/Scroll/RootVBox/CardDesign/DesignVBox/TitleRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 32)
+layout_mode = 2
+color = Color(0.984, 0.749, 0.141, 1)
+
+[node name="SubEdit" type="LineEdit" parent="Margin/Scroll/RootVBox/CardDesign/DesignVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Untertitel (optional) …"
+
+[node name="BgRow" type="HBoxContainer" parent="Margin/Scroll/RootVBox/CardDesign/DesignVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BgLbl" type="Label" parent="Margin/Scroll/RootVBox/CardDesign/DesignVBox/BgRow"]
+layout_mode = 2
+text = "Hintergrundbild:"
+
+[node name="SmBgImageEdit" type="LineEdit" parent="Margin/Scroll/RootVBox/CardDesign/DesignVBox/BgRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Optional: 1024×768 Startmenü-Bild …"
+
+[node name="SmBrowseBgBtn" type="Button" parent="Margin/Scroll/RootVBox/CardDesign/DesignVBox/BgRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Bild laden …"
+
+[node name="SmBgColorBtn" type="ColorPickerButton" parent="Margin/Scroll/RootVBox/CardDesign/DesignVBox/BgRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 32)
+layout_mode = 2
+color = Color(0.067, 0.094, 0.153, 1)
+
+[node name="WalkSpeedCheck" type="CheckBox" parent="Margin/Scroll/RootVBox/CardDesign/DesignVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Option „Laufgeschwindigkeit (Langsam / Mittel / Schnell)“ im Startmenü anzeigen"
+autowrap_mode = 3
+
+[node name="CardButtons" type="PanelContainer" parent="Margin/Scroll/RootVBox"]
+layout_mode = 2
+
+[node name="BtnVBox" type="VBoxContainer" parent="Margin/Scroll/RootVBox/CardButtons"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="BtnHeading" type="Label" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Schaltflächen – Texte, Farben & Position"
+
+[node name="BtnGrid" type="GridContainer" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="LblNew" type="Label" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox/BtnGrid"]
+layout_mode = 2
+text = "Button „Neues Spiel“:"
+
+[node name="BtnNewEdit" type="LineEdit" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox/BtnGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LblLoad" type="Label" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox/BtnGrid"]
+layout_mode = 2
+text = "Button „Spielstand laden“:"
+
+[node name="BtnLoadEdit" type="LineEdit" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox/BtnGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LblQuit" type="Label" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox/BtnGrid"]
+layout_mode = 2
+text = "Button „Beenden“:"
+
+[node name="BtnQuitEdit" type="LineEdit" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox/BtnGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BtnColRow" type="HBoxContainer" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="L1" type="Label" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox/BtnColRow"]
+layout_mode = 2
+text = "Button-Farbe:"
+
+[node name="BtnBgColor" type="ColorPickerButton" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox/BtnColRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 30)
+layout_mode = 2
+
+[node name="L2" type="Label" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox/BtnColRow"]
+layout_mode = 2
+text = "Text:"
+
+[node name="BtnTextColor" type="ColorPickerButton" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox/BtnColRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 30)
+layout_mode = 2
+
+[node name="L3" type="Label" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox/BtnColRow"]
+layout_mode = 2
+text = "Rahmen:"
+
+[node name="BtnBorderColor" type="ColorPickerButton" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox/BtnColRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 30)
+layout_mode = 2
+
+[node name="PosRow" type="HBoxContainer" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PosLbl" type="Label" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox/PosRow"]
+layout_mode = 2
+text = "Position:"
+
+[node name="LayoutOption" type="OptionButton" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox/PosRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="OffsetXSpin" type="SpinBox" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox/PosRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = -400.0
+max_value = 400.0
+prefix = "X: "
+
+[node name="OffsetYSpin" type="SpinBox" parent="Margin/Scroll/RootVBox/CardButtons/BtnVBox/PosRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = -300.0
+max_value = 300.0
+prefix = "Y: "
+
+[node name="CardChapters" type="PanelContainer" parent="Margin/Scroll/RootVBox"]
+layout_mode = 2
+
+[node name="ChapVBox" type="VBoxContainer" parent="Margin/Scroll/RootVBox/CardChapters"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ChapHead" type="HBoxContainer" parent="Margin/Scroll/RootVBox/CardChapters/ChapVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ChapTitle" type="Label" parent="Margin/Scroll/RootVBox/CardChapters/ChapVBox/ChapHead"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+text = "Kapitel-Auswahl im Startmenü (0 bis N Kapitel)"
+
+[node name="AddSmChapterBtn" type="Button" parent="Margin/Scroll/RootVBox/CardChapters/ChapVBox/ChapHead"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Kapitel hinzufügen"
+
+[node name="SmChaptersListBox" type="VBoxContainer" parent="Margin/Scroll/RootVBox/CardChapters/ChapVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SmInfoLabel" type="Label" parent="Margin/Scroll/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Änderungen werden direkt in <projekt>/startmenu.json gespeichert."
+autowrap_mode = 3
+
+[node name="SmBgDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Startmenü-Hintergrund wählen (BMP/PNG/GIF)"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.bmp, *.png, *.gif, *.jpg ; Bilddateien")
+use_native_dialog = true

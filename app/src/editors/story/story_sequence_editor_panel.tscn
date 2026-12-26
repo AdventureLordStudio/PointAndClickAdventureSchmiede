@@ -1,0 +1,368 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/editors/story/story_sequence_editor_panel.gd" id="1_story"]
+
+[node name="StorySequenceEditorPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_story")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="RootVBox" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeaderRow" type="HBoxContainer" parent="Margin/RootVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="Margin/RootVBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Prolog bearbeiten"
+
+[node name="SeqUndoBtn" type="Button" parent="Margin/RootVBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "↶ Rückgängig"
+
+[node name="SeqRedoBtn" type="Button" parent="Margin/RootVBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "↷ Wiederherstellen"
+
+[node name="TestThisSeqBtn" type="Button" parent="Margin/RootVBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "▶ Diese Zwischensequenz testen"
+
+[node name="CutscenePickerRow" type="HBoxContainer" parent="Margin/RootVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SeqSelectOption" type="OptionButton" parent="Margin/RootVBox/CutscenePickerRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="NewSeqNameEdit" type="LineEdit" parent="Margin/RootVBox/CutscenePickerRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+placeholder_text = "Name der neuen Sequenz …"
+
+[node name="AddSeqBtn" type="Button" parent="Margin/RootVBox/CutscenePickerRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Neue Sequenz"
+
+[node name="DelSeqBtn" type="Button" parent="Margin/RootVBox/CutscenePickerRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Sequenz löschen"
+
+[node name="MusicRow" type="HBoxContainer" parent="Margin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="MusicLbl" type="Label" parent="Margin/RootVBox/MusicRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Titelmusik:"
+
+[node name="MusicPathEdit" type="LineEdit" parent="Margin/RootVBox/MusicRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Optional: Musikdatei auswählen …"
+
+[node name="BrowseMusicBtn" type="Button" parent="Margin/RootVBox/MusicRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Musik wählen …"
+
+[node name="MainSplit" type="HSplitContainer" parent="Margin/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="LeftStepsVBox" type="VBoxContainer" parent="Margin/RootVBox/MainSplit"]
+custom_minimum_size = Vector2(310, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StepsHeading" type="Label" parent="Margin/RootVBox/MainSplit/LeftStepsVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Schritte (Reihenfolge):"
+
+[node name="StepList" type="ItemList" parent="Margin/RootVBox/MainSplit/LeftStepsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="StepBtns" type="HFlowContainer" parent="Margin/RootVBox/MainSplit/LeftStepsVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="AddStepBtn" type="Button" parent="Margin/RootVBox/MainSplit/LeftStepsVBox/StepBtns"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Zeile hinzufügen"
+
+[node name="MoveUpBtn" type="Button" parent="Margin/RootVBox/MainSplit/LeftStepsVBox/StepBtns"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "▲ Hoch"
+
+[node name="MoveDownBtn" type="Button" parent="Margin/RootVBox/MainSplit/LeftStepsVBox/StepBtns"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "▼ Runter"
+
+[node name="DelStepBtn" type="Button" parent="Margin/RootVBox/MainSplit/LeftStepsVBox/StepBtns"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Löschen"
+
+[node name="RightScroll" type="ScrollContainer" parent="Margin/RootVBox/MainSplit"]
+layout_mode = 2
+size_flags_horizontal = 3
+horizontal_scroll_mode = 0
+
+[node name="DetailCard" type="PanelContainer" parent="Margin/RootVBox/MainSplit/RightScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DetailVBox" type="VBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="DetailHeading" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Ausgewählte Zeile bearbeiten"
+
+[node name="ImgRow" type="HBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ImgLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/ImgRow"]
+layout_mode = 2
+text = "Bild (1024×768):"
+
+[node name="StepImageEdit" type="LineEdit" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/ImgRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Optionales Hintergrundbild …"
+
+[node name="BrowseImgBtn" type="Button" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/ImgRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Bild laden …"
+
+[node name="TextLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
+layout_mode = 2
+text = "Text dieser Zeile:"
+
+[node name="StepTextEdit" type="TextEdit" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 86)
+layout_mode = 2
+wrap_mode = 1
+
+[node name="ShowBarCheck" type="CheckBox" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Dunklen Balken hinter dem Text anzeigen (bessere Lesbarkeit)"
+
+[node name="FontRow" type="HBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="FontLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/FontRow"]
+layout_mode = 2
+text = "Schriftart:"
+
+[node name="StepFontOption" type="OptionButton" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/FontRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="StepFontSizeSpin" type="SpinBox" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/FontRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 14.0
+max_value = 54.0
+value = 22.0
+prefix = "Größe: "
+suffix = " px"
+
+[node name="ColorRow" type="HBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TextColLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/ColorRow"]
+layout_mode = 2
+text = "Textfarbe:"
+
+[node name="StepTextColorBtn" type="ColorPickerButton" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/ColorRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 32)
+layout_mode = 2
+color = Color(1, 1, 1, 1)
+
+[node name="OutlineColLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/ColorRow"]
+layout_mode = 2
+text = "Umrandung:"
+
+[node name="StepOutlineColorBtn" type="ColorPickerButton" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/ColorRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 32)
+layout_mode = 2
+color = Color(0, 0, 0, 1)
+
+[node name="StepOutlineSizeSpin" type="SpinBox" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/ColorRow"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 10.0
+value = 3.0
+prefix = "Stärke: "
+suffix = " px"
+
+[node name="AdvanceRow" type="HBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AdvLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/AdvanceRow"]
+layout_mode = 2
+text = "Weiter:"
+
+[node name="AdvanceModeOption" type="OptionButton" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/AdvanceRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DurationSpin" type="SpinBox" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/AdvanceRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.5
+max_value = 60.0
+step = 0.5
+value = 4.0
+prefix = "Zeit: "
+suffix = " Sek."
+
+[node name="CutsceneExtrasBox" type="VBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AudioRow" type="HBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AudLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/AudioRow"]
+layout_mode = 2
+text = "Audio / Stimme:"
+
+[node name="StepAudioEdit" type="LineEdit" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/AudioRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Optional: Sprach- oder Geräuschdatei …"
+
+[node name="BrowseStepAudioBtn" type="Button" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/AudioRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Audio wählen …"
+
+[node name="RoomRow" type="HBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RmLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/RoomRow"]
+layout_mode = 2
+text = "Optionaler Raumwechsel:"
+
+[node name="StepChangeRoomOption" type="OptionButton" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/RoomRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PartRow" type="HBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PartLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/PartRow"]
+layout_mode = 2
+text = "Figur / NPC:"
+
+[node name="StepCharOption" type="OptionButton" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/PartRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="StepCharXSpin" type="SpinBox" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/PartRow"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 1024.0
+value = 480.0
+prefix = "X: "
+
+[node name="StepCharYSpin" type="SpinBox" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/PartRow"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 768.0
+value = 580.0
+prefix = "Y: "
+
+[node name="StepCharFacingOption" type="OptionButton" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/PartRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="InfoLabel" type="Label" parent="Margin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Jede Zeile hat ihre eigene Schrift, Größe, Farbe und Umrandung."
+autowrap_mode = 3
+
+[node name="ImageFileDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Bild für diese Zeile laden (1024×768 BMP/PNG/GIF)"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.bmp, *.png, *.gif, *.jpg ; Bilddateien")
+use_native_dialog = true
+
+[node name="AudioFileDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Audio / Musik auswählen (WAV, OGG, MP3)"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.wav, *.ogg, *.mp3 ; Audiodateien")
+use_native_dialog = true

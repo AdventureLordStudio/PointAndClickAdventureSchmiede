@@ -9,6 +9,8 @@ extends Control
 ## - Anpassbare Inventar- & Aktionsleisten-Schablone (6–16 farbige Fächer mit Rahmen + ◀/▶ Pfeile)
 ## - Eigene .cur/.png-Mauszeiger pro Aktion, Hover-Tooltips & 12 Speicherplätze
 
+@onready var title_bg_color: ColorRect = %TitleBgColor
+@onready var title_bg_image: TextureRect = %TitleBgImage
 @onready var title_overlay: PanelContainer = %TitleOverlay
 @onready var game_title_label: Label = %GameTitleLabel
 @onready var game_desc_label: Label = %GameDescLabel
@@ -16,6 +18,10 @@ extends Control
 @onready var open_pack_dialog: FileDialog = %OpenPackDialog
 @onready var new_game_btn: Button = %NewGameButton
 @onready var open_load_btn: Button = %OpenLoadButton
+@onready var chapter_buttons_vbox: VBoxContainer = %ChapterButtonsVBox
+@onready var walk_speed_row: HBoxContainer = %WalkSpeedRow
+@onready var walk_speed_label: Label = %WalkSpeedLabel
+@onready var walk_speed_option: OptionButton = %WalkSpeedOption
 @onready var toggle_fs_btn: Button = %ToggleFullscreenButton
 @onready var quit_btn: Button = %QuitGameButton
 @onready var title_music_vol_slider: HSlider = %PTitleMusicVolSlider
@@ -63,6 +69,7 @@ var _selected_inv_item_id: String = ""
 var _inv_page_offset: int = 0
 var _dialog_timer_sec: float = 0.0
 var _syncing_sliders: bool = false
+var _selected_walk_speed: String = "medium"
 
 
 func _ready() -> void:
@@ -74,6 +81,19 @@ func _ready() -> void:
 	open_load_btn.pressed.connect(func() -> void: _open_save_overlay(false))
 	toggle_fs_btn.pressed.connect(func() -> void: DisplaySettingsHelper.toggle_fullscreen(get_window()))
 	quit_btn.pressed.connect(func() -> void: get_tree().quit())
+
+	walk_speed_option.clear()
+	walk_speed_option.add_item("Langsam")
+	walk_speed_option.set_item_metadata(0, "slow")
+	walk_speed_option.add_item("Mittel")
+	walk_speed_option.set_item_metadata(1, "medium")
+	walk_speed_option.add_item("Schnell")
+	walk_speed_option.set_item_metadata(2, "fast")
+	walk_speed_option.select(1)
+	walk_speed_option.item_selected.connect(func(idx: int) -> void:
+		_selected_walk_speed = str(walk_speed_option.get_item_metadata(idx))
+		session.mover.walk_speed = StartMenuDocument.get_walk_speed_px(_selected_walk_speed)
+	)
 
 	title_music_vol_slider.value_changed.connect(func(_v: float) -> void: _on_volume_sliders_changed())
 	title_voice_vol_slider.value_changed.connect(func(_v: float) -> void: _on_volume_sliders_changed())
@@ -109,6 +129,7 @@ func _ready() -> void:
 	session.phase_changed.connect(_on_phase_changed)
 	session.room_entered.connect(func(_rid: String, _p: Dictionary) -> void: _sync_music_for_current_state())
 	session.dialog_runner.line_started.connect(_on_dialog_line_started)
+	session.story_step_changed.connect(_on_story_step_changed)
 	_set_verb("walk")
 
 
@@ -143,12 +164,18 @@ func enter_launcher_mode() -> void:
 	## Reiner Player-Startbildschirm, wenn AdventurePlayer.exe direkt ohne game_data.pncpack
 	## gestartet wird – öffnet NIEMALS den Maker-Editor!
 	loaded_bundle = {}
+	title_bg_color.visible = true
+	title_bg_image.visible = false
 	title_overlay.visible = true
 	play_container.visible = false
 	save_overlay.visible = false
 	open_pack_btn.visible = true
 	new_game_btn.visible = false
 	open_load_btn.visible = false
+	walk_speed_row.visible = false
+	for c in chapter_buttons_vbox.get_children():
+		chapter_buttons_vbox.remove_child(c)
+		c.queue_free()
 	game_title_label.text = "AdventurePlayer"
 	game_desc_label.text = "Reiner Spiel-Player (ohne Editor).\nWähle eine gepackte Spiel-Datei (game_data.pncpack) oder eine Projektdatei (project.pnc.json), um dein Adventure zu spielen."
 	get_window().title = "AdventurePlayer – Point&Click Adventure Schmiede"
@@ -197,11 +224,107 @@ func boot_from_game_dir(game_dir_or_pack: String, custom_save_root: String = "")
 
 	_sync_volume_sliders_from_bundle()
 	_apply_active_ui_style()
+	_apply_start_menu_config()
 	_show_title_menu()
 	return {"ok": true, "title": game_title_label.text, "preload_stats": preload_stats}
 
 
+func _apply_start_menu_config() -> void:
+	## Lädt die rein datengetriebene Startmenü-Konfiguration aus <projekt>/startmenu.json!
+	if loaded_bundle.is_empty():
+		return
+	var sm := StartMenuDocument.ensure_startmenu(loaded_bundle)
+	game_title_label.text = str(sm.get("title_text", loaded_bundle["config"].get("title", "Mein Adventure")))
+	game_desc_label.text = str(sm.get("subtitle_text", loaded_bundle["config"].get("description", "")))
+	game_title_label.add_theme_color_override("font_color", Color.html(str(sm.get("title_color", "#FBBF24"))))
+
+	title_bg_color.color = Color.html(str(sm.get("background_color", "#111827")))
+	var bg_img_rel := str(sm.get("background_image", "")).strip_edges()
+	var bg_tex := GamePackage.load_texture_from_bundle(loaded_bundle, bg_img_rel) if not bg_img_rel.is_empty() else null
+	title_bg_image.texture = bg_tex
+	title_bg_image.visible = (bg_tex != null)
+
+	var btexts: Dictionary = sm.get("button_texts", {})
+	new_game_btn.text = str(btexts.get("new_game", "Neues Spiel starten"))
+	open_load_btn.text = str(btexts.get("load_game", "Spielstand laden"))
+	walk_speed_label.text = str(btexts.get("walk_speed", "Laufgeschwindigkeit")) + ":"
+	quit_btn.text = str(btexts.get("quit", "Beenden"))
+
+	var bcols: Dictionary = sm.get("button_colors", {})
+	var m_sb := StyleBoxFlat.new()
+	m_sb.bg_color = Color.html(str(bcols.get("bg_color", "#252D3D")))
+	m_sb.set_border_width_all(2)
+	m_sb.border_color = Color.html(str(bcols.get("border_color", "#F59E0B")))
+	m_sb.set_corner_radius_all(6)
+	m_sb.set_content_margin_all(8)
+	var m_fg := Color.html(str(bcols.get("text_color", "#F3F4F6")))
+	for mb in [new_game_btn, open_load_btn, toggle_fs_btn, quit_btn]:
+		(mb as Button).add_theme_stylebox_override("normal", m_sb)
+		(mb as Button).add_theme_color_override("font_color", m_fg)
+
+	# Positionierung (Mitte / Links / Rechts + X/Y-Versatz)
+	var bpos: Dictionary = sm.get("button_positions", {})
+	var layout_str := str(bpos.get("layout", "center"))
+	var ox := float(bpos.get("offset_x", 0))
+	var oy := float(bpos.get("offset_y", 0))
+	var anchor_x := 0.5
+	if layout_str == "left":
+		anchor_x = 0.28
+	elif layout_str == "right":
+		anchor_x = 0.72
+	title_overlay.anchor_left = anchor_x
+	title_overlay.anchor_right = anchor_x
+	title_overlay.offset_left = -300.0 + ox
+	title_overlay.offset_right = 300.0 + ox
+	title_overlay.offset_top = -280.0 + oy
+	title_overlay.offset_bottom = 280.0 + oy
+
+	# Laufgeschwindigkeit (Langsam / Mittel / Schnell) an/aus
+	walk_speed_row.visible = bool(sm.get("show_walk_speed_option", true))
+	_selected_walk_speed = str(sm.get("default_walk_speed", "medium"))
+	for i in range(walk_speed_option.item_count):
+		if str(walk_speed_option.get_item_metadata(i)) == _selected_walk_speed:
+			walk_speed_option.select(i)
+			break
+	session.mover.walk_speed = StartMenuDocument.get_walk_speed_px(_selected_walk_speed)
+
+	# Dynamische Liste von 0 bis N Kapiteln (mit optionalem Prolog-Start & Spielstand-Laden)
+	for c in chapter_buttons_vbox.get_children():
+		chapter_buttons_vbox.remove_child(c)
+		c.queue_free()
+	var chaps: Array = sm.get("chapters", [])
+	chapter_buttons_vbox.visible = not chaps.is_empty()
+	for entry in chaps:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var chap_id := str(entry.get("chapter_id", "chap_01"))
+		var chap_label := str(entry.get("label", chap_id))
+		var allow_prolog := bool(entry.get("allow_prolog_start", true))
+		var allow_load := bool(entry.get("allow_load_save", true))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var start_btn := Button.new()
+		start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		start_btn.custom_minimum_size = Vector2(0, 36)
+		start_btn.text = "▶ %s" % chap_label
+		start_btn.add_theme_stylebox_override("normal", m_sb)
+		start_btn.add_theme_color_override("font_color", m_fg)
+		start_btn.pressed.connect(func() -> void: _start_chapter_from_menu(chap_id, allow_prolog))
+		row.add_child(start_btn)
+		if allow_load:
+			var load_cbtn := Button.new()
+			load_cbtn.custom_minimum_size = Vector2(96, 36)
+			load_cbtn.text = "Laden"
+			load_cbtn.add_theme_stylebox_override("normal", m_sb)
+			load_cbtn.add_theme_color_override("font_color", m_fg)
+			load_cbtn.pressed.connect(func() -> void: _open_save_overlay(false))
+			row.add_child(load_cbtn)
+		chapter_buttons_vbox.add_child(row)
+
+
 func _show_title_menu() -> void:
+	title_bg_color.visible = true
+	title_bg_image.visible = (title_bg_image.texture != null)
 	title_overlay.visible = true
 	play_container.visible = false
 	save_overlay.visible = false
@@ -210,12 +333,23 @@ func _show_title_menu() -> void:
 
 
 func _on_new_game() -> void:
+	_start_chapter_from_menu("", true)
+
+
+func _start_chapter_from_menu(chapter_id: String, with_prolog: bool) -> void:
 	if loaded_bundle.is_empty():
 		return
-	var res := session.start_normal_game(loaded_bundle, ActionLockManager, player_save_root)
+	var opts := {
+		"chapter_id": chapter_id,
+		"skip_prolog": not with_prolog,
+		"walk_speed": _selected_walk_speed,
+	}
+	var res := session.start_normal_game(loaded_bundle, ActionLockManager, player_save_root, opts)
 	if not res["ok"]:
 		game_desc_label.text = str(res["error"])
 		return
+	title_bg_color.visible = false
+	title_bg_image.visible = false
 	title_overlay.visible = false
 	play_container.visible = true
 	save_overlay.visible = false
@@ -296,20 +430,19 @@ func _apply_active_ui_style() -> void:
 		game_title_label.remove_theme_font_override("font")
 
 	var vl: Dictionary = st.get("verb_labels", {})
-	var show_oc := bool(st.get("enable_open_close_verbs", true))
 	verb_walk_btn.text = str(vl.get("walk", "Gehe"))
 	verb_take_btn.text = str(vl.get("take", "Nimm"))
-	verb_use_btn.text = str(vl.get("use", "Benütze"))
+	verb_use_btn.text = str(vl.get("use", "Benutzen"))
 	verb_open_btn.text = str(vl.get("open", "Öffne"))
 	verb_close_btn.text = str(vl.get("close", "Schließe"))
 	verb_talk_btn.text = str(vl.get("talk", "Rede"))
 	verb_look_btn.text = str(vl.get("look", "Schaue"))
-	verb_open_btn.visible = show_oc
-	verb_close_btn.visible = show_oc
-	action_grid.columns = 4 if show_oc else 3
-	action_bar_panel.custom_minimum_size = Vector2(360 if show_oc else 290, 0)
-	if not show_oc and (_active_verb == "open" or _active_verb == "close"):
-		_set_verb("walk")
+	next_dialog_btn.text = "Weiter"
+	# Genau 8 feste Aktions-Buttons (Gehe, Nimm, Benutzen, Öffne, Rede, Schaue, Schließe, Weiter)
+	verb_open_btn.visible = true
+	verb_close_btn.visible = true
+	action_grid.columns = 4
+	action_bar_panel.custom_minimum_size = Vector2(360, 0)
 
 	var action_sb := StyleBoxFlat.new()
 	action_sb.bg_color = Color.html(str(st.get("action_bar_bg_color", "#DCDCDC")))
@@ -402,7 +535,7 @@ func _rebuild_inventory_slots() -> void:
 
 
 func _on_stage_clicked(logical_pos: Vector2, hit_target_id: String, hit_kind: String) -> void:
-	if not session.is_active:
+	if not session.is_active or session.is_action_bar_locked():
 		return
 	if hit_target_id.is_empty():
 		session.click_walk_to(logical_pos)
@@ -440,10 +573,27 @@ func _on_dialog_line_started(line_info: Dictionary) -> void:
 		voice_player.play()
 
 
+func _on_story_step_changed(step: Dictionary) -> void:
+	if loaded_bundle.is_empty():
+		return
+	var af := str(step.get("audio_file", "")).strip_edges()
+	if not af.is_empty():
+		var loaded := GamePackage.load_audio_from_bundle(loaded_bundle, af)
+		if loaded["ok"]:
+			voice_player.stream = loaded["stream"]
+			voice_player.play()
+	var mf := str(step.get("music_file", session.active_story_sequence.get("music_file", ""))).strip_edges()
+	if not mf.is_empty():
+		var mloaded := GamePackage.load_audio_from_bundle(loaded_bundle, mf)
+		if mloaded["ok"] and music_player.stream != mloaded["stream"]:
+			music_player.stream = mloaded["stream"]
+			music_player.play()
+
+
 func _advance_dialog_line() -> void:
 	_dialog_timer_sec = 0.0
 	voice_player.stop()
-	session.advance_dialog()
+	session.advance_active_dialog_or_sequence()
 	_refresh_hud()
 
 
@@ -485,9 +635,12 @@ func _on_load_slot() -> void:
 		session.save_root_dir = player_save_root
 	var res := session.load_from_player_slot(slot_num)
 	if res["ok"]:
+		title_bg_color.visible = false
+		title_bg_image.visible = false
 		title_overlay.visible = false
 		play_container.visible = true
 		save_overlay.visible = false
+		session.mover.walk_speed = StartMenuDocument.get_walk_speed_px(_selected_walk_speed)
 		_sync_music_for_current_state()
 		_refresh_hud()
 	else:
@@ -515,8 +668,8 @@ func _refresh_hud() -> void:
 		return
 	var rname := str(session.get_current_room().get("name", ""))
 	room_title_label.text = "%s – %s" % [str(loaded_bundle.get("config", {}).get("title", "")), rname]
-	var locked := ActionLockManager.is_locked()
+	var locked := session.is_action_bar_locked()
 	for b in [verb_walk_btn, verb_look_btn, verb_take_btn, verb_use_btn, verb_open_btn, verb_close_btn, verb_talk_btn]:
 		(b as Button).disabled = locked
-	next_dialog_btn.disabled = not session.dialog_runner.is_active
+	next_dialog_btn.disabled = not session.can_advance_weiter()
 	_rebuild_inventory_slots()

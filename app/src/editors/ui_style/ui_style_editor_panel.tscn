@@ -245,7 +245,7 @@ theme_override_constants/separation = 10
 [node name="ImportFontButton" type="Button" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/FontImportRow"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "+ Eigene Schrift importieren (.ttf / .otf) …"
+text = "+ Schriftdatei hinzufügen (.ttf / .otf) …"
 
 [node name="FontCatalogInfoLabel" type="Label" parent="RootMargin/MainVBox/Columns/RightScroll/RightPanel/FormVBox/FontImportRow"]
 unique_name_in_owner = true

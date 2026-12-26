@@ -1,0 +1,126 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/editors/audio/audio_browser_panel.gd" id="1_ab"]
+
+[node name="AudioBrowserPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ab")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="RootVBox" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Margin/RootVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Audio-Browser (Stimmen, Wetter, Tiere, Effekte & Tonhöhe/Tempo)"
+
+[node name="Split" type="HSplitContainer" parent="Margin/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="CatVBox" type="VBoxContainer" parent="Margin/RootVBox/Split"]
+custom_minimum_size = Vector2(310, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CatLbl" type="Label" parent="Margin/RootVBox/Split/CatVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Kategorie-Ordner:"
+
+[node name="CategoryList" type="ItemList" parent="Margin/RootVBox/Split/CatVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="RightVBox" type="VBoxContainer" parent="Margin/RootVBox/Split"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="FolderPathLabel" type="Label" parent="Margin/RootVBox/Split/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
+text = "Ordner: assets/audio/stimmen/weiblich"
+autowrap_mode = 3
+
+[node name="ImportAudioBtn" type="Button" parent="Margin/RootVBox/Split/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Audiodatei in diesen Ordner hinzufügen (WAV / OGG / MP3) …"
+
+[node name="FileList" type="ItemList" parent="Margin/RootVBox/Split/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="PitchCard" type="PanelContainer" parent="Margin/RootVBox/Split/RightVBox"]
+layout_mode = 2
+
+[node name="PitchVBox" type="VBoxContainer" parent="Margin/RootVBox/Split/RightVBox/PitchCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PitchLabel" type="Label" parent="Margin/RootVBox/Split/RightVBox/PitchCard/PitchVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Tonhöhe / Tempo (pitch_scale): 1.00× (Normal)"
+
+[node name="PitchSlider" type="HSlider" parent="Margin/RootVBox/Split/RightVBox/PitchCard/PitchVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.5
+max_value = 2.0
+step = 0.05
+value = 1.0
+
+[node name="PlayRow" type="HBoxContainer" parent="Margin/RootVBox/Split/RightVBox/PitchCard/PitchVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PreviewPlayBtn" type="Button" parent="Margin/RootVBox/Split/RightVBox/PitchCard/PitchVBox/PlayRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "▶ Anhören (mit Tonhöhe/Tempo)"
+
+[node name="PreviewStopBtn" type="Button" parent="Margin/RootVBox/Split/RightVBox/PitchCard/PitchVBox/PlayRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "■ Stopp"
+
+[node name="AbInfoLabel" type="Label" parent="Margin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Wähle links einen Ordner (Stimmen, Wetter, Tiere, Effekte) und füge Dateien hinzu."
+autowrap_mode = 3
+
+[node name="PreviewPlayer" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+
+[node name="ImportAudioDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Audiodatei importieren (WAV, OGG, MP3)"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.wav, *.ogg, *.mp3 ; Audiodateien")
+use_native_dialog = true

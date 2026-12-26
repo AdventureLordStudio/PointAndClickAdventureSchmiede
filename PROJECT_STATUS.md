@@ -1,54 +1,44 @@
-# Projektstatus – Point&Click Adventure Schmiede 1.0 Release V1.5
+# Projektstatus – Point&Click Adventure Schmiede v2.0 Relaise 001
 
-Letzte Aktualisierung: 2026-12-25  
-Aktuelle Ausbaustufe: **Version 1.0 Release V1.5 (abgeschlossen & getestet ✅)**  
+Letzte Aktualisierung: 2026-12-26  
+Aktuelle Ausbaustufe: **v2.0 Relaise 001 (`v2.0.1`) – Teil 1 & Teil 2 komplett umgesetzt & getestet ✅**  
+Archivierte Vorgängerversion: **Branch `archiv/v1.5` & Release `v1.5`**  
 Engine: **Godot 4.8 (stable)**  
 Zielplattform: **Windows 10 / 11+ (64-Bit)** *(Windows 7 wird von Godot 4.8 nicht unterstützt)*
 
 ---
 
-## 1. Was ist fertig? (Stufe 1–9 + Updates 1.1 – 1.5 ✅)
-- **Stufe 1–9 (Version 1.0 komplett ✅):** Projektverwaltung, Zeichen- & Raumeditor (BMP 1024×768, PNG, `.cur`), Figuren & A*-Wegfindung, Inventar (Verbrauch, Verlust/Wiederfinden, Licht/Ladung), Dialoge & Wenn-Dann-Regeln + Aktionssperre, Rätsel (2 Säulen inkl. Konfliktwarnung & 7 Kristalle mit Raum-Isolation), Zwischensequenzen, Kapitel (Prolog/Epilog), Testmodus (Direktstart, Schnellspeichern & Auto-Save), 12 Spielstände, Audio/Text-Sync, Stimmenprofile & eigenständiger Windows-Export.
-- **Updates 1.1 – 1.4 (✅):** Raum-Varianten & verzögerte Bildfolgen, Kulissen-Tooltips, frei platzierte animierte Objekte, mehrere Inventar-Schablonen, `.cur`-Mauszeiger, Titel-/Prolog-Musik & 3 Lautstärkeregler, Ein-Datei-Archiv `game_data.pncpack` + RAM-Vorladen, spielbares Escape-Beispiel, **42 lizenzfreie Schriften**, portabler Modus (`./Projekte/`, `./config/`, `./fonts/`), Auto-Save & rotierende `_backups/`, **reiner `AdventurePlayer.exe`** (`standalone_player_only`) & Desktop-Icon-Export.
-- **Gameplay-, UI- & Raumeditor-Feinschliff – Release V1.5 (✅):**
-  - **Unsichtbare Hotspots im Spiel & Testmodus:** Aktionsflächen (`category="hotspot"`) sind im `AdventurePlayer.exe` und standardmäßig auch im Testmodus komplett unsichtbar – beim Überfahren erscheint nur der klassische Hover-Tooltip über dem Mauszeiger. Im Testmodus gibt es optional einen deaktivierten Debug-Haken (*„Hotspots anzeigen (Debug)“*).
-  - **Echtes Hinlaufen vor jeder Aktion & „Gehen“ auf Durchgänge:** `AdventureSession.walk_and_perform_verb(...)` lässt die Spielfigur vor jeder physischen Aktion (*Gehen* auf Durchgänge/Tunnel, *Benützen*, *Nehmen*, *Öffnen*, *Schließen*, *Reden*) zuerst per A*-Wegfindung zum Ziel laufen und führt Szene/Dialog erst bei Ankunft aus.
-  - **Live-Inventar & aktive Spiel-Design-Schablone im Testmodus:** `TestModePanel` rendert die unter *Spiel-Design & Schriften* aktive Schablone (farbige Fächer, Rahmen, `◀/▶`-Pfeile, Item-Icons, Verb-Beschriftungen & Schriften) live wie im fertigen Spiel.
-  - **Optionale „Öffnen“ & „Schließen“-Schaltflächen:** Pro UI-Schablone aktivierbar/deaktivierbar (`enable_open_close_verbs`) im Spiel-Design-Editor, Testmodus und `StandalonePlayer` + Event-Auslöser `walk`, `open`, `close`.
-  - **Konfigurierbare Dialog-Position (streng innerhalb der Szene):** `dialog_position_mode` wählbar (*Unten oberhalb des Inventars*, *Oben*, *Über sprechender Figur*), mit mehrzeiligem Zeilenumbruch und hartem Clipping innerhalb von `stage_rect` (kein Überlappen mit dem Inventar, kein Abschneiden links/rechts).
-  - **Raumeditor – Sicherheitsabfrage, Einzel-Wegpunkte & Undo/Redo:** Bestätigungsdialog (`ConfirmDeleteDialog`) vor dem Löschen von Räumen, Objekten oder Lauf-/Hindernisflächen; einzelne Polygon-Eckpunkte per Maus verschieben, per Rechtsklick entfernen oder per Doppelklick auf Kanten einfügen (`RoomDocument.move_polygon_vertex`, `remove_polygon_vertex`, `insert_polygon_vertex`); **40-Schritte-Undo/Redo (`Strg+Z` / `Strg+Y`)** & `Backspace` für letzten Punkt.
-  - **Seitenleisten ohne Abschneiden & Release-Version im Fenstertitel:** `HSplitContainer` + erweiterte Breiten (`horizontal_scroll_mode = 0`) in Testmodus, Raumeditor, Zeicheneditor, Ereigniseditor und Kapitelverwaltung, schriftgrößen-abhängige Haupt-Seitenleiste sowie **`Point&Click Adventure Schmiede 1.0 Release V1.5`** in Fensterzeile, Startbildschirm und Export-Metadaten.
-  - **Höhlen-Escape-Beispiel pixelgenau korrigiert:** Seitenkammer-Durchgang nach oben an die Wand-/Bodenlinie verschoben, alle Hotspots exakt ausgerichtet und um klassische `Gehen`- & `Öffnen`-Regeln erweitert.
+## 1. Was ist fertig? (v2.0 Relaise 001 – komplett ✅)
+- **Teil 1 von 2 – Ein-Fenster-Baukasten & Kernwerkzeuge (✅):**
+  - Exakter Fenstertitel **`Point&Click Adventure Schmiede v2.0 Relaise 001`**, Direktstart in die leere `1024×768`-Ein-Fenster-Raumansicht (`SingleWindowShell`, kein Spiel-Startmenü im Maker), automatische Skalierung für FullHD (`1920×1080`), 2K (`2560×1440`) und 4K (`3840×2160`) (`canvas_items`/`expand`, Grundschrift ≥ 15 px).
+  - Kapitel getrennt unter `<projekt>/chapters/kapitel_XX/`, automatisch rotierende Sicherungen **`backup_01` bis `backup_10`** unter `<projekt>/backups/` (sauber aus `.pncpack` ausgeschlossen), globales **60-Schritte-Undo/Redo** (`Strg+Z` / `Strg+Y`).
+  - Verbesserter **Grafik-Editor**: 18 Werkzeuge (inkl. Pfeil, abgerundetes Rechteck, perfekter Kreis + Shift bei Ellipse, Dreieck, Stern, Polygon, Ebene verschieben), echte Live-Form-Vorschau beim Ziehen, **36 direkt anklickbare Grundfarben**, Ebenen-Verwaltung, 60-Schritte-Undo/Redo, Export als transparentes PNG und **24-Bit-BMP (`1024×768`)**.
+  - **GIF→PNG** (reiner GDScript GIF87a/89a-Decoder mit Transparenz), Cursor-Import bis max. `128×128 px` + Hotspot, Grauschleier-Objektfelder (im Player unsichtbar), kleiner Startpunkt-Marker, NPCs mit Sichtbarkeits-Bedingung & Bewegungsbereich, Ebenen (`Hinten/Mitte/Vorne`) + *„Blockiert darunterliegende Objekte“*, dauerhafte **Raum-Zustände A & B**, **11 Ausgangs-Vorlagen** mit Schwarzblende (`1024×768`), PaC-DK-Walkmap (grüner Laufbereich + rote Sperr-Inseln) und **strikter Lösch-Schutz**.
+- **Teil 2 von 2 – Popups, 8-Aktions-Sperre, Schriften, Startmenü, Rätsel-Profile & Player (✅):**
+  - **Genau 8 feste Aktionen + strikte 7-Button-Sperre:** `Gehe`, `Nimm`, `Benutzen`, `Öffne`, `Rede`, `Schaue`, `Schließe`, `Weiter`. Bei Dialog, Interaktion oder Zwischensequenz werden die 7 Aktions-Buttons automatisch ausgegraut; **nur „Weiter“** bleibt aktiv.
+  - **42 lizenzfreie Schriften + `Schriftdatei hinzufügen` (`<projekt>/assets/fonts/`)**: Pro-Zeile-Schrift/Größe/Farbe/Umrandung in Prolog, Epilog & Zwischensequenzen; globale Dialog-Schrift + Pro-Charakter-/Pro-NPC-Schrift, Größe, Farbe & Umrandung; Dialogbox über dem Kopf (`clamp()` in 1024 px) oder feste Leiste oberhalb des Inventars.
+  - **Prolog, Epilog & einzeln gespeicherte Zwischensequenzen (`<projekt>/cutscenes/<name>.json`):** Einfache Schritt-Listen-Popups mit *„Diese Zwischensequenz testen“*, Feld-/Ausgangs-Dropdown + *„Verknüpfte Sequenz testen“* sowie **3 Direkt-Testbuttons** in der Kopfzeile (*„Mit Prolog testen“*, *„Ohne Prolog testen“*, *„Nur Epilog testen“* mit sauberer Rückkehr in den Editor).
+  - **Player-Startmenü (`<projekt>/startmenu.json`):** Rein datengetrieben (nur für den Player!), Hintergrundbild/-farbe, Button-Texte/-Farben/-Positionen, **Laufgeschwindigkeit (`Langsam / Mittel / Schnell`)** und dynamische Liste von `0..N` Kapiteln.
+  - **5 klassische 90er-Inventar-Schablonen (10–12 Slots):** *Ocker-Stein, Dunkelblau-Metall, Holz-Pergament, Fantasy, Horror* – sofort wählbar, anpassbar & speicherbar.
+  - **Audio-Browser (16 Kategorie-Ordner) & `pitch_scale`:** Automatisch angelegte Ordner unter `assets/audio/stimmen/` (13 Unterkategorien), `wetter/`, `tiere/`, `effekte/` + Tonhöhe-/Tempo-Regler.
+  - **Speicherbare Rätsel-Profile (`<projekt>/profiles/*.json`):** Per Dropdown auf jedes Grauschleier-Feld legbar – Typ **Reihenfolge** (inkl. 15-Schritte-Vorlage `L,L,L,R,R,L,R,R,R,R,L,L,L,R,R`, Notiz-Schalter, Fehlversuch-Limit, Sperr-/Entsperrtext) & Typ **Slot-Einsetzen** (inkl. 7-Kristalle-Vorlage: 2× Groß, 5× Klein, Reihenfolge-Prüfung, Text/Ton & Ausgangs-Freischaltung).
 
 ---
 
 ## 2. Was wurde getestet?
 Automatisierter Gesamttest in **Godot 4.8.stable** (`godot --headless --path app --script res://tests/run_tests.gd`):
-- **417 von 417 Prüfungen bestanden (0 Fehler, 0 Skriptfehler) – alle 15 Pflicht-Tests + Updates 1.1 – 1.5 bestanden:**
-  - Alle 374 Prüfungen aus Stufe 1–9 + Updates 1.1 – 1.4 bestanden.
-  - **Release V1.5 (43 neue Prüfungen):** `AppConstants.APP_TITLE` (`Release V1.5`), unsichtbare Hotspots (`show_debug_hotspots == false`) & exakte Cave-Escape-Hotspots, echtes Hinlaufen + Szenenwechsel bei *Gehen* auf Seitenkammer-Durchgang, echtes Hinlaufen + Dialog bei *Gehen* auf Stockdunkler Tunnel, `enable_open_close_verbs` & `dialog_position_mode` inkl. Speichern/Laden, Live-Schablone (12 → 8 Fächer & Öffne/Schließe-Umschaltung) in `TestModePanel`, Einzel-Wegpunkt verschieben/löschen/einfügen, `ConfirmDeleteDialog` sowie `undo_room_edit()` / `redo_room_edit()` im Raumeditor.
+- **548 von 548 Prüfungen bestanden (0 Fehler, 0 Skriptfehler, 0 Speicherlecks):**
+  - `[1]–[39]`: Alle Grundlagen-, Stufen-1–9- & Update-1.1–1.5-Prüfungen bestanden.
+  - `[40]` (**Teil 1**): Fenstertitel, Skalierung (1080p/2K/4K), `chapters/kapitel_XX/`, `backup_01..10`, Grafik-Editor (36 Farben, 60-Step-Undo, Ebenen-Verschieben, 24-Bit-BMP), GIF→PNG, Cursor ≤ 128 px, 11 Ausgänge + Schwarzblende, Zustand A/B, Sperr-Inseln, Verdecken, NPC-Sichtbarkeit & strikter Lösch-Schutz.
+  - `[41]` (**Teil 2**): 16 Audio-Ordner, 5 90er-Inventar-Schablonen (10–12 Slots), Prolog/Epilog/einzelne `<projekt>/cutscenes/<name>.json` + Pro-Zeile-Styling, `startmenu.json` + Player-Startmenü & Laufgeschwindigkeit, Reihenfolge-Rätsel (15 Schritte + Sperr-/Entsperrtext), Slot-Rätsel (7 Kristalle), 8 feste Aktionen + automatische 7-Button-Sperre bei aktivem *„Weiter“*, *„Nur Epilog testen“* (saubere Rückkehr), 3 Direkt-Testbuttons & alle 4 neuen Popup-Szenen.
 
 ---
 
-## 3. Was fehlt noch? (Geplant für Version 2.0)
-- [ ] **Version 2.0 (optionaler späterer Ausbau):** Umfangreiche vorgefertigte Geräusch- & Musikbibliothek, integrierter/angebundener Sprach-Dialog-Generator (Pinokio / lokale KI-TTS) auf Basis der JSON-Stimmenprofile sowie optionale Side-Scroll-Räume.
-
----
-
-## 4. Bekannte Fehler / Einschränkungen
-- Keine offenen Fehler in Version 1.0 Release V1.5.
+## 3. Bekannte Fehler / Einschränkungen
+- Keine offenen Fehler in **`v2.0 Relaise 001`**.
 - **Ehrlicher Plattform-Hinweis:** Windows 10 und Windows 11+ (64-Bit) sind vollständig unterstützt. Windows 7 wird von Godot 4.8 nicht unterstützt.
 
 ---
 
-## 5. Erstellte / veränderte Dateien in Release V1.5
-- **Versionierung & Haupt-Shell:** `app/project.godot`, `app/export_presets.cfg`, `app/src/core/app_constants.gd`, `app/src/ui/start_screen.tscn`, `app/src/ui/workspace_shell.tscn/.gd`
-- **Spiel-Logik, Walk-then-Act, Hotspots & Dialog-Position:** `app/src/runtime/adventure_session.gd`, `app/src/runtime/adventure_stage_view.gd`, `app/src/runtime/standalone_player.tscn/.gd`, `app/src/core/cave_escape_sample_builder.gd`
-- **Spiel-Design, Verben & Testmodus:** `app/src/editors/event/event_document.gd`, `app/src/editors/ui_style/ui_style_document.gd`, `ui_style_preview.gd`, `ui_style_editor_panel.tscn/.gd`, `app/src/editors/testing/test_mode_panel.tscn/.gd`
-- **Raumeditor & Layout-Fixes:** `app/src/editors/room/room_document.gd`, `room_viewport.gd`, `room_editor_panel.tscn/.gd`, `app/src/editors/paint/paint_editor_panel.tscn`, `app/src/editors/event/event_editor_panel.tscn`, `app/src/editors/chapter/chapter_editor_panel.tscn`
-- **Tests, CI & Doku:** `app/tests/test_update15_gameplay_ui_polish.gd`, `app/tests/run_tests.gd`, `.github/workflows/build-windows-release.yml`, `README.md`, `BENUTZERANLEITUNG.md`, `ARCHITEKTUR.md`, `PROJECT_STATUS.md`
-
----
-
-## 6. Nächster Schritt
-GitHub Release **`v1.5`** veröffentlichen – GitHub Actions führt alle 417 Tests aus, baut getrennt `PointAndClickAdventureSchmiede.exe` und den reinen `AdventurePlayer.exe` und hängt das fertige `PointAndClickAdventureSchmiede_v1.5_Windows64.zip` direkt an den Release an!
+## 4. Nächster Schritt
+GitHub Release **`v2.0.1`** (*Point&Click Adventure Schmiede v2.0 Relaise 001*) veröffentlichen und den automatischen Windows-64-Bit-Build (`PointAndClickAdventureSchmiede.exe`, reiner `AdventurePlayer.exe` & `PointAndClickAdventureSchmiede_v2.0.1_Windows64.zip`) verifizieren.

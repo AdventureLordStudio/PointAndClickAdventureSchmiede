@@ -1,34 +1,34 @@
-# Technische Architektur – Point&Click Adventure Schmiede 1.0 Release V1.5
+# Technische Architektur – Point&Click Adventure Schmiede v2.0 Relaise 001
 
-Stand: Version 1.0 Release V1.5 (alle 14 Arbeitsbereiche komplett + Walk-then-Act, Live-UI im Testmodus, Einzel-Wegpunkte & Undo/Redo)  
+Stand: **v2.0 Relaise 001 (`v2.0.1`)** – Ein-Fenster-Baukasten (`SingleWindowShell`), Popup-Werkzeuge (`StorySequenceEditorPanel`, `StartMenuEditorPanel`, `PuzzleProfilePanel`, `AudioBrowserPanel`), 8-Aktions-Sperre & reiner `AdventurePlayer.exe`  
 Engine: **Godot 4.8 (stable)**, Compatibility-Renderer (OpenGL 3.3 / Direct3D-kompatibel), GDScript  
-Zielplattform (Priorität): **Windows 10 / Windows 11+ (64-Bit)**
+Zielplattform (Priorität): **Windows 10 / Windows 11+ (64-Bit)** *(Archivstand v1.5 auf Branch `archiv/v1.5`)*
 
 ---
 
 ## 1. Architektur-Überblick (Zwei-Schichten-Prinzip)
 
-**Point&Click Adventure Schmiede 1.0** ist ein datenorientierter Baukasten. Programmlogik (Editor + Spiel-Laufzeit) und die Inhalte einzelner Adventures sind strikt voneinander getrennt:
+**Point&Click Adventure Schmiede v2.0 Relaise 001** ist ein datenorientierter Ein-Fenster-Baukasten. Programmlogik (Editor + Spiel-Laufzeit) und die Inhalte einzelner Adventures sind strikt voneinander getrennt:
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
-│                Point&Click Adventure Schmiede 1.0 (Godot 4.8)           │
+│        Point&Click Adventure Schmiede v2.0 Relaise 001 (Godot 4.8)      │
 ├───────────────────────────────────┬─────────────────────────────────────┤
-│  Maker-Oberfläche (Editor, DE)    │  Spiel-Laufzeit (Runtime / Player)  │
-│  - Projekt- & Kapitelverwaltung   │  - Lädt game_data.pncpack / JSON    │
-│  - Raum-, Grafik- & Anim.-Editor  │  - Führt Räume, A*-Wegfindung,      │
-│  - Inventar-, Dialog-, Rätsel-,   │    Dialoge, Rätsel, Sequenzen aus   │
-│    Ereignis- & Sequenz-Editor     │  - Zentrale Aktionssperre           │
-│  - 42 lizenzfreie Schriften +     │  - 12 Spielstände + Test-Snapshots  │
-│    portabler Modus & Auto-Backups │  - Eigener Build `AdventurePlayer`  │
-│  - Export-Assistent (+ Icon/.lnk) │    (`standalone_player_only`)!      │
+│  Ein-Fenster-Maker (Editor, DE)   │  Spiel-Laufzeit (Runtime / Player)  │
+│  - SingleWindowShell (1024×768)   │  - Lädt beliebigen Ordner / .pncpack│
+│  - Grafik-Editor (36 Farben,      │  - Startmenü aus startmenu.json     │
+│    Live-Vorschau, 18 Werkzeuge)   │  - Genau 8 feste Aktions-Buttons +  │
+│  - Popups: Prolog, Epilog,        │    strikte 7-Button-Sperre (Weiter) │
+│    Zwischensequenzen, Startmenü,  │  - Raum-Zustand A/B, 11 Ausgänge +  │
+│    Schriften, 5 90er-Stile,       │    Schwarzblende, A*-Walkmap        │
+│    Audio (16 Ordner), Rätsel-Prof.│  - 12 Spielstände + Testmodus       │
+│  - 60-Schritte-Undo/Redo          │  - Eigener Build `AdventurePlayer`  │
 ├───────────────────────────────────┴─────────────────────────────────────┤
 │                 Gemeinsame Kern-Schicht (src/core/)                     │
-│  - Versioniertes Projekt-Schema (v1), Repository & rotierende Backups   │
-│  - FontManager (42 Schriften + ./fonts/ + assets/fonts/ + .pncpack)     │
-│  - MakerSettings (portabel in ./config/editor_settings.json)           │
-│  - Getrennte Zustandsverwaltung (Global vs. Raumbezogen)                │
-│  - Erweiterbare Audio- & Stimmenprofil-Kataloge (ohne Neukompilieren)   │
+│  - chapters/kapitel_XX/, cutscenes/<name>.json, profiles/<name>.json    │
+│  - startmenu.json, rotierende Sicherungen backups/backup_01..backup_10  │
+│  - GifAndBmpCodec (GIF→PNG, 24-Bit-BMP, .cur ≤ 128×128 + Hotspot)       │
+│  - FontManager (42 OFL/Apache-Schriften + <projekt>/assets/fonts/)      │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 

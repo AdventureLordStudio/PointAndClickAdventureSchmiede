@@ -1,6 +1,8 @@
-# Point&Click Adventure Schmiede 1.0 Release V1.5
+# Point&Click Adventure Schmiede v2.0 Relaise 001
 
-Ein einfacher, vollständig deutschsprachiger **2D-Point-and-Click-Adventure-Maker für Windows 10 / 11+ (64-Bit)** – entwickelt für klassische 2D-Adventures im Stil von LucasArts, **komplett ohne Programmierkenntnisse**.
+Ein extrem einfach bedienbarer, vollständig deutschsprachiger **Ein-Fenster-Baukasten für klassische 2D-Point-and-Click-Adventures (Windows 10 / 11+, 64-Bit)** – **komplett ohne Programmierkenntnisse**, inkl. eigenständigem **`AdventurePlayer.exe`**.
+
+> Die frühere Version `1.0 Release V1.5` bleibt dauerhaft im Archiv-Branch **`archiv/v1.5`** und unter Release **`v1.5`** erhalten.
 
 ---
 
@@ -8,57 +10,58 @@ Ein einfacher, vollständig deutschsprachiger **2D-Point-and-Click-Adventure-Mak
 
 Du brauchst **kein Godot** und **keine Installation** (**100 % portabel**):
 
-1. Lade unter [**Releases → v1.5**](https://github.com/AdventureLordStudio/PointAndClickAdventureSchmiede/releases) die Datei **`PointAndClickAdventureSchmiede_v1.5_Windows64.zip`** herunter.
+1. Lade unter [**Releases → v2.0.1**](https://github.com/AdventureLordStudio/PointAndClickAdventureSchmiede/releases) die Datei **`PointAndClickAdventureSchmiede_v2.0.1_Windows64.zip`** herunter.
 2. Entpacke den Ordner an einen beliebigen Ort auf deinem PC oder USB-Stick (z. B. `C:\AdventureSchmiede\`).
-3. Starte **`PointAndClickAdventureSchmiede.exe`** per Doppelklick.
-4. Der **reine Player** `templates/windows/AdventurePlayer.exe` liegt bereits daneben (öffnet niemals den Editor!) – beim Klick auf **Exportieren** entsteht direkt dein fertiges, eigenständiges Windows-Spiel (`<DeinSpielname>.exe` + `game_data.pncpack` + optionales **Desktop-Icon**), das jeder **ohne** die Adventure Schmiede spielen kann!
-5. **Tipp zum Einstieg:** Über **„Beispiel-Adventure: Flucht aus der Höhle“** (oder unter *Zusätzliche Optionen* beim Anlegen eines Projekts) erzeugst du ein komplett rechtefreies, sofort spielbares **3-Raum-Escape-Adventure** (finstere Höhle, flackerndes Feuerzeug, Wandfackel, spezielles Höhlenöl & Ausgangstor)!
+3. Starte **`PointAndClickAdventureSchmiede.exe`** per Doppelklick – der Maker öffnet **sofort die leere 1024×768-Ein-Fenster-Raumansicht** (kein Spiel-Startmenü).
+4. Der **reine Player** `templates/windows/AdventurePlayer.exe` liegt bereits daneben (öffnet niemals den Editor!) – er lädt beliebige Projektordner oder gepackte `game_data.pncpack`-Archive und startet direkt mit deinem in `startmenu.json` gestalteten Spiel-Startmenü!
 
 > **Systemvoraussetzung:** Windows 10 oder Windows 11+ (64-Bit). *(Windows 7 wird von Godot 4.8 nicht unterstützt.)*
 
 ---
 
-## Highlights & Funktionen (Version 1.0 Release V1.5)
+## Neu in v2.0 Relaise 001 (Kompletter Ein-Fenster-Baukasten)
 
-Alle **14 Arbeitsbereiche** sind vollständig auf Deutsch und per Maus bedienbar:
-
-- **Neu in Release V1.5 – Klassisches Point-and-Click-Spielgefühl & UI-Feinschliff:**
-  - **Unsichtbare Aktionsflächen (Hotspots) im Spiel & Testmodus:** Aktionsflächen werden weder im `AdventurePlayer.exe` noch im Testmodus als bunte Kästchen angezeigt – nur beim Überfahren erscheint der klassische **Schwebetext (Tooltip)** über dem Mauszeiger! (Optionaler Debug-Haken *„Hotspots anzeigen (Debug)“* im Testmodus standardmäßig AUS.)
-  - **Echtes Hinlaufen vor jeder Aktion & „Gehen“ auf Durchgänge:** Ob *Gehen* auf Durchgänge/Tunnel oder *Benützen / Öffnen / Nehmen* auf Objekte – die Spielfigur läuft jetzt erst klassisch zum Ziel hin und wechselt erst bei Ankunft die Szene bzw. startet den Dialog (kein Sofort-Teleport mehr!).
-  - **Live-Spiel-Design & Inventar-Schablone im Testmodus:** Die unter *Spiel-Design & Schriften* gewählte Inventar-Schablone (farbige Fächer, Rahmen, `◀/▶`-Blätterpfeile, Item-Icons & gewählte Schriften) wird direkt live im Testmodus wie im fertigen Spiel angezeigt.
-  - **Optionale „Öffnen“ & „Schließen“-Schaltflächen:** Pro UI-Schablone aktivierbar/deaktivierbar (wie bei klassischen LucasArts-Adventures).
-  - **Konfigurierbare Dialog-Position (sicher in der Szene):** Wahlweise **Unten oberhalb des Inventars (Standard)**, **Oben** oder **Über der sprechenden Figur** – mehrzeilig umbrochen und strikt innerhalb der Szene begrenzt (niemals über dem Inventar oder links/rechts abgeschnitten).
-  - **Raumeditor-Sicherheit, Einzel-Wegpunkte & Undo/Redo:** Sicherheitsabfrage vor dem Löschen von Räumen/Objekten/Laufbereichen, einzelne Wegpunkte per Maus verschieben / per Rechtsklick entfernen / per Doppelklick auf Kanten einfügen sowie **Rückgängig (`Strg+Z`) & Wiederholen (`Strg+Y`)**.
-  - **Keine abgeschnittenen Seitenleisten mehr:** Alle Editoren (Testmodus, Raumeditor, Zeicheneditor, Ereigniseditor, Kapitelverwaltung & Haupt-Seitenleiste) nutzen ziehbare `HSplitContainer` mit sauber skalierten Breiten + klare Release-Anzeige **`Point&Click Adventure Schmiede 1.0 Release V1.5`** in der Fensterzeile.
-  - **Höhlen-Beispiel exakt ausgerichtet:** Seitenkammer-Durchgang an der oberen Wand-/Bodenlinie ausgerichtet, pixelgenaue Hotspots & komplette *Gehen*- und *Öffnen*-Regeln.
-- **42 lizenzfreie Schriften (SIL OFL 1.1 / Apache 2.0):** Fest eingebaut für **Editor**, **Player-Oberfläche**, **Titel** und **Dialoge** in allen Genres (*Editor/UI, Cartoon/Comic, Fantasy/Mittelalter, Horror/Grusel, Mystik/Piraten, Sci-Fi/Cyberpunk, Krimi/Western, Retro/Pixel* – siehe [FONTS_LICENSES.txt](FONTS_LICENSES.txt)) + 1-Klick-Import eigener `.ttf`/`.otf`-Schriften und portabler `./fonts/`-Ordner!
-- **Editor-Einstellungen, Portabler Modus & Auto-Backups:** Frei einstellbare **Editor-Schriftgröße (`12–24 pt`) & Schriftart** unabhängig von Windows, automatisches Maximieren auf FullHD/2K/4K, **100 % portable Ordner** (`./Projekte/`, `./config/`, `./fonts/`), **letzte 3 Projekte direkt im Schnellstart**, zeitgesteuertes **Auto-Speichern** & **rotierende Sicherungen (`_backups/`)** gegen Stromausfall/Absturz!
-- **Reiner `AdventurePlayer.exe` & Desktop-Icon-Export:** Eigener Nur-Player-Build (`standalone_player_only`), der niemals den Editor öffnet; Export in jeden Wunsch-Spieleordner mit eigenem `.ico`-Spiel-Icon, direkter **Windows-Desktop-Verknüpfung** und `Desktop_Icon_erstellen.bat`.
-- **Grafik- & Zeicheneditor:** Cartoon-Pinsel & Pixel-Stift, 5 Ebenen, Transparenz/Deckkraft, Undo/Redo, Import von **BMP (`1024×768`)**, **PNG** (mit Transparenz) und **`.cur`-Mauszeigern**.
-- **Szenen- & Raumeditor:** Feste Einzelbild-Kulissen, **mehrere Hintergrund-Varianten pro Raum** inkl. verzögerter Bildfolgen (z. B. `4.bmp → 4b.bmp → 4c.bmp`), **unsichtbare Kulissen-Hotspots mit Schwebetext (Tooltip)** pro Variante, frei platzierte animierte Objekte mit wählbarer Zustands-Persistenz, Tiefenlinie Y, Laufbereiche, Hindernisse & A*-Wegfindung.
-- **Figuren, Inventar, Dialoge, Rätsel, Zwischensequenzen, Kapitel & Audio:** Figuren & getrennte NPCs (4 Richtungen), flexible Items (Verbrauch, Verlust/Wiederfinden, Dunkelheit & Licht), grafische Dialoge & UND/ODER-Regeln + zentrale Aktionssperre, Reihenfolge- & 7-Kristalle-Rätsel, 20-Schritte-Zwischensequenzen, mehrere Kapitel (Prolog/Epilog), 12 Spielstände, Titel-/Prolog-Musik, 3 Lautstärkeregler, Ein-Datei-Archiv `game_data.pncpack` & RAM-Vorladen.
+- **Ein-Fenster-Aufbau & FullHD / 2K / 4K Auto-Skalierung:**
+  - Schmale Kopfzeile mit allen Hauptaktionen, **globalem Undo/Redo (60 Schritte, `Strg+Z` / `Strg+Y`)**, Kapitel- & Raumwechsel (`chapters/kapitel_XX/`), automatischen **rotierenden Sicherungen (`backup_01` bis `backup_10` unter `<projekt>/backups/`)** und den **3 Direkt-Testbuttons** (*„Mit Prolog testen“*, *„Ohne Prolog testen“*, *„Nur Epilog testen“*).
+  - Mitte: `1024×768`-Kulisse sauber ohne Abschneiden eingepasst. Rechts: übersichtliche kontextbezogene Werkzeug-Ablage (mind. 15 px Grundschrift, hoher Kontrast).
+- **Verbesserter Grafik-Editor (Ebenen, echte Live-Vorschau, 36 Grundfarben):**
+  - 18 Zeichenwerkzeuge (Stift, Pinsel, Radierer, Fülleimer, Pipette, Linie, Pfeil, Rechteck, abgerundetes Rechteck, Ellipse, perfekter Kreis + `Shift` bei Ellipse, Dreieck, Stern, Polygon, Auswahl, Text, Ebene verschieben) mit **echter Live-Form-Vorschau beim Ziehen**, 36 direkt anklickbaren Grundfarben, Ebenen-Verwaltung, 60-Schritte-Undo/Redo sowie Export als **transparentes PNG** oder **24-Bit-BMP (`1024×768`)**.
+- **BMP, PNG, GIF & Cursor, Grauschleier-Felder, Startpunkt, NPCs & Zustand A/B:**
+  - 24-Bit-BMP (`1024×768`) & PNG direkt laden; **GIF-Dateien** automatisch verlustfrei als transparentes PNG unter `<projekt>/assets/` speichern; Cursor (`.cur`, `.ico`, `.png`) bis max. `128×128 px` inkl. Hotspot.
+  - Grauschleier-Objektfelder (im Player unsichtbar), kleiner Startpunkt-Marker für die Hauptfigur, NPCs mit Sichtbarkeits-Bedingung & ziehbarem Bewegungsbereich, Ebenen (`Hinten / Mitte / Vorne`) + *„Blockiert darunterliegende Objekte“* sowie dauerhafte **Raum-Zustände A & B** (eigenes Bild + eigene Walkmap).
+- **11 Ausgangs-Vorlagen, PaC-DK-Walkmap & strikter Lösch-Schutz:**
+  - 11 Vorlagen (*Norden, Süden, Osten, Westen, Tür, Tor, Durchgang, Tunnel, Schlucht, Waldweg, Finsternis*) mit Hover-Cursor, Zielpunkt & kurzer schwarzer `1024×768`-Blende beim Raumwechsel.
+  - Walkmap direkt auf der Kulisse: **Laufbereich (Grün)** + **Sperr-Inseln (Rot · Rechteck & Polygon)**, Rechtsklick auf Punkt löscht genau diesen Punkt.
+  - **Strikter Lösch-Schutz:** `Entf` und *„Ausgewähltes Feld löschen“* löschen ausschließlich das markierte Feld/den Punkt – niemals den Raum!
+- **Genau 8 feste Aktionen & automatische 7-Button-Sperre:**
+  - Feste Aktionsleiste: **Gehe, Nimm, Benutzen, Öffne, Rede, Schaue, Schließe, Weiter**. Sobald ein Dialog, eine Interaktion oder eine Zwischensequenz läuft, werden die 7 Aktions-Buttons automatisch ausgegraut – **nur „Weiter“** bleibt anklickbar!
+- **42 lizenzfreie Schriften + eigene `.ttf`/`.otf` & Pro-Zeile-/Pro-Figur-Styling:**
+  - 42 eingebaute OFL-/Apache-Schriften + Button *„Schriftdatei hinzufügen“* (`<projekt>/assets/fonts/`). Jede Prolog-/Epilog-/Zwischensequenz-Zeile sowie jede Spielfigur & jeder NPC unterstützt eigene Schriftart, Größe, Textfarbe, Umrandungsfarbe & Umrandungsstärke (`outline_size`). Dialog-Anzeige umschaltbar zwischen Box über dem Kopf (`clamp()` in 1024 px) und fester Leiste oberhalb des Inventars.
+- **Prolog, Epilog, einzeln testbare Zwischensequenzen (`<projekt>/cutscenes/<name>.json`) & Startmenü (`startmenu.json`):**
+  - Einheitliche, kinderleichte Schritt-Listen-Popups für Prolog, Epilog und benannte Zwischensequenzen inkl. **„Diese Zwischensequenz testen“** sowie **„Verknüpfte Sequenz testen“** direkt an jedem Grauschleier-Feld & Ausgang.
+  - Datengetriebenes **Player-Startmenü** (`startmenu.json`) mit Hintergrund, eigenen Button-Texten/-Farben/-Positionen, **Laufgeschwindigkeit (`Langsam / Mittel / Schnell`)** und dynamischer Liste von `0` bis `N` Kapiteln.
+- **5 klassische 90er-Inventar-Schablonen, 16 Audio-Ordner & speicherbare Rätsel-Profile (`<projekt>/profiles/*.json`):**
+  - 10–12 Inventar-Slots + 5 sofort wählbare 90er-Schablonen (*Ocker-Stein, Dunkelblau-Metall, Holz-Pergament, Fantasy, Horror*).
+  - Audio-Browser mit 16 Kategorie-Ordnern (`assets/audio/stimmen/...`, `wetter/`, `tiere/`, `effekte/`) und Tonhöhe-/Tempo-Regler (`pitch_scale`).
+  - Speicherbare Rätsel-Profile per Dropdown auf jedes Feld: Typ **Reihenfolge** (inkl. 15-Schritte-Vorlage `L,L,L,R,R,L,R,R,R,R,L,L,L,R,R`, Notiz-Schalter, Fehlversuch-Limit, Sperr-/Entsperrtext) und Typ **Slot-Einsetzen** (inkl. 7-Kristalle-Vorlage: 2× Groß, 5× Klein, Reihenfolge-Prüfung, Text/Ton & Ausgangs-Freischaltung).
 
 ---
 
-## Dokumentation & Quellcode
+## Dokumentation & Tests
 
 - [BENUTZERANLEITUNG.md](BENUTZERANLEITUNG.md) – Schritt-für-Schritt-Anleitung für Einsteiger
 - [ARCHITEKTUR.md](ARCHITEKTUR.md) – Technischer Aufbau & Datenmodell
 - [FONTS_LICENSES.txt](FONTS_LICENSES.txt) – Übersicht & Lizenzen aller 42 eingebauten Schriften
-- [PROJECT_STATUS.md](PROJECT_STATUS.md) – Ausbaustufen & Testergebnisse (**417/417 automatisierte Godot-4.8-Tests bestanden**)
+- [PROJECT_STATUS.md](PROJECT_STATUS.md) – Ausbaustufen & Testergebnisse (**548/548 automatisierte Godot-4.8-Tests bestanden**)
 
 ### Selbst aus dem Quellcode starten (Godot 4.8)
-1. Lade **Godot 4.8 (Standard-Version)** von [godotengine.org](https://godotengine.org) herunter.
-2. Importiere `app/project.godot` in Godot und starte mit **F5**.
-3. Automatisierte Tests ausführen:
-   ```bash
-   godot --headless --path app --script res://tests/run_tests.gd
-   ```
+```bash
+godot --headless --path app --script res://tests/run_tests.gd
+```
 
 ---
 
 ## Lizenz
 
 Dieses Projekt steht unter der **MIT-Lizenz** – siehe [LICENSE](LICENSE).  
-Alle 42 eingebundenen Schriften stehen unter der **SIL Open Font License 1.1** bzw. **Apache License 2.0** – siehe [FONTS_LICENSES.txt](FONTS_LICENSES.txt).  
-Erstellt mit der **Godot Engine** ([godotengine.org/license](https://godotengine.org/license), MIT-Lizenz). Alle mit diesem Maker erstellten eigenen Adventures gehören allein ihren jeweiligen Urhebern und können frei geteilt oder verkauft werden (sofern keine fremden Urheber- oder Markenrechte verletzt werden).
+Alle 42 eingebundenen Schriften stehen unter der **SIL Open Font License 1.1** bzw. **Apache License 2.0** – siehe [FONTS_LICENSES.txt](FONTS_LICENSES.txt).

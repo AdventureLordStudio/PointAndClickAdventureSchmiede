@@ -22,8 +22,9 @@ const MAX_UNDO_STEPS := 60
 @onready var next_room_btn: Button = %NextRoomBtn
 @onready var add_room_btn: Button = %AddRoomBtn
 @onready var delete_current_room_btn: Button = %DeleteCurrentRoomBtn
-@onready var test_mode_option: OptionButton = %TestModeOption
-@onready var run_test_btn: Button = %RunTestBtn
+@onready var test_with_prolog_btn: Button = %TestWithPrologBtn
+@onready var test_without_prolog_btn: Button = %TestWithoutPrologBtn
+@onready var test_epilog_only_btn: Button = %TestEpilogOnlyBtn
 
 @onready var pop_paint_btn: Button = %PopPaintBtn
 @onready var pop_prolog_btn: Button = %PopPrologBtn
@@ -72,12 +73,17 @@ const MAX_UNDO_STEPS := 60
 @onready var obj_blocks_below_check: CheckBox = %ObjBlocksBelowCheck
 @onready var obj_state_option: OptionButton = %ObjStateOption
 @onready var obj_load_image_btn: Button = %ObjLoadImageBtn
+@onready var obj_cutscene_option: OptionButton = %ObjCutsceneOption
+@onready var obj_test_cutscene_btn: Button = %ObjTestCutsceneBtn
+@onready var obj_puzzle_profile_option: OptionButton = %ObjPuzzleProfileOption
 @onready var obj_delete_field_btn: Button = %ObjDeleteFieldBtn
 
 @onready var exit_section: VBoxContainer = %ExitSection
 @onready var exit_template_option: OptionButton = %ExitTemplateOption
 @onready var exit_name_edit: LineEdit = %ExitNameEdit
 @onready var exit_target_room_option: OptionButton = %ExitTargetRoomOption
+@onready var exit_cutscene_option: OptionButton = %ExitCutsceneOption
+@onready var exit_test_cutscene_btn: Button = %ExitTestCutsceneBtn
 @onready var exit_cursor_lbl: Label = %ExitCursorLbl
 @onready var exit_delete_field_btn: Button = %ExitDeleteFieldBtn
 
@@ -89,6 +95,11 @@ const MAX_UNDO_STEPS := 60
 @onready var npc_section: VBoxContainer = %NpcSection
 @onready var npc_name_edit: LineEdit = %NpcNameEdit
 @onready var npc_char_option: OptionButton = %NpcCharOption
+@onready var npc_font_option: OptionButton = %NpcFontOption
+@onready var npc_font_size_spin: SpinBox = %NpcFontSizeSpin
+@onready var npc_text_color_btn: ColorPickerButton = %NpcTextColorBtn
+@onready var npc_outline_color_btn: ColorPickerButton = %NpcOutlineColorBtn
+@onready var npc_outline_size_spin: SpinBox = %NpcOutlineSizeSpin
 @onready var npc_cond_mode_option: OptionButton = %NpcCondModeOption
 @onready var npc_cond_flag_edit: LineEdit = %NpcCondFlagEdit
 @onready var npc_draw_bounds_btn: Button = %NpcDrawBoundsBtn
@@ -116,7 +127,7 @@ var _popup_windows: Dictionary = {} # key -> Window
 
 func _ready() -> void:
 	AppTheme.style_primary_button(save_project_btn)
-	AppTheme.style_primary_button(run_test_btn)
+	AppTheme.style_primary_button(test_without_prolog_btn)
 
 	_populate_static_options()
 	_build_exit_template_buttons()
@@ -128,11 +139,6 @@ func _ready() -> void:
 
 
 func _populate_static_options() -> void:
-	test_mode_option.clear()
-	test_mode_option.add_item("Mit Prolog testen", 0)
-	test_mode_option.add_item("Ohne Prolog testen", 1)
-	test_mode_option.add_item("Nur Epilog testen", 2)
-	test_mode_option.select(1)
 
 	obj_depth_option.clear()
 	for opt in RoomDocument.LAYER_DEPTH_OPTIONS:
@@ -201,17 +207,19 @@ func _connect_signals() -> void:
 	delete_current_room_btn.pressed.connect(_on_request_delete_current_room)
 	confirm_room_delete_dialog.confirmed.connect(_on_confirm_delete_current_room)
 	confirm_clear_walk_dialog.confirmed.connect(_on_confirm_clear_walk)
-	run_test_btn.pressed.connect(_on_run_test_pressed)
+	test_with_prolog_btn.pressed.connect(func() -> void: _run_test_mode("with_prolog"))
+	test_without_prolog_btn.pressed.connect(func() -> void: _run_test_mode("without_prolog"))
+	test_epilog_only_btn.pressed.connect(func() -> void: _run_test_mode("epilog_only"))
 
 	pop_paint_btn.pressed.connect(func() -> void: open_popup("paint", "Grafik-Editor", "res://src/editors/paint/paint_editor_panel.tscn", Vector2i(1240, 800)))
-	pop_prolog_btn.pressed.connect(func() -> void: open_popup("prolog", "Prolog bearbeiten", "res://src/editors/chapter/chapter_editor_panel.tscn", Vector2i(1080, 720)))
-	pop_cutscenes_btn.pressed.connect(func() -> void: open_popup("cutscenes", "Zwischensequenzen", "res://src/editors/cutscene/cutscene_editor_panel.tscn", Vector2i(1120, 740)))
-	pop_epilog_btn.pressed.connect(func() -> void: open_popup("epilog", "Epilog bearbeiten", "res://src/editors/chapter/chapter_editor_panel.tscn", Vector2i(1080, 720)))
-	pop_start_menu_btn.pressed.connect(func() -> void: open_popup("start_menu", "Startmenü & Spieleinstellungen", "res://src/ui/project_overview_panel.tscn", Vector2i(1000, 700)))
+	pop_prolog_btn.pressed.connect(func() -> void: _open_story_popup("prolog", "Prolog bearbeiten"))
+	pop_cutscenes_btn.pressed.connect(func() -> void: _open_story_popup("cutscene", "Zwischensequenzen"))
+	pop_epilog_btn.pressed.connect(func() -> void: _open_story_popup("epilog", "Epilog bearbeiten"))
+	pop_start_menu_btn.pressed.connect(func() -> void: open_popup("start_menu", "Startmenü (nur für den Player)", "res://src/editors/startmenu/start_menu_editor_panel.tscn", Vector2i(1040, 760)))
 	pop_fonts_btn.pressed.connect(func() -> void: open_popup("fonts", "Schriften (Editor & Spiel)", "res://src/editors/ui_style/ui_style_editor_panel.tscn", Vector2i(1180, 780)))
-	pop_inv_styles_btn.pressed.connect(func() -> void: open_popup("ui_style", "Inventar-Stile & Mauszeiger", "res://src/editors/ui_style/ui_style_editor_panel.tscn", Vector2i(1180, 780)))
-	pop_audio_btn.pressed.connect(func() -> void: open_popup("audio", "Audio & Stimmen", "res://src/editors/audio/audio_editor_panel.tscn", Vector2i(1120, 740)))
-	pop_puzzles_btn.pressed.connect(func() -> void: open_popup("puzzles", "Rätsel-Profile", "res://src/editors/puzzle/puzzle_editor_panel.tscn", Vector2i(1120, 740)))
+	pop_inv_styles_btn.pressed.connect(func() -> void: open_popup("ui_style", "Inventar-Stile & Schablonen", "res://src/editors/ui_style/ui_style_editor_panel.tscn", Vector2i(1180, 780)))
+	pop_audio_btn.pressed.connect(func() -> void: open_popup("audio", "Audio-Browser & Stimmen", "res://src/editors/audio/audio_browser_panel.tscn", Vector2i(1120, 740)))
+	pop_puzzles_btn.pressed.connect(func() -> void: open_popup("puzzles", "Rätsel-Profile", "res://src/editors/puzzle/puzzle_profile_panel.tscn", Vector2i(1120, 760)))
 	pop_items_btn.pressed.connect(func() -> void: open_popup("items", "Gegenstände & Inventar", "res://src/editors/item/item_editor_panel.tscn", Vector2i(1120, 740)))
 	pop_characters_btn.pressed.connect(func() -> void: open_popup("characters", "Figuren & Animationen", "res://src/editors/character/character_editor_panel.tscn", Vector2i(1120, 740)))
 	pop_dialogs_btn.pressed.connect(func() -> void: open_popup("dialogs", "Dialoge", "res://src/editors/dialog/dialog_editor_panel.tscn", Vector2i(1120, 740)))
@@ -271,11 +279,16 @@ func _connect_signals() -> void:
 	obj_depth_option.item_selected.connect(func(_i: int) -> void: _on_obj_props_changed(""))
 	obj_blocks_below_check.toggled.connect(func(_v: bool) -> void: _on_obj_props_changed(""))
 	obj_state_option.item_selected.connect(func(_i: int) -> void: _on_obj_props_changed(""))
+	obj_cutscene_option.item_selected.connect(func(_i: int) -> void: _on_obj_props_changed(""))
+	obj_puzzle_profile_option.item_selected.connect(func(_i: int) -> void: _on_obj_props_changed(""))
+	obj_test_cutscene_btn.pressed.connect(_on_test_linked_object_cutscene)
 	obj_delete_field_btn.pressed.connect(delete_selected_element)
 
 	exit_template_option.item_selected.connect(_on_exit_template_changed)
 	exit_name_edit.text_changed.connect(func(_t: String) -> void: _on_exit_props_changed())
 	exit_target_room_option.item_selected.connect(func(_i: int) -> void: _on_exit_props_changed())
+	exit_cutscene_option.item_selected.connect(func(_i: int) -> void: _on_exit_props_changed())
+	exit_test_cutscene_btn.pressed.connect(_on_test_linked_exit_cutscene)
 	exit_delete_field_btn.pressed.connect(delete_selected_element)
 
 	start_x_spin.value_changed.connect(func(_v: float) -> void: _on_start_props_changed())
@@ -284,6 +297,11 @@ func _connect_signals() -> void:
 
 	npc_name_edit.text_changed.connect(func(_t: String) -> void: _on_npc_props_changed())
 	npc_char_option.item_selected.connect(func(_i: int) -> void: _on_npc_props_changed())
+	npc_font_option.item_selected.connect(func(_i: int) -> void: _on_npc_props_changed())
+	npc_font_size_spin.value_changed.connect(func(_v: float) -> void: _on_npc_props_changed())
+	npc_text_color_btn.color_changed.connect(func(_c: Color) -> void: _on_npc_props_changed())
+	npc_outline_color_btn.color_changed.connect(func(_c: Color) -> void: _on_npc_props_changed())
+	npc_outline_size_spin.value_changed.connect(func(_v: float) -> void: _on_npc_props_changed())
 	npc_cond_mode_option.item_selected.connect(func(_i: int) -> void: _on_npc_props_changed())
 	npc_cond_flag_edit.text_changed.connect(func(_t: String) -> void: _on_npc_props_changed())
 	npc_draw_bounds_btn.pressed.connect(func() -> void:
@@ -333,6 +351,9 @@ func _ensure_scratch_project_ready() -> void:
 		"audio_library": AudioCatalogSchema.create_default_project_audio_library(),
 		"voice_profiles": AudioCatalogSchema.create_default_project_voice_profiles(),
 		"ui_styles": UiStyleDocument.create_default_ui_styles(),
+		"startmenu": StartMenuDocument.create_default("Neues Adventure"),
+		"story_sequences": {"prologs": {}, "epilogs": {}, "named_cutscenes": {}},
+		"puzzle_profiles": {},
 	}
 	ProjectManager.is_project_open = true
 	ProjectManager.is_dirty = false
@@ -543,6 +564,9 @@ func _refresh_inspector() -> void:
 			obj_blocks_below_check.button_pressed = bool(obj.get("blocks_objects_below", false))
 			var ostate := str(obj.get("only_in_state", ""))
 			obj_state_option.select(1 if ostate == "A" else (2 if ostate == "B" else 0))
+			_fill_cutscene_option(obj_cutscene_option, str(obj.get("linked_cutscene_id", "")))
+			obj_test_cutscene_btn.disabled = str(obj.get("linked_cutscene_id", "")).strip_edges().is_empty()
+			_fill_puzzle_profile_option(obj_puzzle_profile_option, str(obj.get("linked_puzzle_profile_id", "")))
 			_syncing_ui = false
 			return
 
@@ -573,6 +597,8 @@ func _refresh_inspector() -> void:
 				if r_id == str(ex.get("target_room_id", "")):
 					sel_r = r_idx
 			exit_target_room_option.select(sel_r)
+			_fill_cutscene_option(exit_cutscene_option, str(ex.get("linked_cutscene_id", "")))
+			exit_test_cutscene_btn.disabled = str(ex.get("linked_cutscene_id", "")).strip_edges().is_empty()
 			_syncing_ui = false
 			return
 
@@ -610,6 +636,11 @@ func _refresh_inspector() -> void:
 				if str(ch["id"]) == str(npc.get("character_id", "")):
 					sel_c = idx_c
 			npc_char_option.select(sel_c)
+			_fill_font_option(npc_font_option, str(npc.get("dialog_font_id", "")))
+			npc_font_size_spin.value = float(npc.get("dialog_font_size", 18))
+			npc_text_color_btn.color = Color.html(str(npc.get("text_color", "#A7D8FF")))
+			npc_outline_color_btn.color = Color.html(str(npc.get("outline_color", "#000000")))
+			npc_outline_size_spin.value = float(npc.get("outline_size", 2))
 			var vc: Dictionary = npc.get("visible_condition", {})
 			var mode := str(vc.get("mode", "always"))
 			npc_cond_mode_option.select(1 if mode == "flag_true" else (2 if mode == "flag_false" else 0))
@@ -627,6 +658,57 @@ func _refresh_inspector() -> void:
 	room_bg_path_label.text = bg if not bg.is_empty() else "Noch kein Hintergrundbild für Zustand %s gewählt." % _active_state_key
 	room_state_b_check.button_pressed = bool(room.get("room_states", {}).get("B", {}).get("enabled", false))
 	_syncing_ui = false
+
+
+func _fill_cutscene_option(opt: OptionButton, selected_id: String) -> void:
+	opt.clear()
+	opt.add_item("(Keine Zwischensequenz)")
+	opt.set_item_metadata(0, "")
+	var sel := 0
+	var cuts := StorySequenceDocument.get_named_cutscenes(ProjectManager.current_bundle)
+	var keys := cuts.keys()
+	keys.sort()
+	for ck in keys:
+		var cid := str(ck)
+		var idx := opt.item_count
+		opt.add_item(str(cuts[cid].get("name", cid)))
+		opt.set_item_metadata(idx, cid)
+		if cid == selected_id:
+			sel = idx
+	opt.select(sel)
+
+
+func _fill_puzzle_profile_option(opt: OptionButton, selected_id: String) -> void:
+	opt.clear()
+	opt.add_item("(Kein Rätsel-Profil)")
+	opt.set_item_metadata(0, "")
+	var sel := 0
+	var profs := PuzzleProfileDocument.ensure_profiles(ProjectManager.current_bundle)
+	var keys := profs.keys()
+	keys.sort()
+	for pk in keys:
+		var pid := str(pk)
+		var idx := opt.item_count
+		opt.add_item(str(profs[pid].get("name", pid)))
+		opt.set_item_metadata(idx, pid)
+		if pid == selected_id:
+			sel = idx
+	opt.select(sel)
+
+
+func _fill_font_option(opt: OptionButton, selected_id: String) -> void:
+	opt.clear()
+	opt.add_item("(Globale Dialog-Standardschrift)")
+	opt.set_item_metadata(0, "")
+	var sel := 0
+	for f in FontManager.get_all_fonts(ProjectManager.current_bundle):
+		var fid := str(f.get("id", ""))
+		var idx := opt.item_count
+		opt.add_item(str(f.get("name", f.get("label", fid))))
+		opt.set_item_metadata(idx, fid)
+		if fid == selected_id:
+			sel = idx
+	opt.select(sel)
 
 
 func _on_viewport_room_modified() -> void:
@@ -662,8 +744,35 @@ func _on_obj_props_changed(_unused: String) -> void:
 	RoomDocument.set_object_blocks_below(r, room_viewport.selected_id, obj_blocks_below_check.button_pressed)
 	var state_vals := ["", "A", "B"]
 	obj["only_in_state"] = state_vals[clampi(obj_state_option.selected, 0, 2)]
+	var lcid := str(obj_cutscene_option.get_item_metadata(obj_cutscene_option.selected)) if obj_cutscene_option.selected >= 0 else ""
+	obj["linked_cutscene_id"] = lcid
+	obj_test_cutscene_btn.disabled = lcid.is_empty()
+	if obj_puzzle_profile_option.selected >= 0:
+		obj["linked_puzzle_profile_id"] = str(obj_puzzle_profile_option.get_item_metadata(obj_puzzle_profile_option.selected))
 	ProjectManager.mark_dirty()
 	room_viewport.queue_redraw()
+
+
+func _on_test_linked_object_cutscene() -> void:
+	var r := _get_active_room()
+	var obj := RoomDocument.find_object(r, room_viewport.selected_id)
+	var lcid := str(obj.get("linked_cutscene_id", "")).strip_edges()
+	var seq := StorySequenceDocument.find_named_cutscene(ProjectManager.current_bundle, lcid)
+	if seq.is_empty():
+		_set_status("Bitte wähle zuerst eine gespeicherte Zwischensequenz aus.")
+		return
+	_run_single_sequence_test(seq)
+
+
+func _on_test_linked_exit_cutscene() -> void:
+	var r := _get_active_room()
+	var ex := RoomDocument.find_exit(r, room_viewport.selected_id)
+	var lcid := str(ex.get("linked_cutscene_id", "")).strip_edges()
+	var seq := StorySequenceDocument.find_named_cutscene(ProjectManager.current_bundle, lcid)
+	if seq.is_empty():
+		_set_status("Bitte wähle zuerst eine gespeicherte Zwischensequenz aus.")
+		return
+	_run_single_sequence_test(seq)
 
 
 func _on_exit_template_changed(idx: int) -> void:
@@ -694,6 +803,9 @@ func _on_exit_props_changed() -> void:
 	ex["name"] = exit_name_edit.text
 	if exit_target_room_option.selected >= 0:
 		ex["target_room_id"] = str(exit_target_room_option.get_item_metadata(exit_target_room_option.selected))
+	var lcid := str(exit_cutscene_option.get_item_metadata(exit_cutscene_option.selected)) if exit_cutscene_option.selected >= 0 else ""
+	ex["linked_cutscene_id"] = lcid
+	exit_test_cutscene_btn.disabled = lcid.is_empty()
 	ProjectManager.mark_dirty()
 	room_viewport.queue_redraw()
 
@@ -720,6 +832,12 @@ func _on_npc_props_changed() -> void:
 	npc["name"] = npc_name_edit.text
 	if npc_char_option.selected >= 0:
 		npc["character_id"] = str(npc_char_option.get_item_metadata(npc_char_option.selected))
+	if npc_font_option.selected >= 0:
+		npc["dialog_font_id"] = str(npc_font_option.get_item_metadata(npc_font_option.selected))
+	npc["dialog_font_size"] = int(npc_font_size_spin.value)
+	npc["text_color"] = "#" + npc_text_color_btn.color.to_html(false).to_upper()
+	npc["outline_color"] = "#" + npc_outline_color_btn.color.to_html(false).to_upper()
+	npc["outline_size"] = int(npc_outline_size_spin.value)
 	var modes := ["always", "flag_true", "flag_false"]
 	var m: String = modes[clampi(npc_cond_mode_option.selected, 0, 2)]
 	npc["visible_condition"] = {"mode": m, "flag_name": npc_cond_flag_edit.text.strip_edges()}
@@ -861,15 +979,48 @@ func _on_image_import_selected(file_path: String) -> void:
 	_refresh_inspector()
 
 
-func _on_run_test_pressed() -> void:
-	var mode_idx := test_mode_option.selected
-	var win := open_popup("testing", "Adventure testen", "res://src/editors/testing/test_mode_panel.tscn", Vector2i(1240, 820))
-	if win == null:
+func _open_story_popup(seq_kind: String, title_text: String) -> void:
+	var win := open_popup("story_" + seq_kind, title_text, "res://src/editors/story/story_sequence_editor_panel.tscn", Vector2i(1120, 760))
+	if win == null or win.get_child_count() == 0:
 		return
 	var panel := win.get_child(0)
-	if panel != null and panel.has_method("launch_quick_test_mode"):
-		var mode_str := "with_prolog" if mode_idx == 0 else ("epilog_only" if mode_idx == 2 else "without_prolog")
+	if panel.has_method("setup_mode"):
+		panel.setup_mode(seq_kind, _active_chapter_id)
+	if panel.has_signal("test_sequence_requested") and not panel.test_sequence_requested.is_connected(_run_single_sequence_test):
+		panel.test_sequence_requested.connect(_run_single_sequence_test)
+
+
+func _run_test_mode(mode_str: String) -> void:
+	var title_map := {
+		"with_prolog": "Adventure testen – Mit Prolog",
+		"without_prolog": "Adventure testen – Ohne Prolog",
+		"epilog_only": "Adventure testen – Nur Epilog",
+	}
+	var win := open_popup("testing", str(title_map.get(mode_str, "Adventure testen")), "res://src/editors/testing/test_mode_panel.tscn", Vector2i(1240, 820))
+	if win == null or win.get_child_count() == 0:
+		return
+	var panel := win.get_child(0)
+	if panel.has_signal("epilog_test_closed") and not panel.epilog_test_closed.is_connected(_on_epilog_test_finished):
+		panel.epilog_test_closed.connect(_on_epilog_test_finished)
+	if panel.has_method("launch_quick_test_mode"):
 		panel.launch_quick_test_mode(_active_chapter_id, _active_room_id, mode_str)
+
+
+func _run_single_sequence_test(seq_data: Dictionary) -> void:
+	var title_txt := "Zwischensequenz testen – %s" % str(seq_data.get("name", "Sequenz"))
+	var win := open_popup("testing", title_txt, "res://src/editors/testing/test_mode_panel.tscn", Vector2i(1240, 820))
+	if win == null or win.get_child_count() == 0:
+		return
+	var panel := win.get_child(0)
+	if panel.has_method("launch_single_cutscene"):
+		panel.launch_single_cutscene(seq_data, _active_chapter_id, _active_room_id)
+
+
+func _on_epilog_test_finished() -> void:
+	## Nach "Nur Epilog testen" sauber zurück in den Editor kehren!
+	if _popup_windows.has("testing") and is_instance_valid(_popup_windows["testing"]):
+		(_popup_windows["testing"] as Window).hide()
+	_set_status("Epilog-Test abgeschlossen – willkommen zurück im Editor!")
 
 
 func open_popup(key: String, title_text: String, scene_path: String, win_size: Vector2i) -> Window:

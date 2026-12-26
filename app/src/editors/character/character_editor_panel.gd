@@ -21,6 +21,10 @@ extends Control
 @onready var char_name_input: LineEdit = %CharNameInput
 @onready var playable_check: CheckBox = %PlayableCheck
 @onready var text_color_picker: ColorPickerButton = %TextColorPicker
+@onready var char_dialog_font_option: OptionButton = %CharDialogFontOption
+@onready var char_dialog_font_size_spin: SpinBox = %CharDialogFontSizeSpin
+@onready var char_outline_color_picker: ColorPickerButton = %CharOutlineColorPicker
+@onready var char_outline_size_spin: SpinBox = %CharOutlineSizeSpin
 @onready var voice_profile_option: OptionButton = %VoiceProfileOption
 @onready var default_facing_option: OptionButton = %DefaultFacingOption
 @onready var walk_speed_spin: SpinBox = %WalkSpeedSpin
@@ -57,6 +61,10 @@ func _ready() -> void:
 	char_name_input.text_changed.connect(func(_t: String) -> void: _apply_char_props())
 	playable_check.toggled.connect(func(_v: bool) -> void: _apply_char_props())
 	text_color_picker.color_changed.connect(func(_c: Color) -> void: _apply_char_props())
+	char_dialog_font_option.item_selected.connect(func(_i: int) -> void: _apply_char_props())
+	char_dialog_font_size_spin.value_changed.connect(func(_v: float) -> void: _apply_char_props())
+	char_outline_color_picker.color_changed.connect(func(_c: Color) -> void: _apply_char_props())
+	char_outline_size_spin.value_changed.connect(func(_v: float) -> void: _apply_char_props())
 	voice_profile_option.item_selected.connect(func(_i: int) -> void: _apply_char_props())
 	default_facing_option.item_selected.connect(func(_i: int) -> void: _apply_char_props())
 	walk_speed_spin.value_changed.connect(func(_v: float) -> void: _apply_char_props())
@@ -70,6 +78,7 @@ func refresh_from_project() -> void:
 	if not ProjectManager.is_project_open:
 		return
 	_refresh_voice_profiles()
+	_refresh_font_dropdown()
 	var chars := CharacterDocument.get_characters(ProjectManager.current_bundle)
 	if chars.is_empty():
 		var created := CharacterDocument.create_character_in_bundle(ProjectManager.current_bundle, "Hauptfigur", true, "#FFE066", "voice_female_neutral")
@@ -79,6 +88,16 @@ func refresh_from_project() -> void:
 
 	_rebuild_character_list()
 	_load_selected_character()
+
+
+func _refresh_font_dropdown() -> void:
+	char_dialog_font_option.clear()
+	char_dialog_font_option.add_item("(Globale Dialog-Standardschrift)")
+	char_dialog_font_option.set_item_metadata(0, "")
+	for f in FontManager.get_all_fonts(ProjectManager.current_bundle):
+		var idx := char_dialog_font_option.item_count
+		char_dialog_font_option.add_item(str(f.get("name", f.get("label", f.get("id", "")))))
+		char_dialog_font_option.set_item_metadata(idx, str(f.get("id", "")))
 
 
 func _populate_static_dropdowns() -> void:
@@ -129,6 +148,15 @@ func _load_selected_character() -> void:
 	char_name_input.text = str(ch.get("name", ""))
 	playable_check.button_pressed = bool(ch.get("is_playable", false))
 	text_color_picker.color = Color(str(ch.get("text_color", "#FFE066")))
+	var cfid := str(ch.get("dialog_font_id", ""))
+	char_dialog_font_option.select(0)
+	for i in range(char_dialog_font_option.item_count):
+		if str(char_dialog_font_option.get_item_metadata(i)) == cfid:
+			char_dialog_font_option.select(i)
+			break
+	char_dialog_font_size_spin.value = float(ch.get("dialog_font_size", 18))
+	char_outline_color_picker.color = Color.html(str(ch.get("outline_color", "#000000")))
+	char_outline_size_spin.value = float(ch.get("outline_size", 2))
 	walk_speed_spin.value = float(ch.get("walk_speed", 220.0))
 	char_scale_spin.value = float(ch.get("scale", 1.0))
 
@@ -386,6 +414,11 @@ func _apply_char_props() -> void:
 		ch["name"] = new_name
 	ch["is_playable"] = playable_check.button_pressed
 	ch["text_color"] = "#" + text_color_picker.color.to_html(false)
+	if char_dialog_font_option.selected >= 0:
+		ch["dialog_font_id"] = str(char_dialog_font_option.get_item_metadata(char_dialog_font_option.selected))
+	ch["dialog_font_size"] = int(char_dialog_font_size_spin.value)
+	ch["outline_color"] = "#" + char_outline_color_picker.color.to_html(false)
+	ch["outline_size"] = int(char_outline_size_spin.value)
 	ch["walk_speed"] = walk_speed_spin.value
 	ch["scale"] = char_scale_spin.value
 	if voice_profile_option.selected >= 0 and voice_profile_option.selected < _voice_profiles.size():

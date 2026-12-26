@@ -1,0 +1,189 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/editors/puzzle/puzzle_profile_panel.gd" id="1_pp"]
+
+[node name="PuzzleProfilePanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_pp")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="RootVBox" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TopRow" type="HBoxContainer" parent="Margin/RootVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Heading" type="Label" parent="Margin/RootVBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Speicherbare Rätsel-Profile (<projekt>/profiles/*.json)"
+
+[node name="PpUndoBtn" type="Button" parent="Margin/RootVBox/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "↶ Rückgängig"
+
+[node name="PpRedoBtn" type="Button" parent="Margin/RootVBox/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "↷ Wiederherstellen"
+
+[node name="Split" type="HSplitContainer" parent="Margin/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="LeftVBox" type="VBoxContainer" parent="Margin/RootVBox/Split"]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AddSeqPresetBtn" type="Button" parent="Margin/RootVBox/Split/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Reihenfolge (15-Schritte 2-Säulen Vorlage)"
+
+[node name="AddSlotPresetBtn" type="Button" parent="Margin/RootVBox/Split/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Slot-Einsetzen (7 Kristalle Vorlage)"
+
+[node name="ProfileList" type="ItemList" parent="Margin/RootVBox/Split/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="DelProfileBtn" type="Button" parent="Margin/RootVBox/Split/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Gewähltes Profil löschen"
+
+[node name="RightScroll" type="ScrollContainer" parent="Margin/RootVBox/Split"]
+layout_mode = 2
+size_flags_horizontal = 3
+horizontal_scroll_mode = 0
+
+[node name="DetailCard" type="PanelContainer" parent="Margin/RootVBox/Split/RightScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DetailVBox" type="VBoxContainer" parent="Margin/RootVBox/Split/RightScroll/DetailCard"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="NameEdit" type="LineEdit" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Profil-Name …"
+
+[node name="TypeLabel" type="Label" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Typ: Reihenfolge"
+
+[node name="SeqBox" type="VBoxContainer" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StepsLbl" type="Label" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox/SeqBox"]
+layout_mode = 2
+text = "Schrittfolge (kommagetrennt, z. B. L,L,L,R,R,L,R,R,R,R,L,L,L,R,R):"
+autowrap_mode = 3
+
+[node name="StepsEdit" type="LineEdit" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox/SeqBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="NotesLbl" type="Label" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox/SeqBox"]
+layout_mode = 2
+text = "Benötigte Notiz-Schalter (kommagetrennt):"
+
+[node name="NotesEdit" type="LineEdit" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox/SeqBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="LimitSpin" type="SpinBox" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox/SeqBox"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 1.0
+max_value = 20.0
+value = 2.0
+prefix = "Fehlversuch-Limit: "
+
+[node name="LockedTextEdit" type="LineEdit" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox/SeqBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Sperrtext bei zu vielen Fehlversuchen …"
+
+[node name="UnlockedTextEdit" type="LineEdit" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox/SeqBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Entsperrtext nach Lesen aller Notizen …"
+
+[node name="SlotBox" type="VBoxContainer" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CheckOrderCheck" type="CheckBox" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox/SlotBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Feste Einsetz-Reihenfolge prüfen"
+
+[node name="WrongSizeEdit" type="LineEdit" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox/SlotBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Text bei falscher Größe …"
+
+[node name="WrongSlotEdit" type="LineEdit" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox/SlotBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Text bei falschem Sockel …"
+
+[node name="SlotsSummaryLabel" type="Label" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox/SlotBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Sockel-Übersicht:"
+autowrap_mode = 3
+
+[node name="SolvedTextEdit" type="LineEdit" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Text bei Lösung des Rätsels …"
+
+[node name="SolvedFlagEdit" type="LineEdit" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Ereignis-Schalter bei Lösung (z. B. tor_offen)"
+
+[node name="UnlockExitEdit" type="LineEdit" parent="Margin/RootVBox/Split/RightScroll/DetailCard/DetailVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Optional: Ausgangs-ID freischalten …"
+
+[node name="InfoLabel" type="Label" parent="Margin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Tipp: Jedes gespeicherte Profil kannst du in der Hauptansicht per Dropdown auf jedes Grauschleier-Feld legen."
+autowrap_mode = 3

@@ -37,6 +37,7 @@ func _run_all() -> void:
 	TestUpdate14FontsPlayerPortable.run(Callable(self, "_assert"), tmp_base, root)
 	TestUpdate15GameplayUiPolish.run(Callable(self, "_assert"), tmp_base, root.get_node("ActionLockManager"), root)
 	TestV20SingleWindowAndTools.run(Callable(self, "_assert"), tmp_base, root.get_node("ActionLockManager"), root)
+	TestV20Part2PopupsAndPlayer.run(Callable(self, "_assert"), tmp_base, root.get_node("ActionLockManager"), root)
 
 	_cleanup_dir(tmp_base)
 

@@ -52,6 +52,8 @@ extends Control
 @onready var trigger_epilog_btn: Button = %TriggerEpilogButton
 @onready var log_label: RichTextLabel = %EventLogLabel
 
+signal epilog_test_closed()
+
 var session: AdventureSession = AdventureSession.new()
 var _active_verb: String = "walk"
 var _selected_inventory_item_id: String = ""
@@ -86,7 +88,7 @@ func _ready() -> void:
 	verb_close_btn.pressed.connect(func() -> void: _set_verb("close"))
 	verb_talk_btn.pressed.connect(func() -> void: _set_verb("talk"))
 	next_dialog_btn.pressed.connect(func() -> void:
-		session.advance_dialog()
+		session.advance_active_dialog_or_sequence()
 		_refresh_live_ui()
 	)
 	trigger_epilog_btn.pressed.connect(func() -> void:
@@ -106,6 +108,7 @@ func _ready() -> void:
 	stage_view.stage_clicked.connect(_on_stage_clicked)
 
 	session.state_changed.connect(_refresh_live_ui)
+	session.epilog_test_finished.connect(func() -> void: epilog_test_closed.emit())
 	session.snapshot_created.connect(func(_info: Dictionary) -> void: _refresh_snapshots_and_slots())
 	session.log_event.connect(func(_msg: String) -> void: _refresh_log())
 
@@ -167,20 +170,19 @@ func _apply_active_ui_style(bundle: Dictionary) -> void:
 	inv_frame_panel.theme = bar_theme
 
 	var vl: Dictionary = st.get("verb_labels", {})
-	var show_oc := bool(st.get("enable_open_close_verbs", true))
 	verb_walk_btn.text = str(vl.get("walk", "Gehe"))
 	verb_take_btn.text = str(vl.get("take", "Nimm"))
-	verb_use_btn.text = str(vl.get("use", "Benütze"))
+	verb_use_btn.text = str(vl.get("use", "Benutzen"))
 	verb_open_btn.text = str(vl.get("open", "Öffne"))
 	verb_close_btn.text = str(vl.get("close", "Schließe"))
 	verb_talk_btn.text = str(vl.get("talk", "Rede"))
 	verb_look_btn.text = str(vl.get("look", "Schaue"))
-	verb_open_btn.visible = show_oc
-	verb_close_btn.visible = show_oc
-	action_grid.columns = 4 if show_oc else 3
-	action_bar_panel.custom_minimum_size = Vector2(360 if show_oc else 290, 0)
-	if not show_oc and (_active_verb == "open" or _active_verb == "close"):
-		_set_verb("walk")
+	next_dialog_btn.text = "Weiter"
+	# Genau 8 feste Aktions-Buttons (Gehe, Nimm, Benutzen, Öffne, Rede, Schaue, Schließe, Weiter)
+	verb_open_btn.visible = true
+	verb_close_btn.visible = true
+	action_grid.columns = 4
+	action_bar_panel.custom_minimum_size = Vector2(360, 0)
 
 	var action_sb := StyleBoxFlat.new()
 	action_sb.bg_color = Color.html(str(st.get("action_bar_bg_color", "#DCDCDC")))
@@ -408,8 +410,33 @@ func launch_quick_test_mode(chap_id: String, room_id: String, mode: String = "wi
 		_refresh_live_ui()
 
 
+func launch_single_cutscene(seq_data: Dictionary, chap_id: String = "", room_id: String = "") -> Dictionary:
+	## Spielt exakt eine einzelne Zwischensequenz (oder Prolog/Epilog) sofort ab –
+	## mit gesperrten 7 Aktions-Buttons und aktivem "Weiter"-Button!
+	if not ProjectManager.is_project_open:
+		return {"ok": false, "error": "Kein Projekt geöffnet."}
+	refresh_from_project()
+	var opts := {
+		"chapter_id": chap_id,
+		"room_id": room_id,
+		"skip_prolog": true,
+		"skip_epilog": true,
+		"auto_save_on_room_change": false,
+		"auto_save_on_major_event": false,
+	}
+	var start_res := session.start_test_session(ProjectManager.current_bundle, opts, ActionLockManager)
+	if not start_res["ok"]:
+		return start_res
+	var seq_res := session.start_story_sequence(seq_data, "cutscene")
+	_apply_active_ui_style(ProjectManager.current_bundle)
+	_refresh_live_ui()
+	return seq_res
+
+
 func _on_stage_clicked(logical_pos: Vector2, hit_target_id: String, hit_kind: String) -> void:
 	if not session.is_active:
+		return
+	if session.is_action_bar_locked():
 		return
 	if hit_target_id.is_empty():
 		session.click_walk_to(logical_pos)
@@ -472,9 +499,10 @@ func _refresh_snapshots_and_slots() -> void:
 
 
 func _refresh_live_ui() -> void:
-	var locked := ActionLockManager.is_locked()
+	var locked := session.is_action_bar_locked()
 	if locked:
-		lock_status_label.text = "🔒 Aktionsleiste gesperrt (%s)" % ActionLockManager.get_active_reason()
+		var reason := ActionLockManager.get_active_reason() if ActionLockManager.is_locked() else "Dialog/Sequenz"
+		lock_status_label.text = "🔒 7 Aktionen gesperrt – nur „Weiter“ aktiv (%s)" % reason
 		lock_status_label.add_theme_color_override("font_color", AppTheme.COLOR_ACCENT)
 	else:
 		lock_status_label.text = "🔓 Steuerung frei"
@@ -483,7 +511,7 @@ func _refresh_live_ui() -> void:
 	for b in [verb_walk_btn, verb_look_btn, verb_take_btn, verb_use_btn, verb_open_btn, verb_close_btn, verb_talk_btn]:
 		(b as Button).disabled = (not session.is_active) or locked
 
-	next_dialog_btn.disabled = not session.dialog_runner.is_active
+	next_dialog_btn.disabled = not session.can_advance_weiter()
 	trigger_epilog_btn.disabled = (not session.is_active) or (session.phase != "gameplay") or locked
 	quick_save_btn.disabled = not session.is_active
 
