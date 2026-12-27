@@ -526,6 +526,8 @@ const LAYER_DEPTH_OPTIONS := [
 	{"id": "front", "label": "Vorne (verdeckt Figur / Dahinter)", "z_index": 30},
 ]
 
+const ROOM_STATE_KEYS := ["A", "B", "C", "D"]
+
 
 static func get_exit_template(template_id: String) -> Dictionary:
 	for t in EXIT_TEMPLATES:
@@ -534,11 +536,19 @@ static func get_exit_template(template_id: String) -> Dictionary:
 	return EXIT_TEMPLATES[0]
 
 
+static func normalize_state_key(state_key: String) -> String:
+	var k := state_key.strip_edges().to_upper()
+	return k if ROOM_STATE_KEYS.has(k) else "A"
+
+
 static func ensure_v2_room_fields(room: Dictionary) -> void:
 	if not room.has("exits") or typeof(room["exits"]) != TYPE_ARRAY:
 		room["exits"] = []
 	if not room.has("npcs") or typeof(room["npcs"]) != TYPE_ARRAY:
 		room["npcs"] = []
+	if not room.has("max_object_layers"):
+		room["max_object_layers"] = 5
+	room["max_object_layers"] = clampi(int(room.get("max_object_layers", 5)), 3, 10)
 	if not room.has("player_start") or typeof(room["player_start"]) != TYPE_DICTIONARY:
 		var sp: Array = room.get("spawn_points", {}).get("default", [512.0, 580.0])
 		var px := float(sp[0]) if sp.size() >= 2 else 512.0
@@ -549,14 +559,54 @@ static func ensure_v2_room_fields(room: Dictionary) -> void:
 	var rs: Dictionary = room["room_states"]
 	if not rs.has("A") or typeof(rs["A"]) != TYPE_DICTIONARY:
 		rs["A"] = {"label": "Zustand A (Standard)"}
-	if not rs.has("B") or typeof(rs["B"]) != TYPE_DICTIONARY:
-		rs["B"] = {
-			"enabled": false,
-			"label": "Zustand B (Verändert)",
-			"background_image": "",
-			"walkable_polygons": [],
-			"obstacle_polygons": [],
-		}
+	for sk in ["B", "C", "D"]:
+		if not rs.has(sk) or typeof(rs[sk]) != TYPE_DICTIONARY:
+			rs[sk] = {
+				"enabled": false,
+				"label": "Zustand %s (Alternativbild)" % sk,
+				"background_image": "",
+				"walkable_polygons": [],
+				"obstacle_polygons": [],
+			}
+
+
+static func get_max_object_layers(room: Dictionary) -> int:
+	ensure_v2_room_fields(room)
+	return clampi(int(room.get("max_object_layers", 5)), 3, 10)
+
+
+static func set_max_object_layers(room: Dictionary, count: int) -> void:
+	ensure_v2_room_fields(room)
+	room["max_object_layers"] = clampi(count, 3, 10)
+
+
+static func get_object_layer_level(obj: Dictionary, max_layers: int = 5) -> int:
+	var ml := clampi(max_layers, 3, 10)
+	if obj.has("layer_level"):
+		return clampi(int(obj.get("layer_level", 2)), 1, ml)
+	var depth := str(obj.get("layer_depth", "middle"))
+	if depth == "back":
+		return 1
+	if depth == "front":
+		return ml
+	return clampi(int(ceil(float(ml) * 0.5)), 1, ml)
+
+
+static func set_object_layer_level(room: Dictionary, obj_id: String, level: int) -> bool:
+	var obj := find_object(room, obj_id)
+	if obj.is_empty():
+		return false
+	var ml := get_max_object_layers(room)
+	var lvl := clampi(level, 1, ml)
+	obj["layer_level"] = lvl
+	obj["z_index"] = lvl * 10
+	if lvl <= 1:
+		obj["layer_depth"] = "back"
+	elif lvl >= ml:
+		obj["layer_depth"] = "front"
+	else:
+		obj["layer_depth"] = "middle"
+	return true
 
 
 static func get_player_start(room: Dictionary) -> Dictionary:
@@ -577,9 +627,12 @@ static func set_player_start(room: Dictionary, pos: Vector2, facing: String = ""
 
 static func add_gray_field(room: Dictionary, field_name: String, rect: Rect2, only_in_state: String = "") -> Dictionary:
 	var norm := rect.abs()
-	var obj := add_object(room, field_name if not field_name.strip_edges().is_empty() else "Objektfeld", "", norm.position, "gray_field", 10, 1.0, norm.size)
+	var ml := get_max_object_layers(room)
+	var mid_lvl := clampi(int(ceil(float(ml) * 0.5)), 1, ml)
+	var obj := add_object(room, field_name if not field_name.strip_edges().is_empty() else "Objekt-Feld", "", norm.position, "gray_field", mid_lvl * 10, 1.0, norm.size)
 	obj["hotspot_rect"] = [roundf(norm.position.x), roundf(norm.position.y), roundf(norm.size.x), roundf(norm.size.y)]
 	obj["layer_depth"] = "middle"
+	obj["layer_level"] = mid_lvl
 	obj["blocks_objects_below"] = false
 	obj["only_in_state"] = only_in_state
 	return obj
@@ -590,6 +643,13 @@ static func set_object_layer_depth(room: Dictionary, obj_id: String, depth_id: S
 	if obj.is_empty():
 		return false
 	obj["layer_depth"] = depth_id
+	var ml := get_max_object_layers(room)
+	if depth_id == "back":
+		obj["layer_level"] = 1
+	elif depth_id == "front":
+		obj["layer_level"] = ml
+	else:
+		obj["layer_level"] = clampi(int(ceil(float(ml) * 0.5)), 1, ml)
 	for opt in LAYER_DEPTH_OPTIONS:
 		if str(opt["id"]) == depth_id:
 			obj["z_index"] = int(opt["z_index"])
@@ -723,38 +783,42 @@ static func set_npc_movement_bounds(room: Dictionary, npc_id: String, rect: Rect
 	return true
 
 
-# --- Raum-Zustände A & B (wie If/Then: eigenes Bild, eigene Walkmap, eigene Aktionen) ---
+# --- Raum-Zustände A, B, C & D (eigenes Alternativbild, eigene Walkmap, eigene Aktionen) ---
 
 static func get_state_background(room: Dictionary, state_key: String = "A") -> String:
 	ensure_v2_room_fields(room)
-	if state_key == "B":
-		var sb: Dictionary = room["room_states"]["B"]
-		var b_img := str(sb.get("background_image", "")).strip_edges()
-		if not b_img.is_empty():
-			return b_img
+	var sk := normalize_state_key(state_key)
+	if sk != "A":
+		var st_dict: Dictionary = room["room_states"][sk]
+		var alt_img := str(st_dict.get("background_image", "")).strip_edges()
+		if not alt_img.is_empty():
+			return alt_img
 	return str(room.get("background_image", ""))
 
 
 static func set_state_background(room: Dictionary, state_key: String, rel_path: String) -> void:
 	ensure_v2_room_fields(room)
-	if state_key == "B":
-		room["room_states"]["B"]["background_image"] = rel_path
-		room["room_states"]["B"]["enabled"] = true
+	var sk := normalize_state_key(state_key)
+	if sk != "A":
+		room["room_states"][sk]["background_image"] = rel_path
+		room["room_states"][sk]["enabled"] = true
 	else:
 		room["background_image"] = rel_path
 
 
 static func get_state_polygon_container(room: Dictionary, state_key: String = "A") -> Dictionary:
 	ensure_v2_room_fields(room)
-	if state_key == "B":
-		return room["room_states"]["B"]
+	var sk := normalize_state_key(state_key)
+	if sk != "A":
+		return room["room_states"][sk]
 	return room
 
 
 static func get_state_walkable_polygons(room: Dictionary, state_key: String = "A") -> Array:
-	var c := get_state_polygon_container(room, state_key)
+	var sk := normalize_state_key(state_key)
+	var c := get_state_polygon_container(room, sk)
 	var list: Variant = c.get("walkable_polygons", [])
-	if state_key == "B" and (typeof(list) != TYPE_ARRAY or (list as Array).is_empty()):
+	if sk != "A" and (typeof(list) != TYPE_ARRAY or (list as Array).is_empty()):
 		return room.get("walkable_polygons", [])
 	return list if typeof(list) == TYPE_ARRAY else []
 
@@ -766,15 +830,17 @@ static func get_state_obstacle_polygons(room: Dictionary, state_key: String = "A
 
 
 static func add_state_walkable_polygon(room: Dictionary, state_key: String, points: PackedVector2Array, label: String = "Laufbereich") -> Dictionary:
-	var c := get_state_polygon_container(room, state_key)
-	if state_key == "B":
+	var sk := normalize_state_key(state_key)
+	var c := get_state_polygon_container(room, sk)
+	if sk != "A":
 		c["enabled"] = true
 	return _add_polygon_to_key(c, "walkable_polygons", points, label)
 
 
 static func add_state_obstacle_polygon(room: Dictionary, state_key: String, points: PackedVector2Array, label: String = "Sperr-Insel") -> Dictionary:
-	var c := get_state_polygon_container(room, state_key)
-	if state_key == "B":
+	var sk := normalize_state_key(state_key)
+	var c := get_state_polygon_container(room, sk)
+	if sk != "A":
 		c["enabled"] = true
 	return _add_polygon_to_key(c, "obstacle_polygons", points, label)
 
@@ -790,11 +856,51 @@ static func add_state_obstacle_rect(room: Dictionary, state_key: String, rect: R
 	return add_state_obstacle_polygon(room, state_key, pts, label)
 
 
+static func add_state_obstacle_circle(
+	room: Dictionary,
+	state_key: String,
+	center: Vector2,
+	radius: float,
+	segments: int = 16,
+	label: String = "Sperr-Insel (Kreis)"
+) -> Dictionary:
+	var r := maxf(8.0, radius)
+	var segs := clampi(segments, 8, 32)
+	var pts := PackedVector2Array()
+	for i in range(segs):
+		var a := (TAU * float(i)) / float(segs)
+		pts.append(Vector2(roundf(center.x + cos(a) * r), roundf(center.y + sin(a) * r)))
+	return add_state_obstacle_polygon(room, state_key, pts, label)
+
+
+static func translate_polygon(
+	container: Dictionary,
+	key: String,
+	poly_idx: int,
+	delta: Vector2,
+	bounds: Vector2 = Vector2(1024, 768)
+) -> bool:
+	var list: Variant = container.get(key, [])
+	if typeof(list) != TYPE_ARRAY or poly_idx < 0 or poly_idx >= (list as Array).size():
+		return false
+	var entry: Variant = list[poly_idx]
+	var raw_pts: Variant = entry.get("points", []) if typeof(entry) == TYPE_DICTIONARY else entry
+	if typeof(raw_pts) != TYPE_ARRAY or (raw_pts as Array).is_empty():
+		return false
+	for i in range((raw_pts as Array).size()):
+		var p: Variant = raw_pts[i]
+		if typeof(p) == TYPE_ARRAY and (p as Array).size() >= 2:
+			var nx := clampf(float(p[0]) + delta.x, 0.0, bounds.x)
+			var ny := clampf(float(p[1]) + delta.y, 0.0, bounds.y)
+			raw_pts[i] = [roundf(nx), roundf(ny)]
+	return true
+
+
 static func is_active_in_room_state(entry: Dictionary, state_key: String) -> bool:
 	var only := str(entry.get("only_in_state", "")).strip_edges().to_upper()
 	if only.is_empty():
 		return true
-	return only == state_key.to_upper()
+	return only == normalize_state_key(state_key)
 
 
 

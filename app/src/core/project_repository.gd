@@ -37,7 +37,7 @@ static func create_new_project(
 	)
 	var chapters := ProjectSchema.create_default_chapters("room_start")
 	var rooms: Dictionary = {
-		"room_start": ProjectSchema.create_default_room("room_start", "chap_01", "Startraum")
+		"room_start": ProjectSchema.create_default_room("room_start", "chap_01", "Raum 1")
 	}
 	var characters := ProjectSchema.create_default_characters(true)
 	var items := ProjectSchema.create_empty_collection("items")

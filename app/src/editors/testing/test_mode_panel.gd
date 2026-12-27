@@ -516,9 +516,13 @@ func _refresh_live_ui() -> void:
 	quick_save_btn.disabled = not session.is_active
 
 	if session.is_active:
-		var rname := str(session.get_current_room().get("name", session.save_data.get("current_room_id", "")))
-		phase_status_label.text = "Phase: %s | Kapitel: %s | Raum: %s" % [
-			session.phase, str(session.save_data.get("current_chapter_id", "")), rname
+		var cur_room := session.get_current_room()
+		var rname := str(cur_room.get("name", session.save_data.get("current_room_id", "")))
+		var rstate_key := session.get_active_room_state_key()
+		var bg_rel := RoomDocument.get_state_background(cur_room, rstate_key)
+		var bg_file := bg_rel.get_file() if not bg_rel.is_empty() else "(kein Bild)"
+		phase_status_label.text = "Phase: %s | Kapitel: %s | Raum: %s (Zustand %s) | Bild: %s" % [
+			session.phase, str(session.save_data.get("current_chapter_id", "")), rname, rstate_key, bg_file
 		]
 	else:
 		phase_status_label.text = "Testmodus inaktiv – starte links ein Kapitel oder lade einen Snapshot."

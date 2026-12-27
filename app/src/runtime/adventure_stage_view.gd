@@ -138,8 +138,8 @@ func _draw() -> void:
 	var active_variant := session.get_active_background_variant_id()
 	var active_rstate := session.get_active_room_state_key()
 	var bg_rel := RoomDocument.resolve_background_image(room, active_variant)
-	if active_variant == "default" and active_rstate == "B":
-		bg_rel = RoomDocument.get_state_background(room, "B")
+	if active_variant == "default" and active_rstate != "A":
+		bg_rel = RoomDocument.get_state_background(room, active_rstate)
 	var bg_tex := _load_tex(bg_rel)
 	if bg_tex != null:
 		draw_texture_rect(bg_tex, rect, false)

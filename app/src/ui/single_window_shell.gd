@@ -17,6 +17,7 @@ const MAX_UNDO_STEPS := 60
 @onready var global_redo_btn: Button = %GlobalRedoBtn
 @onready var chapter_option: OptionButton = %ChapterOption
 @onready var add_chapter_btn: Button = %AddChapterBtn
+@onready var remove_chapter_btn: Button = %RemoveChapterBtn
 @onready var prev_room_btn: Button = %PrevRoomBtn
 @onready var room_counter_label: Label = %RoomCounterLabel
 @onready var next_room_btn: Button = %NextRoomBtn
@@ -41,20 +42,28 @@ const MAX_UNDO_STEPS := 60
 @onready var mode_walk_green_btn: Button = %ModeWalkGreenBtn
 @onready var mode_obst_rect_btn: Button = %ModeObstRectBtn
 @onready var mode_obst_poly_btn: Button = %ModeObstPolyBtn
+@onready var mode_obst_circle_btn: Button = %ModeObstCircleBtn
 @onready var pop_last_vertex_btn: Button = %PopLastVertexBtn
 @onready var state_a_btn: Button = %StateABtn
 @onready var state_b_btn: Button = %StateBBtn
+@onready var state_c_btn: Button = %StateCBtn
+@onready var state_d_btn: Button = %StateDBtn
 @onready var load_bg_quick_btn: Button = %LoadBgQuickBtn
+@onready var batch_load_bg_btn: Button = %BatchLoadBgBtn
 @onready var exit_templates_bar: GridContainer = %ExitTemplatesBar
 
 @onready var room_viewport: RoomViewport = %RoomViewport
 @onready var inspector_title: Label = %InspectorTitle
 @onready var room_section: VBoxContainer = %RoomSection
 @onready var room_name_edit: LineEdit = %RoomNameEdit
+@onready var set_start_room_btn: Button = %SetStartRoomBtn
+@onready var start_room_badge_label: Label = %StartRoomBadgeLabel
 @onready var room_state_hint: Label = %RoomStateHint
 @onready var room_bg_btn: Button = %RoomBgBtn
 @onready var room_bg_path_label: Label = %RoomBgPathLabel
 @onready var room_state_b_check: CheckBox = %RoomStateBEnabledCheck
+@onready var max_chapters_spin: SpinBox = %MaxChaptersSpin
+@onready var max_obj_layers_spin: SpinBox = %MaxObjLayersSpin
 @onready var clear_walk_btn: Button = %ClearWalkBtn
 @onready var clear_obstacles_btn: Button = %ClearObstaclesBtn
 
@@ -98,12 +107,17 @@ const MAX_UNDO_STEPS := 60
 @onready var npc_delete_field_btn: Button = %NpcDeleteFieldBtn
 
 @onready var status_hint_label: Label = %StatusHintLabel
+@onready var project_info_label: Label = %ProjectInfoLabel
 @onready var coords_label: Label = %CoordsLabel
 @onready var new_project_dialog: Window = %NewProjectDialog
 @onready var open_project_dialog: FileDialog = %OpenProjectDialog
 @onready var import_image_dialog: FileDialog = %ImportImageDialog
+@onready var batch_import_bg_dialog: FileDialog = %BatchImportBgDialog
 @onready var confirm_room_delete_dialog: ConfirmationDialog = %ConfirmRoomDeleteDialog
+@onready var confirm_chapter_delete_dialog: ConfirmationDialog = %ConfirmChapterDeleteDialog
+@onready var confirm_new_project_dialog: ConfirmationDialog = %ConfirmNewProjectDialog
 @onready var confirm_clear_walk_dialog: ConfirmationDialog = %ConfirmClearWalkDialog
+@onready var info_notice_dialog: AcceptDialog = %InfoNoticeDialog
 
 var _active_chapter_id: String = "chap_01"
 var _active_room_id: String = ""
@@ -115,6 +129,7 @@ var _import_target_kind: String = "background" # "background" oder "object"
 var _pending_clear_kind: String = ""
 var _exit_template_buttons: Dictionary = {}
 var _popup_windows: Dictionary = {} # key -> Window
+var last_notice_message: String = ""
 
 const TOOLS_MENU_ITEMS := [
 	{"id": 0, "label": "Grafik-Editor"},
@@ -167,22 +182,24 @@ func open_tool_by_id(tool_id: int) -> void:
 		6: open_popup("ui_style", "Inventar-Stile & Schablonen", "res://src/editors/ui_style/ui_style_editor_panel.tscn", Vector2i(1180, 780))
 		7: open_popup("audio", "Audio-Browser & Stimmen", "res://src/editors/audio/audio_browser_panel.tscn", Vector2i(1120, 740))
 		8: open_popup("puzzles", "Rätsel-Profile", "res://src/editors/puzzle/puzzle_profile_panel.tscn", Vector2i(1120, 760))
-		9: open_popup("items", "Gegenstände & Inventar", "res://src/editors/item/item_editor_panel.tscn", Vector2i(1120, 740))
+		9:
+			if ItemDocument.get_items(ProjectManager.current_bundle).is_empty():
+				_set_status("Hinweis: Es ist noch kein Gegenstand vorhanden – lege hier neue Gegenstände an oder lade Bilder.")
+			open_popup("items", "Gegenstände & Inventar", "res://src/editors/item/item_editor_panel.tscn", Vector2i(1120, 740))
 		10: open_popup("characters", "Figuren & Animationen", "res://src/editors/character/character_editor_panel.tscn", Vector2i(1120, 740))
 		11: open_popup("dialogs", "Dialoge", "res://src/editors/dialog/dialog_editor_panel.tscn", Vector2i(1120, 740))
 		12: open_popup("events", "Aktionen & Bedingungen", "res://src/editors/event/event_editor_panel.tscn", Vector2i(1140, 740))
 
 
 func _populate_static_options() -> void:
-
-	obj_depth_option.clear()
-	for opt in RoomDocument.LAYER_DEPTH_OPTIONS:
-		obj_depth_option.add_item(str(opt["label"]))
+	_rebuild_obj_depth_options(5)
 
 	obj_state_option.clear()
-	obj_state_option.add_item("Zustand A & B (Immer)")
+	obj_state_option.add_item("Alle Zustände (A–D)")
 	obj_state_option.add_item("Nur Zustand A")
 	obj_state_option.add_item("Nur Zustand B")
+	obj_state_option.add_item("Nur Zustand C")
+	obj_state_option.add_item("Nur Zustand D")
 
 	exit_template_option.clear()
 	for tmpl in RoomDocument.EXIT_TEMPLATES:
@@ -197,6 +214,19 @@ func _populate_static_options() -> void:
 	npc_cond_mode_option.add_item("Immer in diesem Raum sichtbar")
 	npc_cond_mode_option.add_item("Nur sichtbar wenn Ereignis-Schalter AN ist")
 	npc_cond_mode_option.add_item("Ausblenden sobald Ereignis-Schalter AN ist")
+
+
+func _rebuild_obj_depth_options(max_layers: int) -> void:
+	var count := clampi(max_layers, 3, 10)
+	obj_depth_option.clear()
+	for lvl in range(1, count + 1):
+		var lbl := "Ebene %d" % lvl
+		if lvl == 1:
+			lbl += " (Ganz hinten)"
+		elif lvl == count:
+			lbl += " (Ganz vorne)"
+		obj_depth_option.add_item(lbl)
+		obj_depth_option.set_item_metadata(lvl - 1, lvl)
 
 
 func _build_exit_template_buttons() -> void:
@@ -225,7 +255,8 @@ func _update_exit_template_button_states() -> void:
 
 
 func _connect_signals() -> void:
-	new_project_btn.pressed.connect(func() -> void: new_project_dialog.open_wizard(false))
+	new_project_btn.pressed.connect(_on_new_project_btn_pressed)
+	confirm_new_project_dialog.confirmed.connect(func() -> void: new_project_dialog.open_wizard(false))
 	open_project_btn.pressed.connect(func() -> void:
 		var root_dir := AppConstants.get_default_projects_root()
 		if DirAccess.dir_exists_absolute(root_dir):
@@ -238,6 +269,8 @@ func _connect_signals() -> void:
 
 	chapter_option.item_selected.connect(_on_chapter_selected)
 	add_chapter_btn.pressed.connect(_on_add_chapter)
+	remove_chapter_btn.pressed.connect(_on_request_remove_chapter)
+	confirm_chapter_delete_dialog.confirmed.connect(_on_confirm_remove_chapter)
 	prev_room_btn.pressed.connect(func() -> void: _step_room(-1))
 	next_room_btn.pressed.connect(func() -> void: _step_room(1))
 	add_room_btn.pressed.connect(_on_add_room)
@@ -252,18 +285,22 @@ func _connect_signals() -> void:
 	mode_select_btn.pressed.connect(func() -> void: _select_edit_mode(RoomViewport.EditMode.SELECT_MOVE))
 	mode_gray_btn.pressed.connect(func() -> void: _select_edit_mode(RoomViewport.EditMode.DRAW_GRAY_FIELD))
 	mode_start_btn.pressed.connect(func() -> void: _select_edit_mode(RoomViewport.EditMode.PLACE_START_POINT))
-	mode_npc_btn.pressed.connect(func() -> void: _select_edit_mode(RoomViewport.EditMode.PLACE_NPC))
+	mode_npc_btn.pressed.connect(_on_mode_npc_btn_pressed)
 	mode_exit_btn.pressed.connect(func() -> void: _select_edit_mode(RoomViewport.EditMode.DRAW_EXIT))
 	mode_walk_green_btn.pressed.connect(func() -> void: _select_edit_mode(RoomViewport.EditMode.DRAW_WALKABLE))
 	mode_obst_rect_btn.pressed.connect(func() -> void: _select_edit_mode(RoomViewport.EditMode.DRAW_OBSTACLE_RECT))
 	mode_obst_poly_btn.pressed.connect(func() -> void: _select_edit_mode(RoomViewport.EditMode.DRAW_OBSTACLE))
+	mode_obst_circle_btn.pressed.connect(func() -> void: _select_edit_mode(RoomViewport.EditMode.DRAW_OBSTACLE_CIRCLE))
 	pop_last_vertex_btn.pressed.connect(func() -> void:
 		if not room_viewport.undo_last_polygon_point():
 			_set_status("Gerade wird keine neue Fläche gezeichnet. Rechtsklick direkt auf einen Punkt löscht ihn.")
 	)
 	state_a_btn.pressed.connect(func() -> void: _set_room_state_key("A"))
 	state_b_btn.pressed.connect(func() -> void: _set_room_state_key("B"))
+	state_c_btn.pressed.connect(func() -> void: _set_room_state_key("C"))
+	state_d_btn.pressed.connect(func() -> void: _set_room_state_key("D"))
 	load_bg_quick_btn.pressed.connect(func() -> void: _open_image_import("background"))
+	batch_load_bg_btn.pressed.connect(_open_batch_bg_import)
 	room_bg_btn.pressed.connect(func() -> void: _open_image_import("background"))
 	obj_load_image_btn.pressed.connect(func() -> void: _open_image_import("object"))
 
@@ -272,19 +309,39 @@ func _connect_signals() -> void:
 	room_viewport.selection_changed.connect(func(_k: String, _id: String) -> void: _refresh_inspector())
 	room_viewport.cursor_moved.connect(func(p: Vector2) -> void: coords_label.text = "%d × %d px" % [int(p.x), int(p.y)])
 	room_viewport.navigation_feedback.connect(_set_status)
+	room_viewport.npc_place_requested.connect(_on_npc_place_requested)
+	room_viewport.object_created.connect(func(_oid: String) -> void: _select_edit_mode(RoomViewport.EditMode.SELECT_MOVE))
 
 	# Rechte Werkzeug-Ablage
 	room_name_edit.text_submitted.connect(_on_room_name_changed)
 	room_name_edit.focus_exited.connect(func() -> void: _on_room_name_changed(room_name_edit.text))
+	set_start_room_btn.pressed.connect(_on_set_current_as_start_room)
 	room_state_b_check.toggled.connect(func(v: bool) -> void:
-		if _syncing_ui:
+		if _syncing_ui or _active_state_key == "A":
 			return
 		var r := _get_active_room()
 		if not r.is_empty():
 			_push_undo_snapshot()
 			RoomDocument.ensure_v2_room_fields(r)
-			r["room_states"]["B"]["enabled"] = v
+			r["room_states"][_active_state_key]["enabled"] = v
 			ProjectManager.mark_dirty()
+	)
+	max_chapters_spin.value_changed.connect(func(v: float) -> void:
+		if _syncing_ui:
+			return
+		ChapterDocument.set_max_chapters(ProjectManager.current_bundle, int(v))
+		ProjectManager.mark_dirty()
+		_set_status("Maximale Kapitelanzahl auf %d festgelegt." % int(v))
+	)
+	max_obj_layers_spin.value_changed.connect(func(v: float) -> void:
+		if _syncing_ui:
+			return
+		var r := _get_active_room()
+		if not r.is_empty():
+			RoomDocument.set_max_object_layers(r, int(v))
+			_rebuild_obj_depth_options(int(v))
+			ProjectManager.mark_dirty()
+			_set_status("Maximale Objekt-Ebenen in diesem Raum auf %d gesetzt." % int(v))
 	)
 	clear_walk_btn.pressed.connect(func() -> void:
 		_pending_clear_kind = "walkable"
@@ -340,14 +397,32 @@ func _connect_signals() -> void:
 			_set_status(str(res["error"]))
 	)
 	import_image_dialog.file_selected.connect(_on_image_import_selected)
+	batch_import_bg_dialog.files_selected.connect(func(paths: PackedStringArray) -> void:
+		import_room_backgrounds_batch(paths)
+	)
 
 	ProjectManager.project_loaded.connect(func(_b: Dictionary) -> void:
-		_undo_stack.clear()
-		_redo_stack.clear()
-		_active_room_id = ""
-		_refresh_all()
+		_reset_editor_state_for_loaded_project()
 	)
 	ProjectManager.status_message.connect(func(msg: String, _err: bool) -> void: _set_status(msg))
+
+
+func _reset_editor_state_for_loaded_project() -> void:
+	## Setzt beim Erstellen oder Öffnen eines Projekts ALLE Kapitel, Räume, Zustände, Undo-Verlauf & Popups sauber zurück!
+	_undo_stack.clear()
+	_redo_stack.clear()
+	_active_chapter_id = "chap_01"
+	_active_room_id = ""
+	_active_state_key = "A"
+	for key in _popup_windows.keys():
+		var w: Variant = _popup_windows[key]
+		if is_instance_valid(w):
+			(w as Window).hide()
+			(w as Window).queue_free()
+	_popup_windows.clear()
+	_select_edit_mode(RoomViewport.EditMode.SELECT_MOVE)
+	_set_room_state_key("A")
+	_refresh_all()
 
 
 func _ensure_scratch_project_ready() -> void:
@@ -356,7 +431,7 @@ func _ensure_scratch_project_ready() -> void:
 		return
 	var cfg := ProjectSchema.create_default_project("Neues Adventure", "", Vector2i(1024, 768), "keep_with_bars", "cartoon", false)
 	var rooms: Dictionary = {
-		"room_start": ProjectSchema.create_default_room("room_start", "chap_01", "Startraum")
+		"room_start": ProjectSchema.create_default_room("room_start", "chap_01", "Raum 1")
 	}
 	RoomDocument.ensure_v2_room_fields(rooms["room_start"])
 	ProjectManager.current_bundle = {
@@ -480,15 +555,19 @@ func _select_edit_mode(mode_id: int) -> void:
 	mode_walk_green_btn.button_pressed = (mode_id == RoomViewport.EditMode.DRAW_WALKABLE)
 	mode_obst_rect_btn.button_pressed = (mode_id == RoomViewport.EditMode.DRAW_OBSTACLE_RECT)
 	mode_obst_poly_btn.button_pressed = (mode_id == RoomViewport.EditMode.DRAW_OBSTACLE)
+	mode_obst_circle_btn.button_pressed = (mode_id == RoomViewport.EditMode.DRAW_OBSTACLE_CIRCLE)
 	exit_templates_bar.visible = (mode_id == RoomViewport.EditMode.DRAW_EXIT)
 
 
 func _set_room_state_key(key: String) -> void:
-	_active_state_key = "B" if key == "B" else "A"
+	_active_state_key = RoomDocument.normalize_state_key(key)
 	state_a_btn.button_pressed = (_active_state_key == "A")
 	state_b_btn.button_pressed = (_active_state_key == "B")
+	state_c_btn.button_pressed = (_active_state_key == "C")
+	state_d_btn.button_pressed = (_active_state_key == "D")
 	room_viewport.set_active_state_key(_active_state_key)
 	_refresh_inspector()
+	_update_project_info_bar()
 
 
 func _get_active_room() -> Dictionary:
@@ -501,7 +580,17 @@ func _get_chapter_room_ids() -> Array[String]:
 	var out: Array[String] = []
 	var rooms: Dictionary = ProjectManager.current_bundle.get("rooms", {})
 	var keys := rooms.keys()
-	keys.sort()
+	keys.sort_custom(func(a: Variant, b: Variant) -> bool:
+		var sa := str(a)
+		var sb := str(b)
+		if sa == "room_start":
+			return true
+		if sb == "room_start":
+			return false
+		var na := str(rooms[sa].get("name", sa))
+		var nb := str(rooms[sb].get("name", sb))
+		return na.naturalnocasecmp_to(nb) < 0
+	)
 	for k in keys:
 		var r: Dictionary = rooms[k]
 		if str(r.get("chapter_id", "chap_01")) == _active_chapter_id:
@@ -530,11 +619,13 @@ func _refresh_all() -> void:
 	if chapter_option.item_count > 0:
 		chapter_option.select(sel_idx)
 		_active_chapter_id = str(chapter_option.get_item_metadata(sel_idx))
+	remove_chapter_btn.disabled = (chaps.size() <= 1)
+	max_chapters_spin.value = float(ChapterDocument.get_max_chapters(bundle))
 	_syncing_ui = false
 
 	var rids := _get_chapter_room_ids()
 	if rids.is_empty():
-		var created := RoomDocument.create_room_in_bundle(bundle, "Startraum", _active_chapter_id)
+		var created := RoomDocument.create_room_in_bundle(bundle, "Raum 1", _active_chapter_id)
 		_active_room_id = str(created["id"])
 	elif not rids.has(_active_room_id):
 		_active_room_id = rids[0]
@@ -559,6 +650,7 @@ func _load_active_room() -> void:
 	room_viewport.load_room(room, ProjectManager.get_project_dir(), Vector2(1024, 768), str(disp.get("aspect_mode", "keep_with_bars")))
 	room_viewport.set_active_state_key(_active_state_key)
 	_refresh_inspector()
+	_update_project_info_bar()
 
 
 func _refresh_inspector() -> void:
@@ -578,15 +670,18 @@ func _refresh_inspector() -> void:
 	if kind == "object" and not sid.is_empty():
 		var obj := RoomDocument.find_object(room, sid)
 		if not obj.is_empty():
-			inspector_title.text = "Objektfeld bearbeiten"
+			inspector_title.text = "Objekt-Feld bearbeiten"
 			object_section.visible = true
 			obj_name_edit.text = str(obj.get("name", ""))
 			obj_tooltip_edit.text = str(obj.get("tooltip_text", obj.get("name", "")))
-			var depth := str(obj.get("layer_depth", "middle"))
-			obj_depth_option.select(0 if depth == "back" else (2 if depth == "front" else 1))
+			var max_lvls := RoomDocument.get_max_object_layers(room)
+			_rebuild_obj_depth_options(max_lvls)
+			var cur_lvl := RoomDocument.get_object_layer_level(obj, max_lvls)
+			obj_depth_option.select(clampi(cur_lvl - 1, 0, max_lvls - 1))
 			obj_blocks_below_check.button_pressed = bool(obj.get("blocks_objects_below", false))
-			var ostate := str(obj.get("only_in_state", ""))
-			obj_state_option.select(1 if ostate == "A" else (2 if ostate == "B" else 0))
+			var ostate := str(obj.get("only_in_state", "")).to_upper()
+			var state_idx := ["", "A", "B", "C", "D"].find(ostate)
+			obj_state_option.select(maxi(0, state_idx))
 			_fill_cutscene_option(obj_cutscene_option, str(obj.get("linked_cutscene_id", "")))
 			obj_test_cutscene_btn.disabled = str(obj.get("linked_cutscene_id", "")).strip_edges().is_empty()
 			_fill_puzzle_profile_option(obj_puzzle_profile_option, str(obj.get("linked_puzzle_profile_id", "")))
@@ -611,7 +706,9 @@ func _refresh_inspector() -> void:
 			var sel_r := 0
 			var rooms: Dictionary = ProjectManager.current_bundle.get("rooms", {})
 			var rkeys := rooms.keys()
-			rkeys.sort()
+			rkeys.sort_custom(func(a: Variant, b: Variant) -> bool:
+				return str(rooms[str(a)].get("name", str(a))).naturalnocasecmp_to(str(rooms[str(b)].get("name", str(b)))) < 0
+			)
 			for rk in rkeys:
 				var r_id := str(rk)
 				var r_idx := exit_target_room_option.item_count
@@ -676,11 +773,123 @@ func _refresh_inspector() -> void:
 	inspector_title.text = "Raum-Einstellungen (Zustand %s)" % _active_state_key
 	room_section.visible = true
 	room_name_edit.text = str(room.get("name", ""))
-	room_state_hint.text = "Du bearbeitest gerade Zustand %s (%s)." % [_active_state_key, "Standard" if _active_state_key == "A" else "Verändert"]
+	var active_ch := ChapterDocument.find_chapter(ProjectManager.current_bundle, _active_chapter_id)
+	var start_rid := str(active_ch.get("start_room_id", "room_start"))
+	var is_start := (start_rid == _active_room_id)
+	set_start_room_btn.disabled = is_start
+	if is_start:
+		start_room_badge_label.text = "★ Dies ist der Startraum (Spielfigur startet hier)"
+	else:
+		var sr: Dictionary = ProjectManager.current_bundle.get("rooms", {}).get(start_rid, {})
+		start_room_badge_label.text = "Aktueller Startraum: %s" % str(sr.get("name", start_rid))
+	room_state_hint.text = "Du bearbeitest gerade Zustand %s (%s)." % [_active_state_key, "Standardbild" if _active_state_key == "A" else "Alternativbild"]
 	var bg := RoomDocument.get_state_background(room, _active_state_key)
-	room_bg_path_label.text = bg if not bg.is_empty() else "Noch kein Hintergrundbild für Zustand %s gewählt." % _active_state_key
-	room_state_b_check.button_pressed = bool(room.get("room_states", {}).get("B", {}).get("enabled", false))
+	room_bg_path_label.text = ("Datei: %s\n(%s)" % [bg.get_file(), bg]) if not bg.is_empty() else "Noch kein Hintergrundbild für Zustand %s gewählt." % _active_state_key
+	room_state_b_check.visible = (_active_state_key != "A")
+	if _active_state_key != "A":
+		room_state_b_check.text = "Zustand %s aktivieren (Alternativbild)" % _active_state_key
+		room_state_b_check.button_pressed = bool(room.get("room_states", {}).get(_active_state_key, {}).get("enabled", false))
+	max_chapters_spin.value = float(ChapterDocument.get_max_chapters(ProjectManager.current_bundle))
+	max_obj_layers_spin.value = float(RoomDocument.get_max_object_layers(room))
 	_syncing_ui = false
+
+
+func _update_project_info_bar() -> void:
+	if project_info_label == null or not ProjectManager.is_project_open:
+		return
+	var active_ch := ChapterDocument.find_chapter(ProjectManager.current_bundle, _active_chapter_id)
+	var start_rid := str(active_ch.get("start_room_id", "room_start"))
+	var rooms: Dictionary = ProjectManager.current_bundle.get("rooms", {})
+	var start_room: Dictionary = rooms.get(start_rid, {})
+	var start_name := str(start_room.get("name", "Raum 1"))
+	var cur_room := _get_active_room()
+	var bg_rel := RoomDocument.get_state_background(cur_room, _active_state_key) if not cur_room.is_empty() else ""
+	var bg_file := bg_rel.get_file() if not bg_rel.is_empty() else "(kein Bild)"
+	project_info_label.text = "★ Startraum: %s | Bild: %s | Zustand %s" % [start_name, bg_file, _active_state_key]
+
+
+func _show_notice(title_txt: String, body_txt: String) -> void:
+	last_notice_message = body_txt
+	_set_status(body_txt.replace("\n", " "))
+	if info_notice_dialog != null:
+		info_notice_dialog.title = title_txt
+		info_notice_dialog.dialog_text = body_txt
+		if DisplayServer.get_name() != "headless":
+			info_notice_dialog.popup_centered(Vector2i(500, 175))
+
+
+func get_available_npcs() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for ch in CharacterDocument.get_characters(ProjectManager.current_bundle):
+		if not bool(ch.get("is_playable", false)):
+			out.append(ch)
+	return out
+
+
+func check_items_available_or_notify() -> bool:
+	if ItemDocument.get_items(ProjectManager.current_bundle).is_empty():
+		_show_notice(
+			"Kein Gegenstand vorhanden",
+			"Es ist noch kein Gegenstand vorhanden oder importiert.\n\nBitte öffne zuerst oben „Werkzeuge → Gegenstände“ und lege dort Gegenstände an."
+		)
+		return false
+	return true
+
+
+func _on_mode_npc_btn_pressed() -> void:
+	var npcs := get_available_npcs()
+	if npcs.is_empty():
+		_show_notice(
+			"Kein NPC vorhanden",
+			"Es ist noch kein NPC vorhanden oder importiert.\n\nBitte öffne zuerst oben „Werkzeuge → Figuren“ und lege dort mindestens einen NPC (nicht spielbar) an."
+		)
+		_select_edit_mode(RoomViewport.EditMode.SELECT_MOVE)
+		return
+	_select_edit_mode(RoomViewport.EditMode.PLACE_NPC)
+	_set_status("Klicke einmal auf die Kulisse, um einen NPC zu platzieren (danach wird automatisch auf „Auswählen“ zurückgeschaltet).")
+
+
+func _on_npc_place_requested(stage_pos: Vector2) -> void:
+	var npcs := get_available_npcs()
+	if npcs.is_empty():
+		_show_notice(
+			"Kein NPC vorhanden",
+			"Es ist noch kein NPC vorhanden oder importiert.\n\nBitte öffne zuerst oben „Werkzeuge → Figuren“ und lege dort mindestens einen NPC (nicht spielbar) an."
+		)
+		_select_edit_mode(RoomViewport.EditMode.SELECT_MOVE)
+		return
+	var r := _get_active_room()
+	if r.is_empty():
+		return
+	_push_undo_snapshot()
+	var first_npc: Dictionary = npcs[0]
+	var created_npc := RoomDocument.add_npc_to_room(
+		r,
+		str(first_npc.get("name", "NPC")),
+		str(first_npc.get("id", "")),
+		stage_pos,
+		"front"
+	)
+	room_viewport.set_selection("npc", str(created_npc["id"]))
+	_select_edit_mode(RoomViewport.EditMode.SELECT_MOVE)
+	ProjectManager.mark_dirty()
+	_refresh_inspector()
+	room_viewport.queue_redraw()
+	_set_status("NPC „%s“ im Raum platziert – rechts kannst du Figur, Textfarbe & Bedingung wählen." % str(created_npc["name"]))
+
+
+func _on_set_current_as_start_room() -> void:
+	if _active_room_id.is_empty():
+		return
+	var ch := ChapterDocument.find_chapter(ProjectManager.current_bundle, _active_chapter_id)
+	if ch.is_empty():
+		return
+	ch["start_room_id"] = _active_room_id
+	ProjectManager.mark_dirty()
+	_refresh_inspector()
+	_update_project_info_bar()
+	var r := _get_active_room()
+	_set_status("★ „%s“ ist jetzt der Startraum (hier erscheint die Spielfigur beim Start)." % str(r.get("name", _active_room_id)))
 
 
 func _fill_cutscene_option(opt: OptionButton, selected_id: String) -> void:
@@ -737,6 +946,7 @@ func _fill_font_option(opt: OptionButton, selected_id: String) -> void:
 func _on_viewport_room_modified() -> void:
 	ProjectManager.mark_dirty()
 	_refresh_inspector()
+	_update_project_info_bar()
 
 
 func _on_room_name_changed(new_name: String) -> void:
@@ -751,6 +961,7 @@ func _on_room_name_changed(new_name: String) -> void:
 	ProjectManager.mark_dirty()
 	var rids := _get_chapter_room_ids()
 	room_counter_label.text = "%s (%d/%d)" % [clean, maxi(1, rids.find(_active_room_id) + 1), maxi(1, rids.size())]
+	_update_project_info_bar()
 
 
 func _on_obj_props_changed(_unused: String) -> void:
@@ -762,11 +973,11 @@ func _on_obj_props_changed(_unused: String) -> void:
 		return
 	obj["name"] = obj_name_edit.text
 	obj["tooltip_text"] = obj_tooltip_edit.text
-	var depth_ids := ["back", "middle", "front"]
-	RoomDocument.set_object_layer_depth(r, room_viewport.selected_id, depth_ids[clampi(obj_depth_option.selected, 0, 2)])
+	var chosen_lvl := obj_depth_option.selected + 1
+	RoomDocument.set_object_layer_level(r, room_viewport.selected_id, chosen_lvl)
 	RoomDocument.set_object_blocks_below(r, room_viewport.selected_id, obj_blocks_below_check.button_pressed)
-	var state_vals := ["", "A", "B"]
-	obj["only_in_state"] = state_vals[clampi(obj_state_option.selected, 0, 2)]
+	var state_vals := ["", "A", "B", "C", "D"]
+	obj["only_in_state"] = state_vals[clampi(obj_state_option.selected, 0, state_vals.size() - 1)]
 	var lcid := str(obj_cutscene_option.get_item_metadata(obj_cutscene_option.selected)) if obj_cutscene_option.selected >= 0 else ""
 	obj["linked_cutscene_id"] = lcid
 	obj_test_cutscene_btn.disabled = lcid.is_empty()
@@ -879,15 +1090,45 @@ func _on_chapter_selected(idx: int) -> void:
 
 func _on_add_chapter() -> void:
 	var chaps := ChapterDocument.get_chapters(ProjectManager.current_bundle)
+	var max_ch := ChapterDocument.get_max_chapters(ProjectManager.current_bundle)
+	if chaps.size() >= max_ch:
+		_show_notice(
+			"Kapitel-Limit erreicht",
+			"Aktuell sind maximal %d Kapitel eingestellt.\n\nDu kannst das Limit rechts unter „Max. Kapitel“ erhöhen oder mit „− Kapitel“ ein Kapitel wieder entfernen." % max_ch
+		)
+		return
 	var num := chaps.size() + 1
 	var created := ChapterDocument.create_chapter(ProjectManager.current_bundle, "Kapitel %d" % num)
 	_active_chapter_id = str(created["id"])
-	var r := RoomDocument.create_room_in_bundle(ProjectManager.current_bundle, "Kapitel %d – Startraum" % num, _active_chapter_id)
+	var r := RoomDocument.create_room_in_bundle(ProjectManager.current_bundle, "Raum 1", _active_chapter_id)
 	created["start_room_id"] = str(r["id"])
 	_active_room_id = str(r["id"])
 	ProjectManager.mark_dirty()
 	_refresh_all()
 	_set_status("Kapitel %d angelegt (Ordner chapters/kapitel_%02d/)." % [num, num])
+
+
+func _on_request_remove_chapter() -> void:
+	var chaps := ChapterDocument.get_chapters(ProjectManager.current_bundle)
+	if chaps.size() <= 1:
+		_show_notice("Kapitel 1 bleibt erhalten", "Mindestens Kapitel 1 muss im Projekt vorhanden bleiben.")
+		return
+	var cur := ChapterDocument.find_chapter(ProjectManager.current_bundle, _active_chapter_id)
+	confirm_chapter_delete_dialog.dialog_text = "Soll das Kapitel „%s“ wirklich entfernt werden? Zugehörige Räume dieses Kapitels werden mit entfernt." % str(cur.get("title", _active_chapter_id))
+	if DisplayServer.get_name() != "headless":
+		confirm_chapter_delete_dialog.popup_centered(Vector2i(480, 160))
+
+
+func _on_confirm_remove_chapter() -> void:
+	var old_ch := ChapterDocument.find_chapter(ProjectManager.current_bundle, _active_chapter_id)
+	var old_title := str(old_ch.get("title", _active_chapter_id))
+	if ChapterDocument.delete_chapter(ProjectManager.current_bundle, _active_chapter_id):
+		var remaining := ChapterDocument.get_chapters(ProjectManager.current_bundle)
+		_active_chapter_id = str(remaining[0]["id"]) if not remaining.is_empty() else "chap_01"
+		_active_room_id = ""
+		ProjectManager.mark_dirty()
+		_refresh_all()
+		_set_status("Kapitel „%s“ wurde entfernt." % old_title)
 
 
 func _step_room(delta: int) -> void:
@@ -901,7 +1142,7 @@ func _step_room(delta: int) -> void:
 
 
 func _on_add_room() -> void:
-	var count: int = (ProjectManager.current_bundle.get("rooms", {}) as Dictionary).size() + 1
+	var count: int = _get_chapter_room_ids().size() + 1
 	var created := RoomDocument.create_room_in_bundle(ProjectManager.current_bundle, "Raum %d" % count, _active_chapter_id)
 	_active_room_id = str(created["id"])
 	ProjectManager.mark_dirty()
@@ -955,6 +1196,30 @@ func _on_save_pressed() -> void:
 	ProjectManager.save_current_project()
 
 
+func should_confirm_new_project() -> bool:
+	if not ProjectManager.is_project_open:
+		return false
+	if not str(ProjectManager.get_project_dir()).strip_edges().is_empty():
+		return true
+	if ProjectManager.is_dirty:
+		return true
+	if (ProjectManager.current_bundle.get("rooms", {}) as Dictionary).size() > 1:
+		return true
+	if ChapterDocument.get_chapters(ProjectManager.current_bundle).size() > 1:
+		return true
+	if not _undo_stack.is_empty():
+		return true
+	return false
+
+
+func _on_new_project_btn_pressed() -> void:
+	if should_confirm_new_project():
+		if DisplayServer.get_name() != "headless":
+			confirm_new_project_dialog.popup_centered(Vector2i(520, 180))
+		return
+	new_project_dialog.open_wizard(false)
+
+
 func _on_new_project_requested(options: Dictionary) -> void:
 	var res := ProjectManager.create_project(
 		options["target_dir"],
@@ -972,10 +1237,71 @@ func _on_new_project_requested(options: Dictionary) -> void:
 
 func _open_image_import(target_kind: String) -> void:
 	if str(ProjectManager.get_project_dir()).strip_edges().is_empty():
-		_set_status("Speichere oder erstelle zuerst ein Projekt (oben links), damit Bilder in <projekt>/assets/ abgelegt werden können.")
+		_show_notice("Projekt zuerst anlegen", "Erstelle oder speichere zuerst ein Projekt (oben links „Neues Projekt“), damit Bilder in <projekt>/assets/ gespeichert werden können.")
 		return
 	_import_target_kind = target_kind
 	import_image_dialog.popup_centered(Vector2i(800, 520))
+
+
+func _open_batch_bg_import() -> void:
+	if str(ProjectManager.get_project_dir()).strip_edges().is_empty():
+		_show_notice("Projekt zuerst anlegen", "Erstelle oder speichere zuerst ein Projekt (oben links „Neues Projekt“), bevor du mehrere Kulissen importierst.")
+		return
+	batch_import_bg_dialog.popup_centered(Vector2i(820, 540))
+
+
+func import_room_backgrounds_batch(file_paths: PackedStringArray) -> Dictionary:
+	## Importiert beliebig viele Raum-Kulissen (z. B. 80+ BMP-Dateien) in natürlicher Zahlenreihenfolge
+	## (Raum 1.bmp, Raum 2.bmp, ..., Raum 10.bmp, ..., Raum 80.bmp) auf einmal!
+	var pdir := ProjectManager.get_project_dir()
+	if pdir.is_empty():
+		return {"ok": false, "imported": 0, "room_ids": [], "error": "Kein Projektordner geöffnet."}
+	var sorted_paths: Array[String] = []
+	for fp in file_paths:
+		if not str(fp).strip_edges().is_empty():
+			sorted_paths.append(str(fp))
+	if sorted_paths.is_empty():
+		return {"ok": false, "imported": 0, "room_ids": [], "error": "Keine Dateien ausgewählt."}
+	sorted_paths.sort_custom(func(a: String, b: String) -> bool:
+		return a.get_file().naturalnocasecmp_to(b.get_file()) < 0
+	)
+
+	var imported_count := 0
+	var created_room_ids: Array[String] = []
+	var active_room := _get_active_room()
+	var can_reuse_first := (
+		not active_room.is_empty()
+		and RoomDocument.get_state_background(active_room, "A").is_empty()
+		and (active_room.get("objects", []) as Array).is_empty()
+		and RoomDocument.get_exits(active_room).is_empty()
+		and RoomDocument.get_npcs(active_room).is_empty()
+	)
+
+	for i in range(sorted_paths.size()):
+		var fp: String = sorted_paths[i]
+		var res := ImageAssetLoader.import_into_project(fp, pdir, "assets/backgrounds")
+		if not res["ok"]:
+			continue
+		var stem := fp.get_file().get_basename().strip_edges()
+		var display_name := stem if stem.to_lower().begins_with("raum") else ("Raum %d – %s" % [_get_chapter_room_ids().size() + (0 if (i == 0 and can_reuse_first) else 1), stem])
+		var target_room: Dictionary
+		if i == 0 and can_reuse_first:
+			target_room = active_room
+			target_room["name"] = display_name if not stem.is_empty() else "Raum 1"
+			can_reuse_first = false
+		else:
+			target_room = RoomDocument.create_room_in_bundle(ProjectManager.current_bundle, display_name, _active_chapter_id)
+		RoomDocument.set_state_background(target_room, "A", str(res["relative_path"]))
+		created_room_ids.append(str(target_room["id"]))
+		imported_count += 1
+
+	if imported_count > 0:
+		_active_room_id = created_room_ids[0]
+		_active_state_key = "A"
+		ProjectManager.mark_dirty()
+		_refresh_all()
+		_set_status("%d Kulissen-Bilder in richtiger Reihenfolge als Räume importiert!" % imported_count)
+	return {"ok": imported_count > 0, "imported": imported_count, "room_ids": created_room_ids}
 
 
 func _on_image_import_selected(file_path: String) -> void:
@@ -991,15 +1317,16 @@ func _on_image_import_selected(file_path: String) -> void:
 	_push_undo_snapshot()
 	if _import_target_kind == "background":
 		RoomDocument.set_state_background(r, _active_state_key, str(res["relative_path"]))
-		_set_status("Hintergrundbild für Zustand %s geladen (%s)." % [_active_state_key, str(res["relative_path"])])
+		_set_status("Hintergrundbild für Zustand %s geladen (%s)." % [_active_state_key, str(res["relative_path"]).get_file()])
 	elif room_viewport.selected_kind == "object":
 		var obj := RoomDocument.find_object(r, room_viewport.selected_id)
 		if not obj.is_empty():
 			obj["image"] = str(res["relative_path"])
-			_set_status("Objektbild geladen (%s)." % str(res["relative_path"]))
+			_set_status("Objektbild geladen (%s)." % str(res["relative_path"]).get_file())
 	ProjectManager.mark_dirty()
 	room_viewport.invalidate_textures()
 	_refresh_inspector()
+	_update_project_info_bar()
 
 
 func _open_story_popup(seq_kind: String, title_text: String) -> void:
@@ -1046,13 +1373,25 @@ func _on_epilog_test_finished() -> void:
 	_set_status("Epilog-Test abgeschlossen – willkommen zurück im Editor!")
 
 
+func _compute_safe_popup_size(requested: Vector2i) -> Vector2i:
+	var main_win := get_window()
+	if main_win == null:
+		return requested
+	var max_w := maxi(760, int(round(float(main_win.size.x) * 0.92)))
+	var max_h := maxi(520, int(round(float(main_win.size.y) * 0.90)))
+	return Vector2i(mini(requested.x, max_w), mini(requested.y, max_h))
+
+
 func open_popup(key: String, title_text: String, scene_path: String, win_size: Vector2i) -> Window:
+	var safe_size := _compute_safe_popup_size(win_size)
 	if _popup_windows.has(key) and is_instance_valid(_popup_windows[key]):
 		var existing: Window = _popup_windows[key]
 		existing.title = title_text
+		if get_window() != null:
+			existing.content_scale_factor = get_window().content_scale_factor
 		if existing.get_child_count() > 0 and existing.get_child(0).has_method("refresh_from_project"):
 			existing.get_child(0).refresh_from_project()
-		existing.popup_centered(win_size)
+		existing.popup_centered(safe_size)
 		existing.grab_focus()
 		return existing
 
@@ -1062,8 +1401,10 @@ func open_popup(key: String, title_text: String, scene_path: String, win_size: V
 		return null
 	var win := Window.new()
 	win.title = title_text
-	win.size = win_size
+	win.size = safe_size
 	win.min_size = Vector2i(760, 520)
+	if get_window() != null:
+		win.content_scale_factor = get_window().content_scale_factor
 	win.close_requested.connect(func() -> void:
 		win.hide()
 		_refresh_inspector()
@@ -1075,7 +1416,7 @@ func open_popup(key: String, title_text: String, scene_path: String, win_size: V
 	if content.has_method("refresh_from_project"):
 		content.refresh_from_project()
 	_popup_windows[key] = win
-	win.popup_centered(win_size)
+	win.popup_centered(safe_size)
 	return win
 
 

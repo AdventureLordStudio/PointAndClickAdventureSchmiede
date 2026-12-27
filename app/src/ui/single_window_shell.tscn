@@ -80,6 +80,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "+ Kapitel"
 
+[node name="RemoveChapterBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "− Kapitel"
+
 [node name="PrevRoomBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -89,7 +94,7 @@ text = "Raum ◀"
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "Startraum (1/1)"
+text = "Raum 1 (1/1)"
 
 [node name="NextRoomBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
@@ -183,7 +188,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 toggle_mode = true
-text = "Grauschleier-Feld"
+text = "Objekt-Feld"
 alignment = 0
 
 [node name="ModeStartPointBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
@@ -242,6 +247,14 @@ toggle_mode = true
 text = "Sperr-Insel (Polygon)"
 alignment = 0
 
+[node name="ModeObstCircleBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+text = "Sperr-Insel (Kreis)"
+alignment = 0
+
 [node name="PopLastVertexBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -252,29 +265,60 @@ alignment = 0
 [node name="ToolsSep" type="HSeparator" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
 layout_mode = 2
 
+[node name="StateCaptionLbl" type="Label" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Kulissen-Zustand (A–D):"
+
 [node name="StateRow" type="HBoxContainer" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 
 [node name="StateABtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox/StateRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 toggle_mode = true
-text = "Zustand A"
+text = "A"
+tooltip_text = "Zustand A (Standardbild dieser Kulisse)"
 
 [node name="StateBBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox/StateRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 toggle_mode = true
-text = "Zustand B"
+text = "B"
+tooltip_text = "Zustand B (1. Alternativbild dieser Kulisse)"
+
+[node name="StateCBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox/StateRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+text = "C"
+tooltip_text = "Zustand C (2. Alternativbild dieser Kulisse)"
+
+[node name="StateDBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox/StateRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+text = "D"
+tooltip_text = "Zustand D (3. Alternativbild dieser Kulisse)"
 
 [node name="LoadBgQuickBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Kulisse laden (BMP/PNG/GIF)"
+alignment = 0
+
+[node name="BatchLoadBgBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Mehrere Kulissen …"
+tooltip_text = "Mehrere Raum-Bilder (z. B. Raum 1.bmp bis Raum 80.bmp) auf einmal als Räume importieren"
 alignment = 0
 
 [node name="RoomViewport" type="Control" parent="RootVBox/MainColumns"]
@@ -318,7 +362,20 @@ text = "Name dieses Raumes:"
 [node name="RoomNameEdit" type="LineEdit" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
 unique_name_in_owner = true
 layout_mode = 2
-placeholder_text = "z. B. Waldlichtung"
+placeholder_text = "z. B. Raum 1"
+
+[node name="SetStartRoomBtn" type="Button" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "★ Als Startraum festlegen"
+tooltip_text = "Legt fest, in welchem Raum bzw. auf welchem Bild die Spielfigur zuerst erscheint."
+
+[node name="StartRoomBadgeLabel" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.78, 0.25, 1)
+text = "★ Dies ist der Startraum"
+autowrap_mode = 3
 
 [node name="RoomStateHint" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
 unique_name_in_owner = true
@@ -341,13 +398,48 @@ autowrap_mode = 3
 [node name="RoomStateBEnabledCheck" type="CheckBox" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Zustand B nutzen (z. B. Fluss mit Brett)"
+text = "Zustand B nutzen (Alternativbild)"
 autowrap_mode = 3
+
+[node name="ProjectLimitsSep" type="HSeparator" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
+layout_mode = 2
+
+[node name="MaxChaptersRow" type="HBoxContainer" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="MaxChaptersLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection/MaxChaptersRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Max. Kapitel:"
+
+[node name="MaxChaptersSpin" type="SpinBox" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection/MaxChaptersRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 1.0
+max_value = 10.0
+value = 3.0
+
+[node name="MaxObjLayersRow" type="HBoxContainer" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="MaxObjLayersLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection/MaxObjLayersRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Max. Objekt-Ebenen:"
+
+[node name="MaxObjLayersSpin" type="SpinBox" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection/MaxObjLayersRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 3.0
+max_value = 10.0
+value = 5.0
 
 [node name="WalkHelpLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.68, 0.74, 0.84, 1)
-text = "Laufbereich (Grün): Linksklick setzt Punkt, Rechtsklick löscht ihn. Sperr-Insel (Rot): Figur läuft herum."
+text = "Laufbereich (Grün) & Sperr-Inseln (Rot): In „Auswählen“ ganze Fläche ziehen; Doppelklick auf eine Linie fügt Zwischenpunkt ein; Rechtsklick löscht Punkt."
 autowrap_mode = 3
 
 [node name="ClearWalkBtn" type="Button" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
@@ -368,7 +460,7 @@ theme_override_constants/separation = 6
 
 [node name="ObjNameLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 layout_mode = 2
-text = "Name (im Grauschleier sichtbar):"
+text = "Name (im Objekt-Feld sichtbar):"
 autowrap_mode = 3
 
 [node name="ObjNameEdit" type="LineEdit" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
@@ -386,7 +478,8 @@ layout_mode = 2
 
 [node name="ObjDepthLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 layout_mode = 2
-text = "Ebene:"
+text = "Objekt-Ebene (höher verdeckt tiefer):"
+autowrap_mode = 3
 
 [node name="ObjDepthOption" type="OptionButton" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 unique_name_in_owner = true
@@ -400,7 +493,7 @@ autowrap_mode = 3
 
 [node name="ObjStateLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 layout_mode = 2
-text = "Sichtbar in Raum-Zustand:"
+text = "Sichtbar in Raum-Zustand (A–D):"
 
 [node name="ObjStateOption" type="OptionButton" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 unique_name_in_owner = true
@@ -638,6 +731,18 @@ size_flags_horizontal = 3
 text = "Bereit – lade links eine 1024×768-Kulisse oder öffne „Werkzeuge → Grafik-Editor“."
 autowrap_mode = 3
 
+[node name="FooterSep1" type="VSeparator" parent="RootVBox/FooterBar/FooterHBox"]
+layout_mode = 2
+
+[node name="ProjectInfoLabel" type="Label" parent="RootVBox/FooterBar/FooterHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.84, 0.45, 1)
+text = "★ Startraum: Raum 1 | Bild: (kein Bild) | Zustand A"
+
+[node name="FooterSep2" type="VSeparator" parent="RootVBox/FooterBar/FooterHBox"]
+layout_mode = 2
+
 [node name="CoordsLabel" type="Label" parent="RootVBox/FooterBar/FooterHBox"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -662,6 +767,14 @@ access = 2
 filters = PackedStringArray("*.bmp, *.png, *.gif, *.jpg, *.webp ; Bilddateien")
 use_native_dialog = true
 
+[node name="BatchImportBgDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Mehrere Kulissen-Bilder auf einmal laden (BMP, PNG, GIF)"
+file_mode = 1
+access = 2
+filters = PackedStringArray("*.bmp, *.png, *.gif, *.jpg, *.webp ; Bilddateien")
+use_native_dialog = true
+
 [node name="ConfirmRoomDeleteDialog" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true
 title = "Aktuellen Raum wirklich löschen?"
@@ -669,8 +782,28 @@ ok_button_text = "Ja, Raum löschen"
 cancel_button_text = "Abbrechen"
 dialog_text = "Soll der aktuell angezeigte Raum wirklich dauerhaft entfernt werden?"
 
+[node name="ConfirmChapterDeleteDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Aktuelles Kapitel wirklich entfernen?"
+ok_button_text = "Ja, Kapitel entfernen"
+cancel_button_text = "Abbrechen"
+dialog_text = "Soll das aktuell gewählte Kapitel wirklich entfernt werden?"
+
+[node name="ConfirmNewProjectDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Neues Projekt starten?"
+ok_button_text = "Ja, neues Projekt anlegen"
+cancel_button_text = "Abbrechen"
+dialog_text = "Es ist bereits ein Projekt geöffnet. Alle ungespeicherten Änderungen gehen verloren und alle Kapitel, Räume und Einstellungen werden auf Anfang zurückgesetzt. Fortfahren?"
+
 [node name="ConfirmClearWalkDialog" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true
 title = "Flächen leeren?"
 ok_button_text = "Ja, leeren"
 cancel_button_text = "Abbrechen"
+
+[node name="InfoNoticeDialog" type="AcceptDialog" parent="."]
+unique_name_in_owner = true
+title = "Hinweis"
+ok_button_text = "Verstanden"
+

@@ -22,7 +22,11 @@ const STANDARD_ANIMATIONS := [
 	{"id": "walk_back", "label": "Gehen – Hinten", "default_fps": 8.0, "loop": true},
 	{"id": "walk_left", "label": "Gehen – Links", "default_fps": 8.0, "loop": true},
 	{"id": "walk_right", "label": "Gehen – Rechts", "default_fps": 8.0, "loop": true},
-	{"id": "talk", "label": "Sprechen (Dialog)", "default_fps": 8.0, "loop": true},
+	{"id": "talk_front", "label": "Sprechen – Vorne", "default_fps": 8.0, "loop": true},
+	{"id": "talk_back", "label": "Sprechen – Hinten", "default_fps": 8.0, "loop": true},
+	{"id": "talk_left", "label": "Sprechen – Links", "default_fps": 8.0, "loop": true},
+	{"id": "talk_right", "label": "Sprechen – Rechts", "default_fps": 8.0, "loop": true},
+	{"id": "talk", "label": "Sprechen (Allgemein)", "default_fps": 8.0, "loop": true},
 	{"id": "use", "label": "Benutzen / Nehmen", "default_fps": 8.0, "loop": false},
 ]
 
@@ -218,13 +222,35 @@ static func set_animation_duration_ms(character: Dictionary, anim_id: String, du
 	anims[anim_id]["fps"] = roundf((1000.0 / float(clamped_ms)) * 10.0) / 10.0
 
 
+static func get_talk_animation_id(character: Dictionary, facing: String) -> String:
+	ensure_character_defaults(character)
+	var clean_facing := facing if facing in ["front", "back", "left", "right"] else "front"
+	var directional_id := "talk_" + clean_facing
+	var anims: Dictionary = character.get("animations", {})
+	if anims.has(directional_id) and not (anims[directional_id].get("frames", []) as Array).is_empty():
+		return directional_id
+	if anims.has("talk") and not (anims["talk"].get("frames", []) as Array).is_empty():
+		return "talk"
+	return directional_id
+
+
 static func get_frame_path_at_time(character: Dictionary, anim_id: String, elapsed_sec: float) -> String:
 	## Ermittelt das passende Einzelbild einer Animation für die verstrichene Zeit
-	## (mit automatischem Fallback auf idle_front, falls eine Richtung noch leer ist).
+	## (mit automatischem Fallback: talk_<dir> -> talk -> idle_<dir> -> idle_front).
 	ensure_character_defaults(character)
 	var anims: Dictionary = character["animations"]
 	var anim: Dictionary = anims.get(anim_id, {})
 	var frames: Array = anim.get("frames", [])
+	if frames.is_empty() and anim_id.begins_with("talk_"):
+		if anims.has("talk") and not (anims["talk"].get("frames", []) as Array).is_empty():
+			anim = anims["talk"]
+			frames = anim["frames"]
+		else:
+			var dir_suffix := anim_id.substr(5)
+			var idle_dir := "idle_" + dir_suffix
+			if anims.has(idle_dir) and not (anims[idle_dir].get("frames", []) as Array).is_empty():
+				anim = anims[idle_dir]
+				frames = anim["frames"]
 	if frames.is_empty():
 		# Fallback auf idle_front oder erste nicht-leere Animation
 		if anims.has("idle_front") and not anims["idle_front"].get("frames", []).is_empty():

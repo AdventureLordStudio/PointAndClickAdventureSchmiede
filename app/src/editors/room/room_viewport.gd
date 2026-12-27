@@ -19,6 +19,8 @@ signal room_modified()
 signal cursor_moved(stage_pos: Vector2)
 signal zoom_changed(zoom_factor: float)
 signal navigation_feedback(message: String)
+signal npc_place_requested(stage_pos: Vector2)
+signal object_created(obj_id: String)
 
 enum EditMode {
 	SELECT_MOVE,
@@ -32,6 +34,7 @@ enum EditMode {
 	DRAW_EXIT,
 	DRAW_OBSTACLE_RECT,
 	DRAW_NPC_BOUNDS,
+	DRAW_OBSTACLE_CIRCLE,
 }
 
 var room_data: Dictionary = {}
@@ -60,6 +63,8 @@ var _is_dragging_exit_walk: bool = false
 var _is_dragging_npc: bool = false
 var _is_dragging_start: bool = false
 var _is_scaling_obj: bool = false
+var _resize_corner: String = "br" # "tl", "tr", "bl", "br"
+var _resize_orig_rect: Rect2 = Rect2()
 var _is_drawing_rect: bool = false
 var _is_panning: bool = false
 var _drag_offset: Vector2 = Vector2.ZERO
@@ -68,6 +73,7 @@ var _rect_start: Vector2 = Vector2.ZERO
 var _rect_current: Vector2 = Vector2.ZERO
 var _active_polygon: PackedVector2Array = PackedVector2Array()
 var _dragging_vertex: Dictionary = {}
+var _dragging_polygon: Dictionary = {} # {key, poly_idx, last_stage_pos}
 var _mouse_stage_pos: Vector2 = Vector2.ZERO
 var _pan_start_mouse: Vector2 = Vector2.ZERO
 var _pan_start_offset: Vector2 = Vector2.ZERO
@@ -103,6 +109,7 @@ func load_room(room: Dictionary, proj_dir: String, fallback_res: Vector2, p_aspe
 	selected_id = ""
 	_active_polygon = PackedVector2Array()
 	_dragging_vertex.clear()
+	_dragging_polygon.clear()
 	_texture_cache.clear()
 	rebuild_navigation()
 	_reset_test_character()
@@ -111,9 +118,10 @@ func load_room(room: Dictionary, proj_dir: String, fallback_res: Vector2, p_aspe
 
 
 func set_active_state_key(state_key: String) -> void:
-	active_state_key = "B" if state_key == "B" else "A"
+	active_state_key = RoomDocument.normalize_state_key(state_key)
 	_active_polygon = PackedVector2Array()
 	_dragging_vertex.clear()
+	_dragging_polygon.clear()
 	rebuild_navigation()
 	queue_redraw()
 
@@ -277,6 +285,41 @@ func _find_edge_at_screen_pos(screen_pos: Vector2) -> Dictionary:
 	return {}
 
 
+func _find_polygon_body_at_stage_pos(stage_pos: Vector2) -> Dictionary:
+	if not show_navigation:
+		return {}
+	var container := _state_poly_container()
+	for key in ["obstacle_polygons", "walkable_polygons"]:
+		var list: Variant = container.get(key, [])
+		if typeof(list) != TYPE_ARRAY:
+			continue
+		for pi in range((list as Array).size() - 1, -1, -1):
+			var entry: Variant = list[pi]
+			var raw_pts: Variant = entry.get("points", []) if typeof(entry) == TYPE_DICTIONARY else entry
+			if typeof(raw_pts) != TYPE_ARRAY or (raw_pts as Array).size() < 3:
+				continue
+			var poly := PackedVector2Array()
+			for p in (raw_pts as Array):
+				if typeof(p) == TYPE_ARRAY and (p as Array).size() >= 2:
+					poly.append(Vector2(float(p[0]), float(p[1])))
+			if poly.size() >= 3 and Geometry2D.is_point_in_polygon(stage_pos, poly):
+				return {"key": key, "poly_idx": pi}
+	return {}
+
+
+func _find_object_resize_corner(screen_pos: Vector2, bounds: Rect2) -> String:
+	var corners := {
+		"tl": stage_to_screen(bounds.position),
+		"tr": stage_to_screen(Vector2(bounds.end.x, bounds.position.y)),
+		"bl": stage_to_screen(Vector2(bounds.position.x, bounds.end.y)),
+		"br": stage_to_screen(bounds.end),
+	}
+	for corner_key in ["br", "tl", "tr", "bl"]:
+		if screen_pos.distance_to(corners[corner_key]) <= 12.0:
+			return corner_key
+	return ""
+
+
 func _gui_input(event: InputEvent) -> void:
 	if room_data.is_empty():
 		return
@@ -316,7 +359,7 @@ func _gui_input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			var sp := screen_to_stage(mb.position)
 			if mb.pressed:
-				_on_left_down(sp, mb.position, mb.double_click)
+				_on_left_down(sp, mb.position, mb.double_click, mb.alt_pressed)
 			else:
 				_on_left_up(sp)
 			accept_event()
@@ -343,6 +386,21 @@ func _gui_input(event: InputEvent) -> void:
 			rebuild_navigation()
 			room_modified.emit()
 			queue_redraw()
+		elif not _dragging_polygon.is_empty():
+			var last_pos: Vector2 = _dragging_polygon.get("last_stage_pos", clamped)
+			var delta := clamped - last_pos
+			if delta.length_squared() > 0.01:
+				RoomDocument.translate_polygon(
+					_state_poly_container(),
+					str(_dragging_polygon["key"]),
+					int(_dragging_polygon["poly_idx"]),
+					delta,
+					stage_size
+				)
+				_dragging_polygon["last_stage_pos"] = clamped
+				rebuild_navigation()
+				room_modified.emit()
+				queue_redraw()
 		elif _is_dragging_start:
 			RoomDocument.set_player_start(room_data, clamped)
 			_reset_test_character()
@@ -371,12 +429,28 @@ func _gui_input(event: InputEvent) -> void:
 			queue_redraw()
 		elif _is_scaling_obj and selected_kind == "object":
 			var obj := RoomDocument.find_object(room_data, selected_id)
-			var pos := RoomDocument.get_object_position(obj)
-			var desired := Vector2(maxf(20.0, sp.x - pos.x), maxf(20.0, sp.y - pos.y))
-			if str(obj.get("category", "")) in ["gray_field", "hotspot"] and str(obj.get("image", "")).is_empty():
-				RoomDocument.set_object_hotspot_rect(room_data, selected_id, Rect2(pos, desired))
+			var left := _resize_orig_rect.position.x
+			var top := _resize_orig_rect.position.y
+			var right := _resize_orig_rect.end.x
+			var bottom := _resize_orig_rect.end.y
+			if _resize_corner in ["tl", "bl"]:
+				left = clampf(clamped.x, 0.0, right - 24.0)
+			if _resize_corner in ["tr", "br"]:
+				right = clampf(clamped.x, left + 24.0, stage_size.x)
+			if _resize_corner in ["tl", "tr"]:
+				top = clampf(clamped.y, 0.0, bottom - 24.0)
+			if _resize_corner in ["bl", "br"]:
+				bottom = clampf(clamped.y, top + 24.0, stage_size.y)
+			var new_rect := Rect2(Vector2(left, top), Vector2(maxf(24.0, right - left), maxf(24.0, bottom - top)))
+			RoomDocument.move_object(room_data, selected_id, new_rect.position)
+			if str(obj.get("image", "")).is_empty():
+				RoomDocument.set_object_hotspot_rect(room_data, selected_id, new_rect)
 			elif _scale_origin_size.x > 1.0 and _scale_origin_size.y > 1.0:
-				RoomDocument.scale_object(room_data, selected_id, Vector2(maxf(0.1, desired.x / _scale_origin_size.x), maxf(0.1, desired.y / _scale_origin_size.y)))
+				RoomDocument.scale_object(
+					room_data,
+					selected_id,
+					Vector2(maxf(0.1, new_rect.size.x / _scale_origin_size.x), maxf(0.1, new_rect.size.y / _scale_origin_size.y))
+				)
 			room_modified.emit()
 			queue_redraw()
 		elif _is_drawing_rect:
@@ -386,7 +460,7 @@ func _gui_input(event: InputEvent) -> void:
 			queue_redraw()
 
 
-func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: bool) -> void:
+func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: bool, is_alt: bool = false) -> void:
 	var clamped := Vector2(clampf(stage_pos.x, 0.0, stage_size.x), clampf(stage_pos.y, 0.0, stage_size.y))
 
 	if edit_mode == EditMode.TEST_WALK:
@@ -410,14 +484,10 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 		return
 
 	if edit_mode == EditMode.PLACE_NPC:
-		about_to_modify.emit()
-		var created_npc := RoomDocument.add_npc_to_room(room_data, "Neuer NPC", "", clamped, "front")
-		set_selection("npc", str(created_npc["id"]))
-		room_modified.emit()
-		navigation_feedback.emit("NPC im Raum platziert – rechts kannst du Name, Figur & Bedingung wählen.")
+		npc_place_requested.emit(clamped)
 		return
 
-	if edit_mode in [EditMode.DRAW_HOTSPOT, EditMode.DRAW_GRAY_FIELD, EditMode.DRAW_EXIT, EditMode.DRAW_OBSTACLE_RECT, EditMode.DRAW_NPC_BOUNDS]:
+	if edit_mode in [EditMode.DRAW_HOTSPOT, EditMode.DRAW_GRAY_FIELD, EditMode.DRAW_EXIT, EditMode.DRAW_OBSTACLE_RECT, EditMode.DRAW_OBSTACLE_CIRCLE, EditMode.DRAW_NPC_BOUNDS]:
 		_is_drawing_rect = true
 		_rect_start = clamped
 		_rect_current = clamped
@@ -432,14 +502,19 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 				_dragging_vertex = hit_v
 				navigation_feedback.emit("Wegpunkt wird verschoben (Rechtsklick löscht diesen Punkt).")
 				return
-			if is_double_click:
+			if is_double_click or is_alt:
 				var hit_e := _find_edge_at_screen_pos(screen_pos)
 				if not hit_e.is_empty():
 					about_to_modify.emit()
 					RoomDocument.insert_polygon_vertex(_state_poly_container(), str(hit_e["key"]), int(hit_e["poly_idx"]), int(hit_e["after_idx"]), clamped)
+					_dragging_vertex = {
+						"key": str(hit_e["key"]),
+						"poly_idx": int(hit_e["poly_idx"]),
+						"vert_idx": int(hit_e["after_idx"]) + 1,
+					}
 					rebuild_navigation()
 					room_modified.emit()
-					navigation_feedback.emit("Neuen Wegpunkt auf der Kante eingefügt.")
+					navigation_feedback.emit("Neuen Zwischenpunkt auf der Linie eingefügt – du kannst ihn direkt ziehen.")
 					queue_redraw()
 					return
 		if is_double_click and _active_polygon.size() >= 3:
@@ -462,24 +537,43 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 				navigation_feedback.emit("Zielpunkt (wo die Figur zuerst hinläuft) wird verschoben.")
 				return
 
-	# 2. Größen-Anfasser eines gewählten Objekts/Grauschleier-Felds prüfen
+	# 2. Alle 4 Größen-Anfasser eines gewählten Objekts/Objekt-Felds prüfen
 	if selected_kind == "object":
 		var sel := RoomDocument.find_object(room_data, selected_id)
 		if not sel.is_empty():
 			var bounds := _get_object_stage_rect(sel)
-			if screen_pos.distance_to(stage_to_screen(bounds.end)) <= 13.0:
+			var corner := _find_object_resize_corner(screen_pos, bounds)
+			if not corner.is_empty():
 				about_to_modify.emit()
 				_is_scaling_obj = true
+				_resize_corner = corner
+				_resize_orig_rect = bounds
 				_scale_origin_size = _get_object_base_size(sel)
+				navigation_feedback.emit("Objekt-Feld wird an Ecke vergrößert/verkleinert.")
 				return
 
-	# 3. Bestehenden Walkmap-Wegpunkt greifen
+	# 3. Bestehenden Walkmap-Wegpunkt greifen ODER Zwischenpunkt auf Kante einfügen (Doppelklick / Alt+Klick)
 	var hit_v_sel := _find_vertex_at_screen_pos(screen_pos)
 	if not hit_v_sel.is_empty():
 		about_to_modify.emit()
 		_dragging_vertex = hit_v_sel
 		navigation_feedback.emit("Wegpunkt wird verschoben (Rechtsklick löscht diesen Punkt).")
 		return
+	if is_double_click or is_alt:
+		var hit_e_sel := _find_edge_at_screen_pos(screen_pos)
+		if not hit_e_sel.is_empty():
+			about_to_modify.emit()
+			RoomDocument.insert_polygon_vertex(_state_poly_container(), str(hit_e_sel["key"]), int(hit_e_sel["poly_idx"]), int(hit_e_sel["after_idx"]), clamped)
+			_dragging_vertex = {
+				"key": str(hit_e_sel["key"]),
+				"poly_idx": int(hit_e_sel["poly_idx"]),
+				"vert_idx": int(hit_e_sel["after_idx"]) + 1,
+			}
+			rebuild_navigation()
+			room_modified.emit()
+			navigation_feedback.emit("Neuen Zwischenpunkt auf der Walkmap-Linie eingefügt – ziehe ihn direkt an die passende Stelle.")
+			queue_redraw()
+			return
 
 	# 4. Startpunkt-Marker prüfen
 	var ps := RoomDocument.get_player_start(room_data)
@@ -519,7 +613,7 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 			set_selection("exit", str(ex["id"]))
 			return
 
-	# 7. Objekte & Grauschleier-Felder prüfen
+	# 7. Objekte & Objekt-Felder prüfen
 	var sorted := RoomDocument.get_objects_sorted(room_data)
 	for i in range(sorted.size() - 1, -1, -1):
 		var obj: Dictionary = sorted[i]
@@ -535,6 +629,19 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 			set_selection("object", str(obj["id"]))
 			return
 
+	# 8. Ganze Laufbereich- oder Sperr-Insel-Fläche verschieben!
+	var hit_poly := _find_polygon_body_at_stage_pos(stage_pos)
+	if not hit_poly.is_empty():
+		about_to_modify.emit()
+		_dragging_polygon = {
+			"key": str(hit_poly["key"]),
+			"poly_idx": int(hit_poly["poly_idx"]),
+			"last_stage_pos": clamped,
+		}
+		var label_poly := "Sperr-Insel" if str(hit_poly["key"]) == "obstacle_polygons" else "Laufbereich"
+		navigation_feedback.emit("%s wird verschoben (Doppelklick auf eine Linie fügt Zwischenpunkte ein)." % label_poly)
+		return
+
 	set_selection("", "")
 
 
@@ -544,34 +651,48 @@ func _on_left_up(stage_pos: Vector2) -> void:
 		_dragging_vertex.clear()
 		rebuild_navigation()
 		navigation_feedback.emit("Wegpunkt angepasst.")
+	if not _dragging_polygon.is_empty():
+		_dragging_polygon.clear()
+		rebuild_navigation()
+		navigation_feedback.emit("Walkmap-Fläche verschoben.")
 	if _is_drawing_rect:
 		_is_drawing_rect = false
-		var r := Rect2(_rect_start, clamped - _rect_start).abs()
-		if r.size.x >= 10.0 and r.size.y >= 10.0:
-			about_to_modify.emit()
-			match edit_mode:
-				EditMode.DRAW_GRAY_FIELD, EditMode.DRAW_HOTSPOT:
-					var created := RoomDocument.add_gray_field(room_data, "Objektfeld", r, "")
-					set_selection("object", str(created["id"]))
-					room_modified.emit()
-					navigation_feedback.emit("Grauschleier-Feld angelegt – rechts Namen & Ebene anpassen.")
-				EditMode.DRAW_EXIT:
-					var created_ex := RoomDocument.add_exit_from_template(room_data, active_exit_template_id, r, "")
-					set_selection("exit", str(created_ex["id"]))
-					room_modified.emit()
-					navigation_feedback.emit("Ausgang „%s“ angelegt – rechts Zielraum wählen." % str(created_ex["name"]))
-				EditMode.DRAW_OBSTACLE_RECT:
-					RoomDocument.add_state_obstacle_rect(room_data, active_state_key, r, "Sperr-Insel")
-					rebuild_navigation()
-					room_modified.emit()
-					navigation_feedback.emit("Rote Sperr-Insel angelegt – Figur läuft automatisch herum.")
-				EditMode.DRAW_NPC_BOUNDS:
-					if selected_kind == "npc" and not selected_id.is_empty():
-						RoomDocument.set_npc_movement_bounds(room_data, selected_id, r)
+		if edit_mode == EditMode.DRAW_OBSTACLE_CIRCLE:
+			var radius := _rect_start.distance_to(clamped)
+			if radius >= 10.0:
+				about_to_modify.emit()
+				RoomDocument.add_state_obstacle_circle(room_data, active_state_key, _rect_start, radius, 16, "Sperr-Insel (Kreis)")
+				rebuild_navigation()
+				room_modified.emit()
+				navigation_feedback.emit("Runde Sperr-Insel (Kreis) angelegt – im Modus „Auswählen“ verschiebbar.")
+		else:
+			var r := Rect2(_rect_start, clamped - _rect_start).abs()
+			if r.size.x >= 10.0 and r.size.y >= 10.0:
+				about_to_modify.emit()
+				match edit_mode:
+					EditMode.DRAW_GRAY_FIELD, EditMode.DRAW_HOTSPOT:
+						var created := RoomDocument.add_gray_field(room_data, "Objekt-Feld", r, "")
+						set_selection("object", str(created["id"]))
 						room_modified.emit()
-						navigation_feedback.emit("Bewegungsbereich für diesen NPC festgelegt.")
-					else:
-						navigation_feedback.emit("Bitte zuerst einen NPC anklicken, dann seinen Bewegungsbereich ziehen.")
+						object_created.emit(str(created["id"]))
+						navigation_feedback.emit("Objekt-Feld angelegt – verschiebbar, an allen 4 Ecken skalierbar & rechts Ebene wählbar.")
+					EditMode.DRAW_EXIT:
+						var created_ex := RoomDocument.add_exit_from_template(room_data, active_exit_template_id, r, "")
+						set_selection("exit", str(created_ex["id"]))
+						room_modified.emit()
+						navigation_feedback.emit("Ausgang „%s“ angelegt – rechts Zielraum wählen." % str(created_ex["name"]))
+					EditMode.DRAW_OBSTACLE_RECT:
+						RoomDocument.add_state_obstacle_rect(room_data, active_state_key, r, "Sperr-Insel")
+						rebuild_navigation()
+						room_modified.emit()
+						navigation_feedback.emit("Rote Sperr-Insel angelegt – im Modus „Auswählen“ verschiebbar.")
+					EditMode.DRAW_NPC_BOUNDS:
+						if selected_kind == "npc" and not selected_id.is_empty():
+							RoomDocument.set_npc_movement_bounds(room_data, selected_id, r)
+							room_modified.emit()
+							navigation_feedback.emit("Bewegungsbereich für diesen NPC festgelegt.")
+						else:
+							navigation_feedback.emit("Bitte zuerst einen NPC anklicken, dann seinen Bewegungsbereich ziehen.")
 		queue_redraw()
 	_is_dragging_obj = false
 	_is_dragging_exit = false
@@ -720,23 +841,30 @@ func _draw() -> void:
 		for p in pts:
 			draw_circle(p, 4.5, col)
 
-	# Live-Rechteck-Vorschau
+	# Live-Vorschau beim Ziehen (Rechteck oder Kreis)
 	if _is_drawing_rect:
-		var preview := Rect2(_rect_start, _rect_current - _rect_start).abs()
-		var p_screen := Rect2(stage_to_screen(preview.position), preview.size * zoom)
-		var p_fill := Color(0.56, 0.60, 0.66, 0.38)
-		var p_border := Color("#E2E8F0")
-		if edit_mode == EditMode.DRAW_EXIT:
-			p_fill = Color(0.96, 0.62, 0.04, 0.28)
-			p_border = Color("#F59E0B")
-		elif edit_mode == EditMode.DRAW_OBSTACLE_RECT:
-			p_fill = Color(0.94, 0.27, 0.27, 0.32)
-			p_border = Color("#EF4444")
-		elif edit_mode == EditMode.DRAW_NPC_BOUNDS:
-			p_fill = Color(0.18, 0.83, 0.75, 0.20)
-			p_border = Color("#2DD4BF")
-		draw_rect(p_screen, p_fill, true)
-		draw_rect(p_screen, p_border, false, 2.0)
+		if edit_mode == EditMode.DRAW_OBSTACLE_CIRCLE:
+			var c_screen := stage_to_screen(_rect_start)
+			var r_screen := _rect_start.distance_to(_rect_current) * zoom
+			if r_screen >= 2.0:
+				draw_circle(c_screen, r_screen, Color(0.94, 0.27, 0.27, 0.32))
+				draw_arc(c_screen, r_screen, 0.0, TAU, 36, Color("#EF4444"), 2.0)
+		else:
+			var preview := Rect2(_rect_start, _rect_current - _rect_start).abs()
+			var p_screen := Rect2(stage_to_screen(preview.position), preview.size * zoom)
+			var p_fill := Color(0.56, 0.60, 0.66, 0.38)
+			var p_border := Color("#E2E8F0")
+			if edit_mode == EditMode.DRAW_EXIT:
+				p_fill = Color(0.96, 0.62, 0.04, 0.28)
+				p_border = Color("#F59E0B")
+			elif edit_mode == EditMode.DRAW_OBSTACLE_RECT:
+				p_fill = Color(0.94, 0.27, 0.27, 0.32)
+				p_border = Color("#EF4444")
+			elif edit_mode == EditMode.DRAW_NPC_BOUNDS:
+				p_fill = Color(0.18, 0.83, 0.75, 0.20)
+				p_border = Color("#2DD4BF")
+			draw_rect(p_screen, p_fill, true)
+			draw_rect(p_screen, p_border, false, 2.0)
 
 	draw_rect(stage_screen, Color("#64748B"), false, 2.0)
 
@@ -749,20 +877,28 @@ func _draw_room_object(obj: Dictionary, font: Font) -> void:
 	if tex != null:
 		draw_texture_rect(tex, screen_rect, false, Color(1, 1, 1, opacity))
 	else:
-		# Grauschleier-Feld mit zentriertem Klartext-Namen (im Player unsichtbar!)
+		# Objekt-Feld mit zentriertem Klartext-Namen und Ebenen-Anzeige (im Player unsichtbar!)
 		draw_rect(screen_rect, Color(0.58, 0.62, 0.68, 0.36 * opacity), true)
 		draw_rect(screen_rect, Color(0.85, 0.88, 0.92, 0.85), false, 1.6)
-		var label_txt := str(obj.get("name", "Objektfeld"))
+		var lvl := RoomDocument.get_object_layer_level(obj, RoomDocument.get_max_object_layers(room_data))
+		var label_txt := "%s [E%d]" % [str(obj.get("name", "Objekt-Feld")), lvl]
 		if bool(obj.get("blocks_objects_below", false)):
-			label_txt += " [Blockiert]"
+			label_txt += " [Block]"
 		var ty := screen_rect.position.y + screen_rect.size.y * 0.5 + 5.0
 		draw_string(font, Vector2(screen_rect.position.x + 4.0, ty), label_txt, HORIZONTAL_ALIGNMENT_CENTER, maxf(24.0, screen_rect.size.x - 8.0), 13, Color("#FFFFFF"))
 
 	if selected_kind == "object" and str(obj.get("id", "")) == selected_id:
 		draw_rect(screen_rect, Color("#FBBF24"), false, 2.5)
-		var handle_rect := Rect2(screen_rect.end - Vector2(6, 6), Vector2(12, 12))
-		draw_rect(handle_rect, Color("#FBBF24"), true)
-		draw_rect(handle_rect, Color("#111827"), false, 1.5)
+		var corner_pts := [
+			screen_rect.position,
+			Vector2(screen_rect.end.x, screen_rect.position.y),
+			Vector2(screen_rect.position.x, screen_rect.end.y),
+			screen_rect.end,
+		]
+		for cp in corner_pts:
+			var handle_rect := Rect2(cp - Vector2(5, 5), Vector2(10, 10))
+			draw_rect(handle_rect, Color("#FBBF24"), true)
+			draw_rect(handle_rect, Color("#111827"), false, 1.5)
 
 
 func _draw_exit(ex: Dictionary, font: Font) -> void:

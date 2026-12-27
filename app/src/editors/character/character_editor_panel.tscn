@@ -48,12 +48,12 @@ size_flags_vertical = 3
 theme_override_constants/separation = 6
 
 [node name="LeftPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
-custom_minimum_size = Vector2(260, 0)
+custom_minimum_size = Vector2(225, 0)
 layout_mode = 2
 
 [node name="LeftVBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="CharHeader" type="Label" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
 layout_mode = 2
@@ -62,13 +62,13 @@ text = "FIGUREN & NPCs"
 
 [node name="CharBtnRow" type="HBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="AddCharButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/CharBtnRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-text = "+ Neue Figur / NPC"
+text = "+ Figur / NPC"
 
 [node name="DelCharButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/CharBtnRow"]
 unique_name_in_owner = true
@@ -76,8 +76,9 @@ layout_mode = 2
 text = "Löschen"
 
 [node name="CharScroll" type="ScrollContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
-custom_minimum_size = Vector2(0, 150)
+custom_minimum_size = Vector2(0, 140)
 layout_mode = 2
+horizontal_scroll_mode = 0
 
 [node name="CharListBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/CharScroll"]
 unique_name_in_owner = true
@@ -91,11 +92,13 @@ layout_mode = 2
 [node name="AnimHeader" type="Label" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
-text = "ANIMATIONEN (4 RICHTUNGEN & AKTIONEN)"
+text = "ANIMATIONEN (4 RICHTUNGEN)"
+autowrap_mode = 3
 
 [node name="AnimScroll" type="ScrollContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
 
 [node name="AnimListBox" type="VBoxContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/AnimScroll"]
 unique_name_in_owner = true
@@ -111,7 +114,7 @@ theme_override_constants/separation = 4
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-placeholder_text = "Neue Aktion (z. B. Zaubern)"
+placeholder_text = "Neue Aktion …"
 
 [node name="AddAnimButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/CustomAnimRow"]
 unique_name_in_owner = true
@@ -138,11 +141,12 @@ layout_mode = 2
 
 [node name="PlayVBox" type="VBoxContainer" parent="RootVBox/MainHBox/CenterVBox/PlaybackPanel"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
-[node name="ControlRow" type="HBoxContainer" parent="RootVBox/MainHBox/CenterVBox/PlaybackPanel/PlayVBox"]
+[node name="ControlRow" type="HFlowContainer" parent="RootVBox/MainHBox/CenterVBox/PlaybackPanel/PlayVBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 4
 
 [node name="PlayPauseButton" type="Button" parent="RootVBox/MainHBox/CenterVBox/PlaybackPanel/PlayVBox/ControlRow"]
 unique_name_in_owner = true
@@ -164,9 +168,6 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "0 Bilder"
 
-[node name="SepP" type="VSeparator" parent="RootVBox/MainHBox/CenterVBox/PlaybackPanel/PlayVBox/ControlRow"]
-layout_mode = 2
-
 [node name="FpsLbl" type="Label" parent="RootVBox/MainHBox/CenterVBox/PlaybackPanel/PlayVBox/ControlRow"]
 layout_mode = 2
 text = "FPS:"
@@ -181,7 +182,7 @@ value = 8.0
 
 [node name="DurLbl" type="Label" parent="RootVBox/MainHBox/CenterVBox/PlaybackPanel/PlayVBox/ControlRow"]
 layout_mode = 2
-text = "Bilddauer (ms):"
+text = "Dauer (ms):"
 
 [node name="DurationMsSpin" type="SpinBox" parent="RootVBox/MainHBox/CenterVBox/PlaybackPanel/PlayVBox/ControlRow"]
 unique_name_in_owner = true
@@ -197,9 +198,10 @@ layout_mode = 2
 button_pressed = true
 text = "Endlosschleife"
 
-[node name="FrameHeaderRow" type="HBoxContainer" parent="RootVBox/MainHBox/CenterVBox/PlaybackPanel/PlayVBox"]
+[node name="FrameHeaderRow" type="HFlowContainer" parent="RootVBox/MainHBox/CenterVBox/PlaybackPanel/PlayVBox"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 4
 
 [node name="FramesLbl" type="Label" parent="RootVBox/MainHBox/CenterVBox/PlaybackPanel/PlayVBox/FrameHeaderRow"]
 layout_mode = 2
@@ -208,11 +210,12 @@ text = "Einzelbilder dieser Animation:"
 [node name="ImportFramesButton" type="Button" parent="RootVBox/MainHBox/CenterVBox/PlaybackPanel/PlayVBox/FrameHeaderRow"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "+ Einzelbilder importieren (BMP/PNG) …"
+text = "+ Bilder laden (BMP/PNG/GIF) …"
 
 [node name="FrameScroll" type="ScrollContainer" parent="RootVBox/MainHBox/CenterVBox/PlaybackPanel/PlayVBox"]
-custom_minimum_size = Vector2(0, 74)
+custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
+vertical_scroll_mode = 0
 
 [node name="FrameListBox" type="HBoxContainer" parent="RootVBox/MainHBox/CenterVBox/PlaybackPanel/PlayVBox/FrameScroll"]
 unique_name_in_owner = true
@@ -220,16 +223,17 @@ layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="RightPanel" type="PanelContainer" parent="RootVBox/MainHBox"]
-custom_minimum_size = Vector2(280, 0)
+custom_minimum_size = Vector2(240, 0)
 layout_mode = 2
 
 [node name="RightScroll" type="ScrollContainer" parent="RootVBox/MainHBox/RightPanel"]
 layout_mode = 2
+horizontal_scroll_mode = 0
 
 [node name="RightVBox" type="VBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="PropsTitle" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
 layout_mode = 2
@@ -248,28 +252,33 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 text = "Spielbare Hauptfigur (sonst NPC)"
+autowrap_mode = 3
 
 [node name="ColorLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
 layout_mode = 2
-text = "Dialog-Textfarbe dieser Figur:"
+text = "Dialog-Textfarbe:"
+autowrap_mode = 3
 
 [node name="TextColorPicker" type="ColorPickerButton" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 color = Color(1, 0.878, 0.4, 1)
 
 [node name="CharFontLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
 layout_mode = 2
-text = "Eigene Dialog-Schriftart dieser Figur:"
+text = "Dialog-Schriftart dieser Figur:"
+autowrap_mode = 3
 
 [node name="CharDialogFontOption" type="OptionButton" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+clip_text = true
 
-[node name="CharFontStyleRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+[node name="CharFontStyleRow" type="HFlowContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
 
 [node name="CharDialogFontSizeSpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/CharFontStyleRow"]
 unique_name_in_owner = true
@@ -278,11 +287,11 @@ size_flags_horizontal = 3
 min_value = 12.0
 max_value = 36.0
 value = 18.0
-suffix = " px"
+suffix = "px"
 
 [node name="CharOutlineColorPicker" type="ColorPickerButton" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/CharFontStyleRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(46, 34)
+custom_minimum_size = Vector2(36, 28)
 layout_mode = 2
 tooltip_text = "Umrandungsfarbe"
 color = Color(0, 0, 0, 1)
@@ -293,15 +302,17 @@ layout_mode = 2
 min_value = 0.0
 max_value = 10.0
 value = 2.0
-prefix = "Rand "
+prefix = "R"
 
 [node name="VoiceLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
 layout_mode = 2
-text = "Stimmenprofil (für spätere Sprachausgabe):"
+text = "Stimmenprofil (Sprachausgabe):"
+autowrap_mode = 3
 
 [node name="VoiceProfileOption" type="OptionButton" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+clip_text = true
 
 [node name="FacingLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
 layout_mode = 2
@@ -310,10 +321,12 @@ text = "Standard-Blickrichtung:"
 [node name="DefaultFacingOption" type="OptionButton" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+clip_text = true
 
 [node name="SpeedLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
 layout_mode = 2
-text = "Laufgeschwindigkeit (Pixel / Sek.):"
+text = "Laufgeschwindigkeit (Px/Sek.):"
+autowrap_mode = 3
 
 [node name="WalkSpeedSpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
 unique_name_in_owner = true
@@ -326,6 +339,7 @@ value = 220.0
 [node name="ScaleLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
 layout_mode = 2
 text = "Darstellungsgröße (Skalierung):"
+autowrap_mode = 3
 
 [node name="CharScaleSpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
 unique_name_in_owner = true
@@ -339,13 +353,14 @@ value = 1.0
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
-theme_override_font_sizes/font_size = 13
-text = "Tipp: Du kannst mehrere Einzelbilder (PNG/BMP) auf einmal auswählen. Jeder NPC bekommt eine eigene ID."
+theme_override_font_sizes/font_size = 12
+text = "Tipp: Du kannst mehrere Einzelbilder (BMP/PNG/GIF) auf einmal auswählen. Für Sprechen gibt es alle 4 Richtungen (Vorne/Hinten/Links/Rechts)."
+autowrap_mode = 3
 
 [node name="FrameFileDialog" type="FileDialog" parent="."]
 unique_name_in_owner = true
 title = "Einzelbilder für Animation importieren (Mehrfachauswahl möglich)"
 file_mode = 1
 access = 2
-filters = PackedStringArray("*.png, *.bmp, *.webp ; Grafik-Dateien")
+filters = PackedStringArray("*.png, *.bmp, *.gif, *.webp ; Grafik-Dateien")
 use_native_dialog = true

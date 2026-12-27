@@ -110,6 +110,12 @@ func advance_line() -> Dictionary:
 	for act in node.get("actions", []):
 		_collected_actions.append(act)
 
+	var raw_anim := str(node.get("animation", "talk"))
+	var resolved_anim := raw_anim
+	if raw_anim == "talk" and not speaker_char.is_empty():
+		var speaker_facing := str(facing_updates.get(speaker_id, speaker_char.get("default_facing", "front")))
+		resolved_anim = CharacterDocument.get_talk_animation_id(speaker_char, speaker_facing)
+
 	current_line_info = {
 		"dialog_id": active_dialog_id,
 		"node_id": str(node.get("id", "")),
@@ -123,7 +129,7 @@ func advance_line() -> Dictionary:
 		"auto_delay_before_sec": float(node.get("auto_delay_before_sec", 0.0)),
 		"voice_audio_file": str(node.get("voice_audio_file", "")),
 		"sfx_id": str(node.get("sfx_id", "")),
-		"animation": str(node.get("animation", "talk")),
+		"animation": resolved_anim,
 		"facing_updates": facing_updates,
 		"line_index": _queue_index,
 		"total_lines": _queue.size(),

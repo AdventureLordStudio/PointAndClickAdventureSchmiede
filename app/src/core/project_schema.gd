@@ -74,7 +74,7 @@ static func create_default_chapters(first_room_id: String = "room_start") -> Dic
 static func create_default_room(
 	room_id: String = "room_start",
 	chapter_id: String = "chap_01",
-	room_name: String = "Startraum",
+	room_name: String = "Raum 1",
 	logical_size: Vector2i = Vector2i(1024, 768)
 ) -> Dictionary:
 	return {
@@ -138,6 +138,10 @@ static func create_default_characters(with_example_hero: bool = true) -> Diction
 				"walk_back": {"frames": [], "fps": 8.0, "loop": true},
 				"walk_left": {"frames": [], "fps": 8.0, "loop": true},
 				"walk_right": {"frames": [], "fps": 8.0, "loop": true},
+				"talk_front": {"frames": [], "fps": 8.0, "loop": true},
+				"talk_back": {"frames": [], "fps": 8.0, "loop": true},
+				"talk_left": {"frames": [], "fps": 8.0, "loop": true},
+				"talk_right": {"frames": [], "fps": 8.0, "loop": true},
 				"talk": {"frames": [], "fps": 8.0, "loop": true},
 			},
 		})

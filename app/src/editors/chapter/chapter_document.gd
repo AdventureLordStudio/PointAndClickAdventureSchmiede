@@ -63,6 +63,20 @@ static func create_chapter(
 	return chap
 
 
+const DEFAULT_MAX_CHAPTERS := 3
+
+
+static func get_max_chapters(bundle: Dictionary) -> int:
+	var cfg: Dictionary = bundle.get("config", {})
+	return clampi(int(cfg.get("max_chapters", DEFAULT_MAX_CHAPTERS)), 1, 10)
+
+
+static func set_max_chapters(bundle: Dictionary, max_chapters: int) -> void:
+	if not bundle.has("config") or typeof(bundle["config"]) != TYPE_DICTIONARY:
+		bundle["config"] = {}
+	bundle["config"]["max_chapters"] = clampi(max_chapters, 1, 10)
+
+
 static func delete_chapter(bundle: Dictionary, chapter_id: String) -> bool:
 	var arr := get_chapters(bundle)
 	if arr.size() <= 1:
@@ -70,9 +84,21 @@ static func delete_chapter(bundle: Dictionary, chapter_id: String) -> bool:
 	for i in range(arr.size()):
 		if str(arr[i].get("id", "")) == chapter_id:
 			arr.remove_at(i)
+			var fallback_cid := str(arr[0].get("id", "chap_01"))
 			var cfg: Dictionary = bundle.get("config", {})
 			if str(cfg.get("start_chapter_id", "")) == chapter_id and not arr.is_empty():
-				cfg["start_chapter_id"] = str(arr[0].get("id", ""))
+				cfg["start_chapter_id"] = fallback_cid
+			# Räume dieses gelöschten Kapitels entfernen (sofern noch Räume im Projekt bleiben), sonst dem ersten Kapitel zuordnen
+			var rooms: Dictionary = bundle.get("rooms", {})
+			var chap_rooms: Array[String] = []
+			for rk in rooms.keys():
+				if str(rooms[rk].get("chapter_id", "")) == chapter_id:
+					chap_rooms.append(str(rk))
+			for rid in chap_rooms:
+				if rooms.size() > 1:
+					rooms.erase(rid)
+				else:
+					rooms[rid]["chapter_id"] = fallback_cid
 			return true
 	return false
 

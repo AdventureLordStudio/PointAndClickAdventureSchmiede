@@ -381,15 +381,14 @@ func get_active_room_state_key() -> String:
 	if rid.is_empty():
 		return "A"
 	var rstate := StateSchema.ensure_room_state(save_data, rid)
-	var st := str(rstate.get("active_room_state", "A")).to_upper()
-	return "B" if st == "B" else "A"
+	return RoomDocument.normalize_state_key(str(rstate.get("active_room_state", "A")))
 
 
 func set_room_state_key(room_id: String, state_key: String) -> bool:
-	## Schaltet einen Raum dauerhaft zwischen Zustand A und Zustand B um (eigenes Bild + eigene Walkmap).
+	## Schaltet einen Raum dauerhaft zwischen Zustand A, B, C und D um (eigenes Bild + eigene Walkmap).
 	if not bundle.get("rooms", {}).has(room_id):
 		return false
-	var clean_key := "B" if state_key.to_upper() == "B" else "A"
+	var clean_key := RoomDocument.normalize_state_key(state_key)
 	var rstate := StateSchema.ensure_room_state(save_data, room_id)
 	rstate["active_room_state"] = clean_key
 	if str(save_data.get("current_room_id", "")) == room_id:
