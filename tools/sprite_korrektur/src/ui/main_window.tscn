@@ -1,0 +1,442 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/ui/main_window.gd" id="1_main"]
+[ext_resource type="Script" path="res://src/ui/sprite_preview_canvas.gd" id="2_canvas"]
+
+[node name="MainWindow" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_main")
+
+[node name="RootBg" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0823529, 0.105882, 0.14902, 1)
+
+[node name="MainVBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = 8.0
+offset_right = -10.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderPanel" type="PanelContainer" parent="MainVBox"]
+layout_mode = 2
+
+[node name="HeaderHBox" type="HBoxContainer" parent="MainVBox/HeaderPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="MainVBox/HeaderPanel/HeaderHBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Charakter- & Item-Korrektur 1.0"
+
+[node name="Sep1" type="VSeparator" parent="MainVBox/HeaderPanel/HeaderHBox"]
+layout_mode = 2
+
+[node name="OpenFilesBtn" type="Button" parent="MainVBox/HeaderPanel/HeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Bilder öffnen (GIF/PNG) …"
+
+[node name="OpenFolderBtn" type="Button" parent="MainVBox/HeaderPanel/HeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Ganzen Ordner laden …"
+
+[node name="ClearListBtn" type="Button" parent="MainVBox/HeaderPanel/HeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Liste leeren"
+
+[node name="Spacer" type="Control" parent="MainVBox/HeaderPanel/HeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="AutoAllBtn" type="Button" parent="MainVBox/HeaderPanel/HeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Automatisch erkennen (Alle)"
+
+[node name="SaveAllBtn" type="Button" parent="MainVBox/HeaderPanel/HeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Alle korrigieren & speichern"
+
+[node name="OpenOutDirBtn" type="Button" parent="MainVBox/HeaderPanel/HeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Korrektur-Ordner öffnen"
+
+[node name="BodyHBox" type="HBoxContainer" parent="MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="LeftPanel" type="PanelContainer" parent="MainVBox/BodyHBox"]
+custom_minimum_size = Vector2(250, 0)
+layout_mode = 2
+
+[node name="LeftVBox" type="VBoxContainer" parent="MainVBox/BodyHBox/LeftPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ListHeaderLabel" type="Label" parent="MainVBox/BodyHBox/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Geladene Bilder (0)"
+
+[node name="GifAllFramesCheck" type="CheckBox" parent="MainVBox/BodyHBox/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Animierte GIFs komplett zerlegen"
+
+[node name="FileList" type="ItemList" parent="MainVBox/BodyHBox/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="RemoveSelectedBtn" type="Button" parent="MainVBox/BodyHBox/LeftPanel/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Markiertes Bild entfernen"
+
+[node name="CenterVBox" type="VBoxContainer" parent="MainVBox/BodyHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="CanvasToolbar" type="HBoxContainer" parent="MainVBox/BodyHBox/CenterVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ViewBeforeBtn" type="Button" parent="MainVBox/BodyHBox/CenterVBox/CanvasToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+text = "Zuschnitt bearbeiten"
+
+[node name="ViewAfterBtn" type="Button" parent="MainVBox/BodyHBox/CenterVBox/CanvasToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Fertiges Ergebnis (Nachher)"
+
+[node name="Sep2" type="VSeparator" parent="MainVBox/BodyHBox/CenterVBox/CanvasToolbar"]
+layout_mode = 2
+
+[node name="ToolCropBtn" type="Button" parent="MainVBox/BodyHBox/CenterVBox/CanvasToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+text = "Rahmen ziehen"
+
+[node name="ToolWandBtn" type="Button" parent="MainVBox/BodyHBox/CenterVBox/CanvasToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Zauberstab (Innen transparent)"
+
+[node name="UndoWandBtn" type="Button" parent="MainVBox/BodyHBox/CenterVBox/CanvasToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Rückgängig"
+
+[node name="Spacer2" type="Control" parent="MainVBox/BodyHBox/CenterVBox/CanvasToolbar"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="AnimPreviewBtn" type="Button" parent="MainVBox/BodyHBox/CenterVBox/CanvasToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "▶ Animation testen"
+
+[node name="ZoomOutBtn" type="Button" parent="MainVBox/BodyHBox/CenterVBox/CanvasToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "−"
+
+[node name="ZoomFitBtn" type="Button" parent="MainVBox/BodyHBox/CenterVBox/CanvasToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Einpassen"
+
+[node name="ZoomInBtn" type="Button" parent="MainVBox/BodyHBox/CenterVBox/CanvasToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+"
+
+[node name="PreviewCanvas" type="Control" parent="MainVBox/BodyHBox/CenterVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_canvas")
+
+[node name="MetricsLabel" type="Label" parent="MainVBox/BodyHBox/CenterVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Tipp: Öffne ein oder mehrere GIF/PNG-Bilder. Grün = neuer Zuschnitt, Orange = Bodenlinie (Wegpunkt)."
+autowrap_mode = 3
+
+[node name="RightPanel" type="PanelContainer" parent="MainVBox/BodyHBox"]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+
+[node name="RightScroll" type="ScrollContainer" parent="MainVBox/BodyHBox/RightPanel"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="RightVBox" type="VBoxContainer" parent="MainVBox/BodyHBox/RightPanel/RightScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Sec1Label" type="Label" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "1. Art der Bilder"
+
+[node name="WorkModeOption" type="OptionButton" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="UniformCharCheck" type="CheckBox" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Einheitliche Größe für ganze Figur (kein Wackeln)"
+
+[node name="SquareItemCheck" type="CheckBox" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "Quadratisch fürs Inventar zentrieren"
+
+[node name="HSep1" type="HSeparator" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+
+[node name="Sec2Label" type="Label" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "2. Automatik & Hintergrund"
+
+[node name="RemoveBgCheck" type="CheckBox" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Außen-Hintergrund transparent (z. B. Weiß aus Paint)"
+
+[node name="BgTolHBox" type="HBoxContainer" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+
+[node name="BgTolLbl" type="Label" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/BgTolHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Farb-Toleranz (Rand):"
+
+[node name="BgTolSpin" type="SpinBox" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/BgTolHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 80.0
+value = 18.0
+
+[node name="OpaqueWarnLabel" type="Label" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.988235, 0.827451, 0.301961, 1)
+text = "Hinweis: Dieses Bild hat keinen transparenten Hintergrund. Aktiviere oben „Außen-Hintergrund transparent“, um Weiß außen sicher zu entfernen (weißes Hemd innen bleibt geschützt!)."
+autowrap_mode = 3
+
+[node name="AlphaThreshHBox" type="HBoxContainer" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+
+[node name="AlphaThreshLbl" type="Label" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/AlphaThreshHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Alpha-Schwelle (Staubpixel):"
+
+[node name="AlphaThreshSpin" type="SpinBox" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/AlphaThreshHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 1.0
+max_value = 128.0
+value = 10.0
+
+[node name="PadGrid" type="GridContainer" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+columns = 2
+
+[node name="PadSideLbl" type="Label" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/PadGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Rand Links/Rechts (px):"
+
+[node name="PadSideSpin" type="SpinBox" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/PadGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 50.0
+
+[node name="PadTopLbl" type="Label" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/PadGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Rand Oben (px):"
+
+[node name="PadTopSpin" type="SpinBox" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/PadGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 50.0
+
+[node name="PadBotLbl" type="Label" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/PadGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Rand Unten / Füße (0 = exakt!):"
+
+[node name="PadBotSpin" type="SpinBox" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/PadGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 50.0
+
+[node name="HSep2" type="HSeparator" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+
+[node name="Sec3Label" type="Label" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "3. Manuelle Feinkorrektur (aktuelles Bild)"
+
+[node name="CropGrid" type="GridContainer" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+columns = 2
+
+[node name="CropLeftLbl" type="Label" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/CropGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Links abschneiden (px):"
+
+[node name="CropLeftSpin" type="SpinBox" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/CropGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 4096.0
+
+[node name="CropTopLbl" type="Label" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/CropGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Oben abschneiden (px):"
+
+[node name="CropTopSpin" type="SpinBox" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/CropGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 4096.0
+
+[node name="CropRightLbl" type="Label" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/CropGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Rechts abschneiden (px):"
+
+[node name="CropRightSpin" type="SpinBox" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/CropGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 4096.0
+
+[node name="CropBotLbl" type="Label" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/CropGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Unten abschneiden (px):"
+
+[node name="CropBotSpin" type="SpinBox" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox/CropGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 4096.0
+
+[node name="ResetAutoOneBtn" type="Button" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Automatik für dieses Bild wiederherstellen"
+
+[node name="HSep3" type="HSeparator" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+
+[node name="Sec4Label" type="Label" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "4. Korrektur-Ordner (Originale bleiben heil!)"
+
+[node name="OutDirEdit" type="LineEdit" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Automatisch: <Bildordner>/Korrigiert"
+
+[node name="ChooseOutDirBtn" type="Button" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Korrektur-Ordner wählen …"
+
+[node name="SaveOneBtn" type="Button" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Nur dieses Bild speichern (PNG)"
+
+[node name="SaveAllSideBtn" type="Button" parent="MainVBox/BodyHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Alle Bilder korrigieren & speichern"
+
+[node name="StatusLabel" type="Label" parent="MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.52549, 0.937255, 0.67451, 1)
+text = "Bereit – Originale werden niemals überschrieben. Alles wird verlustfrei als PNG im Korrektur-Ordner gespeichert."
+
+[node name="OpenFilesDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Figuren- oder Item-Bilder auswählen (GIF / PNG / BMP)"
+ok_button_text = "Öffnen"
+file_mode = 1
+access = 2
+use_native_dialog = true
+
+[node name="OpenFolderDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Ordner mit Figuren- oder Item-Bildern auswählen"
+ok_button_text = "Ordner laden"
+file_mode = 2
+access = 2
+use_native_dialog = true
+
+[node name="ChooseOutDirDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Korrektur-Ordner auswählen"
+ok_button_text = "Diesen Ordner verwenden"
+file_mode = 2
+access = 2
+use_native_dialog = true
+
+[node name="NoticeDialog" type="AcceptDialog" parent="."]
+unique_name_in_owner = true
+title = "Hinweis"
+ok_button_text = "Verstanden"
+
+[node name="AnimTimer" type="Timer" parent="."]
+unique_name_in_owner = true
+wait_time = 0.22

@@ -1,0 +1,30 @@
+; Engine configuration file.
+
+config_version=5
+
+[application]
+
+config/name="Charakter- & Item-Korrektur 1.0"
+config/description="Eigenständiges Korrektur-Werkzeug für Figuren-, NPC- und Item-Bilder (GIF & PNG) – automatischer & manueller Zuschnitt mit exakter Bodenlinie"
+config/version="1.0.0"
+run/main_scene="res://src/ui/main_window.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[display]
+
+window/size/viewport_width=1360
+window/size/viewport_height=820
+window/size/window_width_override=1280
+window/size/window_height_override=760
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[internationalization]
+
+locale/fallback="de"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
