@@ -638,6 +638,23 @@ static func add_gray_field(room: Dictionary, field_name: String, rect: Rect2, on
 	return obj
 
 
+static func add_item_field(room: Dictionary, item_data: Dictionary, rect: Rect2, only_in_state: String = "") -> Dictionary:
+	## Platziert einen definierten Gegenstand als Gegenstand-Feld in der Kulisse (mit frei wählbarer Ebene!).
+	var norm := rect.abs()
+	var ml := get_max_object_layers(room)
+	var mid_lvl := clampi(int(ceil(float(ml) * 0.5)), 1, ml)
+	var item_name := str(item_data.get("name", "Gegenstand"))
+	var item_img := str(item_data.get("scene_image", item_data.get("icon", "")))
+	var obj := add_object(room, item_name, item_img, norm.position, "item_field", mid_lvl * 10, 1.0, norm.size)
+	obj["hotspot_rect"] = [roundf(norm.position.x), roundf(norm.position.y), roundf(norm.size.x), roundf(norm.size.y)]
+	obj["linked_item_id"] = str(item_data.get("id", ""))
+	obj["layer_depth"] = "middle"
+	obj["layer_level"] = mid_lvl
+	obj["blocks_objects_below"] = false
+	obj["only_in_state"] = only_in_state
+	return obj
+
+
 static func set_object_layer_depth(room: Dictionary, obj_id: String, depth_id: String) -> bool:
 	var obj := find_object(room, obj_id)
 	if obj.is_empty():
@@ -774,12 +791,115 @@ static func move_npc(room: Dictionary, npc_id: String, new_pos: Vector2) -> bool
 	return true
 
 
+static func get_npc_movement_polygon(npc: Dictionary) -> Array:
+	var raw: Variant = npc.get("movement_polygon", [])
+	if typeof(raw) == TYPE_ARRAY and (raw as Array).size() >= 3:
+		return raw
+	var mb: Array = npc.get("movement_bounds", [])
+	if mb.size() == 4:
+		var x := float(mb[0])
+		var y := float(mb[1])
+		var w := maxf(20.0, float(mb[2]))
+		var h := maxf(20.0, float(mb[3]))
+		var poly := [
+			[roundf(x), roundf(y)],
+			[roundf(x + w), roundf(y)],
+			[roundf(x + w), roundf(y + h)],
+			[roundf(x), roundf(y + h)],
+		]
+		npc["movement_polygon"] = poly
+		return poly
+	return []
+
+
+static func _sync_npc_bounds_from_polygon(npc: Dictionary) -> void:
+	var poly := get_npc_movement_polygon(npc)
+	if poly.size() < 3:
+		return
+	var min_x := 1e9
+	var min_y := 1e9
+	var max_x := -1e9
+	var max_y := -1e9
+	for p in poly:
+		if typeof(p) == TYPE_ARRAY and (p as Array).size() >= 2:
+			min_x = minf(min_x, float(p[0]))
+			min_y = minf(min_y, float(p[1]))
+			max_x = maxf(max_x, float(p[0]))
+			max_y = maxf(max_y, float(p[1]))
+	if max_x > min_x and max_y > min_y:
+		npc["movement_bounds"] = [roundf(min_x), roundf(min_y), roundf(max_x - min_x), roundf(max_y - min_y)]
+
+
 static func set_npc_movement_bounds(room: Dictionary, npc_id: String, rect: Rect2) -> bool:
 	var npc := find_npc(room, npc_id)
 	if npc.is_empty():
 		return false
 	var norm := rect.abs()
 	npc["movement_bounds"] = [roundf(norm.position.x), roundf(norm.position.y), roundf(norm.size.x), roundf(norm.size.y)]
+	npc["movement_polygon"] = [
+		[roundf(norm.position.x), roundf(norm.position.y)],
+		[roundf(norm.end.x), roundf(norm.position.y)],
+		[roundf(norm.end.x), roundf(norm.end.y)],
+		[roundf(norm.position.x), roundf(norm.end.y)],
+	]
+	return true
+
+
+static func move_npc_movement_vertex(room: Dictionary, npc_id: String, vert_idx: int, new_pos: Vector2) -> bool:
+	var npc := find_npc(room, npc_id)
+	if npc.is_empty():
+		return false
+	var poly := get_npc_movement_polygon(npc)
+	if vert_idx < 0 or vert_idx >= poly.size():
+		return false
+	poly[vert_idx] = [roundf(new_pos.x), roundf(new_pos.y)]
+	npc["movement_polygon"] = poly
+	_sync_npc_bounds_from_polygon(npc)
+	return true
+
+
+static func insert_npc_movement_vertex(room: Dictionary, npc_id: String, after_idx: int, new_pos: Vector2) -> bool:
+	var npc := find_npc(room, npc_id)
+	if npc.is_empty():
+		return false
+	var poly := get_npc_movement_polygon(npc)
+	if poly.size() < 3 or after_idx < 0 or after_idx >= poly.size():
+		return false
+	poly.insert(after_idx + 1, [roundf(new_pos.x), roundf(new_pos.y)])
+	npc["movement_polygon"] = poly
+	_sync_npc_bounds_from_polygon(npc)
+	return true
+
+
+static func remove_npc_movement_vertex(room: Dictionary, npc_id: String, vert_idx: int) -> bool:
+	var npc := find_npc(room, npc_id)
+	if npc.is_empty():
+		return false
+	var poly := get_npc_movement_polygon(npc)
+	if poly.size() <= 3 or vert_idx < 0 or vert_idx >= poly.size():
+		return false
+	poly.remove_at(vert_idx)
+	npc["movement_polygon"] = poly
+	_sync_npc_bounds_from_polygon(npc)
+	return true
+
+
+static func translate_npc_movement_polygon(room: Dictionary, npc_id: String, delta: Vector2, stage_bounds: Vector2 = Vector2(1024, 768)) -> bool:
+	var npc := find_npc(room, npc_id)
+	if npc.is_empty():
+		return false
+	var poly := get_npc_movement_polygon(npc)
+	if poly.size() < 3:
+		return false
+	for i in range(poly.size()):
+		var p: Array = poly[i]
+		if p.size() >= 2:
+			poly[i] = [
+				roundf(clampf(float(p[0]) + delta.x, 0.0, stage_bounds.x)),
+				roundf(clampf(float(p[1]) + delta.y, 0.0, stage_bounds.y)),
+			]
+	npc["movement_polygon"] = poly
+	_sync_npc_bounds_from_polygon(npc)
 	return true
 
 

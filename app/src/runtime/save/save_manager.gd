@@ -14,11 +14,41 @@ const SNAPSHOTS_SUBDIR := "saves/test_snapshots"
 
 static func get_slot_count(bundle: Dictionary) -> int:
 	var cfg: Dictionary = bundle.get("config", {})
-	return maxi(1, int(cfg.get("save_slot_count", AppConstants.DEFAULT_SAVE_SLOTS)))
+	return clampi(int(cfg.get("save_slot_count", AppConstants.DEFAULT_SAVE_SLOTS)), 1, AppConstants.MAX_SAVE_SLOTS)
+
+
+static func set_slot_count(bundle: Dictionary, count: int) -> void:
+	if not bundle.has("config") or typeof(bundle["config"]) != TYPE_DICTIONARY:
+		bundle["config"] = {}
+	bundle["config"]["save_slot_count"] = clampi(count, 1, AppConstants.MAX_SAVE_SLOTS)
+
+
+static func is_thumbnails_enabled(bundle: Dictionary) -> bool:
+	var cfg: Dictionary = bundle.get("config", {})
+	return bool(cfg.get("save_slot_thumbnails", true))
+
+
+static func set_thumbnails_enabled(bundle: Dictionary, enabled: bool) -> void:
+	if not bundle.has("config") or typeof(bundle["config"]) != TYPE_DICTIONARY:
+		bundle["config"] = {}
+	bundle["config"]["save_slot_thumbnails"] = enabled
 
 
 static func get_slot_path(save_root_dir: String, slot_number: int) -> String:
 	return save_root_dir.path_join(SLOTS_SUBDIR).path_join("slot_%02d.json" % slot_number)
+
+
+static func get_slot_thumbnail_path(save_root_dir: String, slot_number: int) -> String:
+	return save_root_dir.path_join(SLOTS_SUBDIR).path_join("slot_%02d.png" % slot_number)
+
+
+static func load_slot_thumbnail(thumb_path: String) -> ImageTexture:
+	if thumb_path.is_empty() or not FileAccess.file_exists(thumb_path):
+		return null
+	var img := Image.new()
+	if img.load(thumb_path) == OK:
+		return ImageTexture.create_from_image(img)
+	return null
 
 
 static func can_save_player_slot(lock_manager: Node, is_safe_checkpoint: bool = false) -> Dictionary:
@@ -37,10 +67,12 @@ static func save_to_slot(
 	label: String = "",
 	lock_manager: Node = null,
 	is_safe_checkpoint: bool = false,
-	max_slots: int = AppConstants.DEFAULT_SAVE_SLOTS
+	max_slots: int = AppConstants.DEFAULT_SAVE_SLOTS,
+	thumbnail_img: Image = null
 ) -> Dictionary:
-	if slot_number < 1 or slot_number > max_slots:
-		return {"ok": false, "error": "Ungültiger Speicherplatz: %d (erlaubt: 1 bis %d)." % [slot_number, max_slots]}
+	var safe_max := clampi(max_slots, 1, AppConstants.MAX_SAVE_SLOTS)
+	if slot_number < 1 or slot_number > safe_max:
+		return {"ok": false, "error": "Ungültiger Speicherplatz: %d (erlaubt: 1 bis %d)." % [slot_number, safe_max]}
 
 	var check := can_save_player_slot(lock_manager, is_safe_checkpoint)
 	if not bool(check["allowed"]):
@@ -66,7 +98,16 @@ static func save_to_slot(
 	var write_err := ProjectRepository._write_json_safe(path, copy)
 	if not write_err.is_empty():
 		return {"ok": false, "error": write_err}
-	return {"ok": true, "path": path, "save_data": copy, "error": ""}
+
+	var thumb_path := get_slot_thumbnail_path(save_root_dir, slot_number)
+	var saved_thumb := ""
+	if thumbnail_img != null and not thumbnail_img.is_empty():
+		if thumbnail_img.save_png(thumb_path) == OK:
+			saved_thumb = thumb_path
+	elif FileAccess.file_exists(thumb_path):
+		DirAccess.remove_absolute(thumb_path)
+
+	return {"ok": true, "path": path, "thumbnail_path": saved_thumb, "save_data": copy, "error": ""}
 
 
 static func load_from_slot(save_root_dir: String, slot_number: int) -> Dictionary:
@@ -76,6 +117,9 @@ static func load_from_slot(save_root_dir: String, slot_number: int) -> Dictionar
 
 static func delete_slot(save_root_dir: String, slot_number: int) -> bool:
 	var path := get_slot_path(save_root_dir, slot_number)
+	var thumb_path := get_slot_thumbnail_path(save_root_dir, slot_number)
+	if FileAccess.file_exists(thumb_path):
+		DirAccess.remove_absolute(thumb_path)
 	if not FileAccess.file_exists(path):
 		return false
 	return DirAccess.remove_absolute(path) == OK
@@ -83,8 +127,10 @@ static func delete_slot(save_root_dir: String, slot_number: int) -> bool:
 
 static func list_slots(save_root_dir: String, slot_count: int = AppConstants.DEFAULT_SAVE_SLOTS) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for i in range(1, maxi(1, slot_count) + 1):
+	var clamped_count := clampi(slot_count, 1, AppConstants.MAX_SAVE_SLOTS)
+	for i in range(1, clamped_count + 1):
 		var path := get_slot_path(save_root_dir, i)
+		var thumb := get_slot_thumbnail_path(save_root_dir, i)
 		if FileAccess.file_exists(path):
 			var loaded := _load_save_file(path)
 			if loaded["ok"]:
@@ -97,6 +143,7 @@ static func list_slots(save_root_dir: String, slot_count: int = AppConstants.DEF
 					"chapter_id": str(d.get("current_chapter_id", "")),
 					"room_id": str(d.get("current_room_id", "")),
 					"path": path,
+					"thumbnail_path": thumb if FileAccess.file_exists(thumb) else "",
 				})
 				continue
 		out.append({
@@ -107,6 +154,7 @@ static func list_slots(save_root_dir: String, slot_count: int = AppConstants.DEF
 			"chapter_id": "",
 			"room_id": "",
 			"path": path,
+			"thumbnail_path": "",
 		})
 	return out
 

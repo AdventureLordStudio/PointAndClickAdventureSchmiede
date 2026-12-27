@@ -28,6 +28,30 @@ const STANDARD_ANIMATIONS := [
 	{"id": "talk_right", "label": "Sprechen – Rechts", "default_fps": 8.0, "loop": true},
 	{"id": "talk", "label": "Sprechen (Allgemein)", "default_fps": 8.0, "loop": true},
 	{"id": "use", "label": "Benutzen / Nehmen", "default_fps": 8.0, "loop": false},
+	{"id": "idle_action_1", "label": "Untätigkeit 1", "default_fps": 6.0, "loop": false},
+	{"id": "idle_action_2", "label": "Untätigkeit 2", "default_fps": 6.0, "loop": false},
+	{"id": "idle_action_3", "label": "Untätigkeit 3", "default_fps": 6.0, "loop": false},
+	{"id": "idle_action_4", "label": "Untätigkeit 4", "default_fps": 6.0, "loop": false},
+	{"id": "idle_action_5", "label": "Untätigkeit 5", "default_fps": 6.0, "loop": false},
+	{"id": "idle_action_6", "label": "Untätigkeit 6", "default_fps": 6.0, "loop": false},
+]
+
+const CHARACTER_ROLES := [
+	{"id": "hero", "label": "Hauptfigur (max. 1)"},
+	{"id": "npc", "label": "NPC"},
+	{"id": "npc_playable", "label": "NPC (Spielfigur)"},
+]
+
+const IDLE_BEHAVIOR_MODES := [
+	{"id": "random_no_repeat", "label": "Zufällig (ohne direkte Wiederholung)"},
+	{"id": "random", "label": "Zufällig (gleichmäßig)"},
+	{"id": "sequential", "label": "Der Reihe nach (1 → 6 durchlaufend)"},
+	{"id": "off", "label": "Aus (keine Untätigkeit)"},
+]
+
+const IDLE_ACTION_IDS := [
+	"idle_action_1", "idle_action_2", "idle_action_3",
+	"idle_action_4", "idle_action_5", "idle_action_6",
 ]
 
 
@@ -52,6 +76,18 @@ static func ensure_character_defaults(character: Dictionary) -> Dictionary:
 		character["scale"] = 1.0
 	if not character.has("default_facing"):
 		character["default_facing"] = "front"
+	if not character.has("role"):
+		character["role"] = "hero" if bool(character.get("is_playable", false)) else "npc"
+	if not character.has("name_offset_x"):
+		character["name_offset_x"] = 0.0
+	if not character.has("name_offset_y"):
+		character["name_offset_y"] = -8.0
+	if not character.has("idle_behavior") or typeof(character["idle_behavior"]) != TYPE_DICTIONARY:
+		character["idle_behavior"] = {
+			"mode": "random_no_repeat",
+			"min_interval_sec": 4.0,
+			"max_interval_sec": 9.0,
+		}
 	if not character.has("text_color"):
 		character["text_color"] = "#FFE066" if bool(character.get("is_playable", false)) else "#7DD3FC"
 	if not character.has("dialog_font_id"):
@@ -87,6 +123,94 @@ static func ensure_character_defaults(character: Dictionary) -> Dictionary:
 	return character
 
 
+static func is_main_hero(character: Dictionary) -> bool:
+	var role := str(character.get("role", ""))
+	if not role.is_empty():
+		return role == "hero"
+	return bool(character.get("is_playable", false))
+
+
+static func has_main_hero(bundle: Dictionary) -> bool:
+	for c in get_characters(bundle):
+		if is_main_hero(c):
+			return true
+	return false
+
+
+static func find_main_hero(bundle: Dictionary) -> Dictionary:
+	for c in get_characters(bundle):
+		if is_main_hero(c):
+			return c
+	return {}
+
+
+static func set_character_role(bundle: Dictionary, char_id: String, new_role: String) -> bool:
+	## Garantiert maximal EINE Hauptfigur im Projekt!
+	## Erlaubte Rollen: "hero" (Hauptfigur), "npc", "npc_playable" (NPC als Spielfigur).
+	var target := find_character(bundle, char_id)
+	if target.is_empty():
+		return false
+	var clean_role := new_role if new_role in ["hero", "npc", "npc_playable"] else "npc"
+	if clean_role == "hero":
+		for c in get_characters(bundle):
+			if str(c.get("id", "")) != char_id and is_main_hero(c):
+				c["role"] = "npc_playable"
+				c["is_playable"] = false
+	target["role"] = clean_role
+	target["is_playable"] = (clean_role == "hero")
+	return true
+
+
+static func get_defined_idle_actions(character: Dictionary) -> Array[String]:
+	## Liefert ausschließlich diejenigen Untätigkeiten (1–6), die mindestens 1 Bild enthalten!
+	ensure_character_defaults(character)
+	var out: Array[String] = []
+	var anims: Dictionary = character.get("animations", {})
+	for aid in IDLE_ACTION_IDS:
+		if anims.has(aid) and not (anims[aid].get("frames", []) as Array).is_empty():
+			out.append(aid)
+	return out
+
+
+static func pick_next_idle_action(character: Dictionary, last_idle_id: String = "", seq_index: int = -1, rng: RandomNumberGenerator = null) -> Dictionary:
+	## Wählt die nächste definierte Untätigkeit (1–6) gemäß eingestelltem Modus.
+	## Wenn keine Untätigkeit definiert ist oder Modus == "off", wird {"anim_id": "", "next_index": -1} geliefert.
+	var defined := get_defined_idle_actions(character)
+	var cfg: Dictionary = character.get("idle_behavior", {})
+	var mode := str(cfg.get("mode", "random_no_repeat"))
+	if defined.is_empty() or mode == "off":
+		return {"anim_id": "", "next_index": -1}
+	if mode == "sequential":
+		var idx := (seq_index + 1) % defined.size()
+		return {"anim_id": defined[idx], "next_index": idx}
+	var pool: Array[String] = defined.duplicate()
+	if mode == "random_no_repeat" and pool.size() > 1 and not last_idle_id.is_empty():
+		pool.erase(last_idle_id)
+	var pick_idx := 0
+	if rng != null:
+		pick_idx = rng.randi_range(0, pool.size() - 1)
+	else:
+		pick_idx = randi() % pool.size()
+	return {"anim_id": pool[pick_idx], "next_index": defined.find(pool[pick_idx])}
+
+
+static func is_standard_animation_id(anim_id: String) -> bool:
+	for spec in STANDARD_ANIMATIONS:
+		if str(spec["id"]) == anim_id:
+			return true
+	return false
+
+
+static func remove_custom_animation(character: Dictionary, anim_id: String) -> bool:
+	if is_standard_animation_id(anim_id):
+		return false
+	var anims: Dictionary = character.get("animations", {})
+	if not anims.has(anim_id):
+		return false
+	anims.erase(anim_id)
+	return true
+
+
 static func get_characters(bundle: Dictionary) -> Array:
 	if not bundle.has("characters") or typeof(bundle["characters"]) != TYPE_DICTIONARY:
 		bundle["characters"] = ProjectSchema.create_default_characters(false)
@@ -109,21 +233,34 @@ static func create_character_in_bundle(
 	char_name: String,
 	is_playable: bool = false,
 	text_color: String = "#7DD3FC",
-	voice_profile_id: String = "voice_male_neutral"
+	voice_profile_id: String = "voice_male_neutral",
+	role_override: String = ""
 ) -> Dictionary:
 	var chars := get_characters(bundle)
 	var clean := char_name.strip_edges()
 	if clean.is_empty():
 		clean = "Figur %d" % (chars.size() + 1)
+	var final_role := role_override if role_override in ["hero", "npc", "npc_playable"] else ("hero" if is_playable else "npc")
+	# Maximal eine Hauptfigur im Projekt garantieren!
+	if final_role == "hero" and has_main_hero(bundle):
+		final_role = "npc_playable"
 	var character := {
 		"id": IdGenerator.generate("char", clean),
 		"name": clean,
-		"is_playable": is_playable,
+		"role": final_role,
+		"is_playable": (final_role == "hero"),
 		"text_color": text_color,
 		"voice_profile_id": voice_profile_id,
 		"default_facing": "front",
 		"walk_speed": 220.0,
 		"scale": 1.0,
+		"name_offset_x": 0.0,
+		"name_offset_y": -8.0,
+		"idle_behavior": {
+			"mode": "random_no_repeat",
+			"min_interval_sec": 4.0,
+			"max_interval_sec": 9.0,
+		},
 		"animations": create_default_animations(),
 	}
 	chars.append(character)
@@ -131,13 +268,108 @@ static func create_character_in_bundle(
 	return character
 
 
-static func delete_character_from_bundle(bundle: Dictionary, char_id: String) -> bool:
+static func delete_character_from_bundle(bundle: Dictionary, char_id: String, allow_delete_hero: bool = false) -> bool:
 	var chars := get_characters(bundle)
 	for i in range(chars.size()):
 		if str(chars[i].get("id", "")) == char_id:
+			if is_main_hero(chars[i]) and not allow_delete_hero:
+				return false
 			chars.remove_at(i)
 			return true
 	return false
+
+
+static func export_character_package(character: Dictionary, project_dir: String, target_dir: String = "") -> Dictionary:
+	## Speichert eine fertig definierte Figur samt allen Einzelbildern als eigenständiges,
+	## projektübergreifend wiederverwendbares Paket (<ordner>/<name>.pncchar.json + frames/).
+	if character.is_empty():
+		return {"ok": false, "error": "Keine Figur ausgewählt."}
+	ensure_character_defaults(character)
+	var lib_base := target_dir.strip_edges()
+	if lib_base.is_empty():
+		lib_base = AppConstants.get_character_library_root().path_join(IdGenerator.slugify(str(character.get("name", "figur"))))
+	var frames_dir := lib_base.path_join("frames")
+	DirAccess.make_dir_recursive_absolute(frames_dir)
+
+	var pkg_char: Dictionary = character.duplicate(true)
+	var anims: Dictionary = pkg_char.get("animations", {})
+	var copied_count := 0
+	for aid in anims.keys():
+		var frames: Array = anims[aid].get("frames", [])
+		var new_frames: Array = []
+		for fi in range(frames.size()):
+			var raw_path := str(frames[fi])
+			var src_abs := raw_path if FileAccess.file_exists(raw_path) else project_dir.path_join(raw_path)
+			if not FileAccess.file_exists(src_abs):
+				continue
+			var dst_name := "%s_%02d_%s" % [str(aid), fi + 1, src_abs.get_file()]
+			var dst_abs := frames_dir.path_join(dst_name)
+			var bytes := FileAccess.get_file_as_bytes(src_abs)
+			if not bytes.is_empty():
+				var f := FileAccess.open(dst_abs, FileAccess.WRITE)
+				if f != null:
+					f.store_buffer(bytes)
+					f.close()
+					new_frames.append("frames/" + dst_name)
+					copied_count += 1
+		anims[aid]["frames"] = new_frames
+	pkg_char["animations"] = anims
+
+	var manifest := {
+		"format": "pnc_character_v1",
+		"exported_at_utc": Time.get_datetime_string_from_system(true, true),
+		"character": pkg_char,
+	}
+	var json_path := lib_base.path_join("character.pncchar.json")
+	var err := ProjectRepository._write_json_safe(json_path, manifest)
+	if not err.is_empty():
+		return {"ok": false, "error": err}
+	return {"ok": true, "path": json_path, "dir": lib_base, "frames_copied": copied_count, "error": ""}
+
+
+static func import_character_package(bundle: Dictionary, pncchar_json_path: String, project_dir: String) -> Dictionary:
+	## Importiert eine fertig gespeicherte Figur (.pncchar.json) in ein beliebiges Adventure-Projekt:
+	## kopiert alle Animationen/Bilder automatisch nach <projekt>/assets/characters/ und behält den Namen bei!
+	if not FileAccess.file_exists(pncchar_json_path):
+		return {"ok": false, "error": "Figuren-Datei nicht gefunden: %s" % pncchar_json_path}
+	var text := FileAccess.get_file_as_string(pncchar_json_path)
+	var parsed: Variant = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY or not (parsed as Dictionary).has("character"):
+		return {"ok": false, "error": "Ungültiges Figuren-Paket (.pncchar.json)."}
+
+	var pkg_dir := pncchar_json_path.get_base_dir()
+	var imported: Dictionary = (parsed["character"] as Dictionary).duplicate(true)
+	ensure_character_defaults(imported)
+	imported["id"] = IdGenerator.generate("char", str(imported.get("name", "figur")))
+	# Falls schon eine Hauptfigur existiert, importierte Figur sauber als NPC (Spielfigur) einordnen!
+	if is_main_hero(imported) and has_main_hero(bundle):
+		imported["role"] = "npc_playable"
+		imported["is_playable"] = false
+
+	var anims: Dictionary = imported.get("animations", {})
+	var imported_frames := 0
+	for aid in anims.keys():
+		var frames: Array = anims[aid].get("frames", [])
+		var mapped: Array = []
+		for frel in frames:
+			var src_abs := pkg_dir.path_join(str(frel))
+			if not FileAccess.file_exists(src_abs):
+				continue
+			if not project_dir.is_empty():
+				var imp := ImageAssetLoader.import_into_project(src_abs, project_dir, "assets/characters")
+				if imp["ok"]:
+					mapped.append(str(imp["relative_path"]))
+					imported_frames += 1
+			else:
+				mapped.append(src_abs)
+				imported_frames += 1
+		anims[aid]["frames"] = mapped
+	imported["animations"] = anims
+
+	var chars := get_characters(bundle)
+	chars.append(imported)
+	bundle["characters"]["characters"] = chars
+	return {"ok": true, "character": imported, "frames_imported": imported_frames, "error": ""}
 
 
 static func add_custom_animation(character: Dictionary, anim_label: String, fps: float = 8.0, loop: bool = false) -> String:

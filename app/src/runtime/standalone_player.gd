@@ -602,21 +602,29 @@ func _open_save_overlay(allow_saving: bool) -> void:
 	do_save_btn.visible = allow_saving
 	save_feedback_label.text = ""
 	save_slot_list.clear()
+	save_slot_list.fixed_icon_size = Vector2i(48, 36)
 	var count := SaveManager.get_slot_count(loaded_bundle)
+	var show_thumbs := SaveManager.is_thumbnails_enabled(loaded_bundle)
 	for sl in SaveManager.list_slots(player_save_root, count):
 		var idx := save_slot_list.item_count
-		save_slot_list.add_item("Platz %02d: %s" % [int(sl["slot_number"]), str(sl["label"])])
+		var text := "Platz %02d: %s" % [int(sl["slot_number"]), str(sl["label"])]
+		var thumb_tex: Texture2D = SaveManager.load_slot_thumbnail(str(sl.get("thumbnail_path", ""))) if show_thumbs else null
+		if thumb_tex != null:
+			save_slot_list.add_item(text, thumb_tex)
+		else:
+			save_slot_list.add_item(text)
 		save_slot_list.set_item_metadata(idx, int(sl["slot_number"]))
 
 
 func _on_save_slot() -> void:
 	var sel := save_slot_list.get_selected_items()
 	if sel.is_empty():
-		save_feedback_label.text = "Bitte wähle einen der 12 Speicherplätze aus."
+		save_feedback_label.text = "Bitte wähle einen Speicherplatz aus."
 		return
 	var slot_num := int(save_slot_list.get_item_metadata(sel[0]))
 	var rname := str(session.get_current_room().get("name", "Raum"))
-	var res := session.save_to_player_slot(slot_num, "Platz %02d – %s" % [slot_num, rname])
+	var thumb := stage_view.capture_stage_thumbnail() if SaveManager.is_thumbnails_enabled(loaded_bundle) else null
+	var res := session.save_to_player_slot(slot_num, "Platz %02d – %s" % [slot_num, rname], false, thumb)
 	if res["ok"]:
 		save_feedback_label.text = "Spielstand in Platz %02d gespeichert." % slot_num
 		_open_save_overlay(true)

@@ -24,23 +24,32 @@ theme_override_constants/separation = 6
 [node name="TopBar" type="PanelContainer" parent="RootVBox"]
 layout_mode = 2
 
-[node name="TopHBox" type="HBoxContainer" parent="RootVBox/TopBar"]
+[node name="TopHBox" type="HFlowContainer" parent="RootVBox/TopBar"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 4
 
 [node name="TitleLbl" type="Label" parent="RootVBox/TopBar/TopHBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
-text = "Figuren- & Animationseditor"
+theme_override_font_sizes/font_size = 15
+text = "Figuren & Animationen"
 
-[node name="Spacer" type="Control" parent="RootVBox/TopBar/TopHBox"]
+[node name="ExportCharButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
+text = "Figur in Bibliothek sichern"
+tooltip_text = "Speichert diese fertige Figur inkl. aller Bilder auf der Festplatte zur Wiederverwendung in anderen Adventures."
+
+[node name="ImportCharButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Figur importieren …"
+tooltip_text = "Importiert eine früher gespeicherte Figur (.pncchar.json) komplett mit allen Animationen."
 
 [node name="SaveCharButton" type="Button" parent="RootVBox/TopBar/TopHBox"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Figuren speichern (Strg+S)"
+text = "Speichern (Strg+S)"
 
 [node name="MainHBox" type="HBoxContainer" parent="RootVBox"]
 layout_mode = 2
@@ -68,7 +77,13 @@ theme_override_constants/separation = 4
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-text = "+ Figur / NPC"
+text = "+ NPC"
+
+[node name="AddHeroButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/CharBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Hauptfigur"
+tooltip_text = "Legt eine Hauptfigur an (maximal 1 Hauptfigur pro Projekt)."
 
 [node name="DelCharButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/CharBtnRow"]
 unique_name_in_owner = true
@@ -92,7 +107,7 @@ layout_mode = 2
 [node name="AnimHeader" type="Label" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.961, 0.62, 0.043, 1)
-text = "ANIMATIONEN (4 RICHTUNGEN)"
+text = "ANIMATIONEN & UNTÄTIGKEIT (1–6)"
 autowrap_mode = 3
 
 [node name="AnimScroll" type="ScrollContainer" parent="RootVBox/MainHBox/LeftPanel/LeftVBox"]
@@ -114,12 +129,18 @@ theme_override_constants/separation = 4
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-placeholder_text = "Neue Aktion …"
+placeholder_text = "Sonder-Aktion …"
 
 [node name="AddAnimButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/CustomAnimRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "+"
+
+[node name="RemoveCustomAnimButton" type="Button" parent="RootVBox/MainHBox/LeftPanel/LeftVBox/CustomAnimRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "✕"
+tooltip_text = "Ausgewählte Sonder-Aktion entfernen (mit Bestätigung)"
 
 [node name="CenterVBox" type="VBoxContainer" parent="RootVBox/MainHBox"]
 layout_mode = 2
@@ -248,8 +269,18 @@ text = "Bezeichnung (Name):"
 unique_name_in_owner = true
 layout_mode = 2
 
+[node name="CharRoleLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+text = "Rolle der Figur:"
+
+[node name="CharRoleOption" type="OptionButton" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+clip_text = true
+
 [node name="PlayableCheck" type="CheckBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
 text = "Spielbare Hauptfigur (sonst NPC)"
 autowrap_mode = 3
@@ -304,6 +335,71 @@ max_value = 10.0
 value = 2.0
 prefix = "R"
 
+[node name="NameOffsetLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+text = "Name über Kopf (Feinjustierung X/Y):"
+autowrap_mode = 3
+
+[node name="NameOffsetRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="NameOffsetXSpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/NameOffsetRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -200.0
+max_value = 200.0
+prefix = "X:"
+
+[node name="NameOffsetYSpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/NameOffsetRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -200.0
+max_value = 200.0
+value = -8.0
+prefix = "Y:"
+
+[node name="IdleSep" type="HSeparator" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+
+[node name="IdleModeLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+text = "Untätigkeit (Idle 1–6) Wechsel-Modus:"
+autowrap_mode = 3
+
+[node name="IdleModeOption" type="OptionButton" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+clip_text = true
+
+[node name="IdleIntervalRow" type="HBoxContainer" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="IdleMinSpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/IdleIntervalRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 1.0
+max_value = 60.0
+step = 0.5
+value = 4.0
+prefix = "Min:"
+suffix = "s"
+
+[node name="IdleMaxSpin" type="SpinBox" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox/IdleIntervalRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 1.0
+max_value = 120.0
+step = 0.5
+value = 9.0
+prefix = "Max:"
+suffix = "s"
+
 [node name="VoiceLbl" type="Label" parent="RootVBox/MainHBox/RightPanel/RightScroll/RightVBox"]
 layout_mode = 2
 text = "Stimmenprofil (Sprachausgabe):"
@@ -354,7 +450,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.647, 0.706, 0.78, 1)
 theme_override_font_sizes/font_size = 12
-text = "Tipp: Du kannst mehrere Einzelbilder (BMP/PNG/GIF) auf einmal auswählen. Für Sprechen gibt es alle 4 Richtungen (Vorne/Hinten/Links/Rechts)."
+text = "Tipp: Gesicherte Figuren landen unter Figuren_Bibliothek/ und können in jedes neue Adventure importiert werden."
 autowrap_mode = 3
 
 [node name="FrameFileDialog" type="FileDialog" parent="."]
@@ -364,3 +460,23 @@ file_mode = 1
 access = 2
 filters = PackedStringArray("*.png, *.bmp, *.gif, *.webp ; Grafik-Dateien")
 use_native_dialog = true
+
+[node name="ImportCharFileDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Gespeicherte Figur importieren (character.pncchar.json)"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.pncchar.json ; Gespeicherte Figur")
+use_native_dialog = true
+
+[node name="ConfirmDeleteCharDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Figur wirklich löschen?"
+ok_button_text = "Ja, löschen"
+cancel_button_text = "Nein"
+
+[node name="ConfirmDeleteAnimDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Sonder-Aktion wirklich entfernen?"
+ok_button_text = "Ja, entfernen"
+cancel_button_text = "Nein"

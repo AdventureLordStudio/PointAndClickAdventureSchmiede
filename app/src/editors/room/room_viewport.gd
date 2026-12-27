@@ -20,6 +20,7 @@ signal cursor_moved(stage_pos: Vector2)
 signal zoom_changed(zoom_factor: float)
 signal navigation_feedback(message: String)
 signal npc_place_requested(stage_pos: Vector2)
+signal item_place_requested(stage_pos: Vector2)
 signal object_created(obj_id: String)
 
 enum EditMode {
@@ -35,6 +36,7 @@ enum EditMode {
 	DRAW_OBSTACLE_RECT,
 	DRAW_NPC_BOUNDS,
 	DRAW_OBSTACLE_CIRCLE,
+	PLACE_ITEM,
 }
 
 var room_data: Dictionary = {}
@@ -74,6 +76,8 @@ var _rect_current: Vector2 = Vector2.ZERO
 var _active_polygon: PackedVector2Array = PackedVector2Array()
 var _dragging_vertex: Dictionary = {}
 var _dragging_polygon: Dictionary = {} # {key, poly_idx, last_stage_pos}
+var _dragging_npc_bound_vertex: Dictionary = {} # {npc_id, vert_idx}
+var _dragging_npc_bound_body: Dictionary = {} # {npc_id, last_stage_pos}
 var _mouse_stage_pos: Vector2 = Vector2.ZERO
 var _pan_start_mouse: Vector2 = Vector2.ZERO
 var _pan_start_offset: Vector2 = Vector2.ZERO
@@ -320,6 +324,58 @@ func _find_object_resize_corner(screen_pos: Vector2, bounds: Rect2) -> String:
 	return ""
 
 
+func _find_npc_bound_vertex_at_screen_pos(screen_pos: Vector2) -> Dictionary:
+	var npcs := RoomDocument.get_npcs(room_data)
+	for i in range(npcs.size() - 1, -1, -1):
+		var npc: Dictionary = npcs[i]
+		if not RoomDocument.is_active_in_room_state(npc, active_state_key):
+			continue
+		var poly := RoomDocument.get_npc_movement_polygon(npc)
+		for vi in range(poly.size()):
+			var p: Array = poly[vi]
+			if p.size() >= 2 and screen_pos.distance_to(stage_to_screen(Vector2(float(p[0]), float(p[1])))) <= 11.0:
+				return {"npc_id": str(npc["id"]), "vert_idx": vi}
+	return {}
+
+
+func _find_npc_bound_edge_at_screen_pos(screen_pos: Vector2) -> Dictionary:
+	var npcs := RoomDocument.get_npcs(room_data)
+	for i in range(npcs.size() - 1, -1, -1):
+		var npc: Dictionary = npcs[i]
+		if not RoomDocument.is_active_in_room_state(npc, active_state_key):
+			continue
+		var poly := RoomDocument.get_npc_movement_polygon(npc)
+		if poly.size() < 3:
+			continue
+		for vi in range(poly.size()):
+			var p0: Array = poly[vi]
+			var p1: Array = poly[(vi + 1) % poly.size()]
+			var a := stage_to_screen(Vector2(float(p0[0]), float(p0[1])))
+			var b := stage_to_screen(Vector2(float(p1[0]), float(p1[1])))
+			var closest := Geometry2D.get_closest_point_to_segment(screen_pos, a, b)
+			if screen_pos.distance_to(closest) <= 8.0:
+				return {"npc_id": str(npc["id"]), "after_idx": vi}
+	return {}
+
+
+func _find_npc_bound_body_at_stage_pos(stage_pos: Vector2) -> String:
+	var npcs := RoomDocument.get_npcs(room_data)
+	for i in range(npcs.size() - 1, -1, -1):
+		var npc: Dictionary = npcs[i]
+		if not RoomDocument.is_active_in_room_state(npc, active_state_key):
+			continue
+		var raw := RoomDocument.get_npc_movement_polygon(npc)
+		if raw.size() < 3:
+			continue
+		var poly := PackedVector2Array()
+		for p in raw:
+			if typeof(p) == TYPE_ARRAY and (p as Array).size() >= 2:
+				poly.append(Vector2(float(p[0]), float(p[1])))
+		if poly.size() >= 3 and Geometry2D.is_point_in_polygon(stage_pos, poly):
+			return str(npc["id"])
+	return ""
+
+
 func _gui_input(event: InputEvent) -> void:
 	if room_data.is_empty():
 		return
@@ -341,6 +397,16 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 			return
 		if mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+			# Direkt auf einen NPC-Bewegungsbereich-Eckpunkt rechtsklicken -> Punkt entfernen!
+			var hit_nbv := _find_npc_bound_vertex_at_screen_pos(mb.position)
+			if not hit_nbv.is_empty():
+				about_to_modify.emit()
+				if RoomDocument.remove_npc_movement_vertex(room_data, str(hit_nbv["npc_id"]), int(hit_nbv["vert_idx"])):
+					room_modified.emit()
+					navigation_feedback.emit("Eckpunkt des NPC-Bewegungsbereichs entfernt (Strg+Z macht es rückgängig).")
+					queue_redraw()
+				accept_event()
+				return
 			# Direkt auf einen bestehenden Wegpunkt rechtsklicken -> genau DIESEN Punkt löschen!
 			var hit_v := _find_vertex_at_screen_pos(mb.position)
 			if not hit_v.is_empty():
@@ -375,7 +441,19 @@ func _gui_input(event: InputEvent) -> void:
 		_mouse_stage_pos = sp
 		cursor_moved.emit(sp)
 		var clamped := Vector2(clampf(sp.x, 0.0, stage_size.x), clampf(sp.y, 0.0, stage_size.y))
-		if not _dragging_vertex.is_empty():
+		if not _dragging_npc_bound_vertex.is_empty():
+			RoomDocument.move_npc_movement_vertex(room_data, str(_dragging_npc_bound_vertex["npc_id"]), int(_dragging_npc_bound_vertex["vert_idx"]), clamped)
+			room_modified.emit()
+			queue_redraw()
+		elif not _dragging_npc_bound_body.is_empty():
+			var last_nb: Vector2 = _dragging_npc_bound_body.get("last_stage_pos", clamped)
+			var delta_nb := clamped - last_nb
+			if delta_nb.length_squared() > 0.01:
+				RoomDocument.translate_npc_movement_polygon(room_data, str(_dragging_npc_bound_body["npc_id"]), delta_nb, stage_size)
+				_dragging_npc_bound_body["last_stage_pos"] = clamped
+				room_modified.emit()
+				queue_redraw()
+		elif not _dragging_vertex.is_empty():
 			RoomDocument.move_polygon_vertex(
 				_state_poly_container(),
 				str(_dragging_vertex["key"]),
@@ -487,6 +565,10 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 		npc_place_requested.emit(clamped)
 		return
 
+	if edit_mode == EditMode.PLACE_ITEM:
+		item_place_requested.emit(clamped)
+		return
+
 	if edit_mode in [EditMode.DRAW_HOTSPOT, EditMode.DRAW_GRAY_FIELD, EditMode.DRAW_EXIT, EditMode.DRAW_OBSTACLE_RECT, EditMode.DRAW_OBSTACLE_CIRCLE, EditMode.DRAW_NPC_BOUNDS]:
 		_is_drawing_rect = true
 		_rect_start = clamped
@@ -552,6 +634,27 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 				navigation_feedback.emit("Objekt-Feld wird an Ecke vergrößert/verkleinert.")
 				return
 
+	# 2b. Eckpunkte & Kanten von NPC-Bewegungsbereichen direkt anklickbar & anpassbar!
+	var hit_nbv_sel := _find_npc_bound_vertex_at_screen_pos(screen_pos)
+	if not hit_nbv_sel.is_empty():
+		about_to_modify.emit()
+		set_selection("npc", str(hit_nbv_sel["npc_id"]))
+		_dragging_npc_bound_vertex = hit_nbv_sel
+		navigation_feedback.emit("Eckpunkt des NPC-Bewegungsbereichs wird angepasst (Rechtsklick löscht Punkt, Doppelklick auf Kante fügt Punkt ein).")
+		return
+	if is_double_click or is_alt:
+		var hit_nbe := _find_npc_bound_edge_at_screen_pos(screen_pos)
+		if not hit_nbe.is_empty():
+			about_to_modify.emit()
+			var nid := str(hit_nbe["npc_id"])
+			set_selection("npc", nid)
+			RoomDocument.insert_npc_movement_vertex(room_data, nid, int(hit_nbe["after_idx"]), clamped)
+			_dragging_npc_bound_vertex = {"npc_id": nid, "vert_idx": int(hit_nbe["after_idx"]) + 1}
+			room_modified.emit()
+			navigation_feedback.emit("Neuen Zwischenpunkt im NPC-Bewegungsbereich eingefügt – ziehe ihn direkt an die passende Stelle.")
+			queue_redraw()
+			return
+
 	# 3. Bestehenden Walkmap-Wegpunkt greifen ODER Zwischenpunkt auf Kante einfügen (Doppelklick / Alt+Klick)
 	var hit_v_sel := _find_vertex_at_screen_pos(screen_pos)
 	if not hit_v_sel.is_empty():
@@ -584,7 +687,7 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 		set_selection("start_point", "player_start")
 		return
 
-	# 5. NPC prüfen
+	# 5. NPC-Figur prüfen
 	var npcs := RoomDocument.get_npcs(room_data)
 	for i in range(npcs.size() - 1, -1, -1):
 		var npc: Dictionary = npcs[i]
@@ -613,7 +716,7 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 			set_selection("exit", str(ex["id"]))
 			return
 
-	# 7. Objekte & Objekt-Felder prüfen
+	# 7. Objekte, Objekt-Felder & Gegenstand-Felder prüfen
 	var sorted := RoomDocument.get_objects_sorted(room_data)
 	for i in range(sorted.size() - 1, -1, -1):
 		var obj: Dictionary = sorted[i]
@@ -628,6 +731,15 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 			_drag_offset = stage_pos - RoomDocument.get_object_position(obj)
 			set_selection("object", str(obj["id"]))
 			return
+
+	# 7b. Klick direkt in den NPC-Bewegungsbereich -> NPC auswählen & gesamten Rahmen verschieben!
+	var hit_nb_id := _find_npc_bound_body_at_stage_pos(stage_pos)
+	if not hit_nb_id.is_empty():
+		about_to_modify.emit()
+		set_selection("npc", hit_nb_id)
+		_dragging_npc_bound_body = {"npc_id": hit_nb_id, "last_stage_pos": clamped}
+		navigation_feedback.emit("NPC-Bewegungsbereich wird verschoben – ziehe an den Ecken oder Doppelklick auf eine Kante für Zwischenpunkte.")
+		return
 
 	# 8. Ganze Laufbereich- oder Sperr-Insel-Fläche verschieben!
 	var hit_poly := _find_polygon_body_at_stage_pos(stage_pos)
@@ -647,6 +759,12 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 
 func _on_left_up(stage_pos: Vector2) -> void:
 	var clamped := Vector2(clampf(stage_pos.x, 0.0, stage_size.x), clampf(stage_pos.y, 0.0, stage_size.y))
+	if not _dragging_npc_bound_vertex.is_empty():
+		_dragging_npc_bound_vertex.clear()
+		navigation_feedback.emit("NPC-Bewegungsbereich angepasst.")
+	if not _dragging_npc_bound_body.is_empty():
+		_dragging_npc_bound_body.clear()
+		navigation_feedback.emit("NPC-Bewegungsbereich verschoben.")
 	if not _dragging_vertex.is_empty():
 		_dragging_vertex.clear()
 		rebuild_navigation()
@@ -721,16 +839,18 @@ func _finish_polygon() -> void:
 
 
 func _get_texture(rel_path: String) -> Texture2D:
-	if rel_path.strip_edges().is_empty() or project_dir.is_empty():
+	var raw := rel_path.strip_edges()
+	if raw.is_empty():
 		return null
-	if _texture_cache.has(rel_path):
-		return _texture_cache[rel_path]
-	var abs_path := project_dir.path_join(rel_path)
-	var loaded := ImageAssetLoader.load_texture_any(abs_path)
-	if loaded["ok"]:
-		_texture_cache[rel_path] = loaded["texture"]
-		return loaded["texture"]
-	_texture_cache[rel_path] = null
+	if _texture_cache.has(raw):
+		return _texture_cache[raw]
+	var abs_path := raw if FileAccess.file_exists(raw) else (project_dir.path_join(raw) if not project_dir.is_empty() else "")
+	if not abs_path.is_empty() and FileAccess.file_exists(abs_path):
+		var loaded := ImageAssetLoader.load_texture_any(abs_path)
+		if loaded["ok"]:
+			_texture_cache[raw] = loaded["texture"]
+			return loaded["texture"]
+	_texture_cache[raw] = null
 	return null
 
 
@@ -922,22 +1042,50 @@ func _draw_exit(ex: Dictionary, font: Font) -> void:
 
 func _draw_npc(npc: Dictionary, font: Font) -> void:
 	var is_sel := (selected_kind == "npc" and str(npc.get("id", "")) == selected_id)
-	# NPC-Bewegungsbereich
-	var mb: Array = npc.get("movement_bounds", [])
-	if mb.size() == 4:
-		var mb_rect := Rect2(stage_to_screen(Vector2(float(mb[0]), float(mb[1]))), Vector2(float(mb[2]), float(mb[3])) * zoom)
-		draw_rect(mb_rect, Color(0.18, 0.83, 0.75, 0.16 if is_sel else 0.08), true)
-		draw_rect(mb_rect, Color("#2DD4BF"), false, 2.0 if is_sel else 1.2)
+	# Direkt anklickbarer & als Polygon anpassbarer NPC-Bewegungsbereich
+	var raw_poly := RoomDocument.get_npc_movement_polygon(npc)
+	if raw_poly.size() >= 3:
+		var screen_pts := PackedVector2Array()
+		for p in raw_poly:
+			if typeof(p) == TYPE_ARRAY and (p as Array).size() >= 2:
+				screen_pts.append(stage_to_screen(Vector2(float(p[0]), float(p[1]))))
+		if screen_pts.size() >= 3:
+			draw_colored_polygon(screen_pts, Color(0.18, 0.83, 0.75, 0.20 if is_sel else 0.09))
+			var closed := screen_pts.duplicate()
+			closed.append(screen_pts[0])
+			draw_polyline(closed, Color("#FBBF24") if is_sel else Color("#2DD4BF"), 2.2 if is_sel else 1.4)
+			for sp in screen_pts:
+				draw_circle(sp, 5.5 if is_sel else 4.0, Color("#FBBF24") if is_sel else Color("#2DD4BF"))
+				draw_circle(sp, 2.5, Color("#111827"))
 
 	var np: Array = npc.get("position", [300, 560])
 	var foot := stage_to_screen(Vector2(float(np[0]), float(np[1])))
-	var h := 84.0 * zoom
-	var w := 36.0 * zoom
-	var col := Color("#2DD4BF") if is_sel else Color("#38BDF8")
-	draw_rect(Rect2(foot.x - w * 0.5, foot.y - h * 0.72, w, h * 0.72), col, true)
-	draw_circle(Vector2(foot.x, foot.y - h * 0.86), w * 0.36, col)
+	var cid := str(npc.get("character_id", ""))
+	var pm := get_node_or_null("/root/ProjectManager")
+	var ch: Dictionary = CharacterDocument.find_character(pm.current_bundle, cid) if (pm != null and pm.is_project_open and not cid.is_empty()) else {}
+	var frame_path := CharacterDocument.get_frame_path_at_time(ch, "idle_" + str(npc.get("facing", "front")), 0.0) if not ch.is_empty() else ""
+	var tex := _get_texture(frame_path) if not frame_path.is_empty() else null
+	var char_scale := clampf(float(ch.get("scale", 1.0)), 0.1, 5.0) if not ch.is_empty() else 1.0
+	var top_y := foot.y - 84.0 * zoom
+	if tex != null:
+		var sw := float(tex.get_width()) * char_scale * zoom
+		var sh := float(tex.get_height()) * char_scale * zoom
+		var srect := Rect2(foot.x - sw * 0.5, foot.y - sh, sw, sh)
+		draw_texture_rect(tex, srect, false)
+		if is_sel:
+			draw_rect(srect, Color("#FBBF24"), false, 2.0)
+		top_y = srect.position.y
+	else:
+		var h := 84.0 * zoom
+		var w := 36.0 * zoom
+		var col := Color("#2DD4BF") if is_sel else Color("#38BDF8")
+		draw_rect(Rect2(foot.x - w * 0.5, foot.y - h * 0.72, w, h * 0.72), col, true)
+		draw_circle(Vector2(foot.x, foot.y - h * 0.86), w * 0.36, col)
+		top_y = foot.y - h
 	draw_circle(foot, 4.5, Color("#111827"))
-	draw_string(font, Vector2(foot.x - 56.0, foot.y - h - 8.0), "NPC: %s" % str(npc.get("name", "NPC")), HORIZONTAL_ALIGNMENT_CENTER, 112.0, 12, Color("#E0F2FE"))
+	var off_x := float(ch.get("name_offset_x", 0.0)) * zoom if not ch.is_empty() else 0.0
+	var off_y := float(ch.get("name_offset_y", -8.0)) * zoom if not ch.is_empty() else -8.0
+	draw_string(font, Vector2(foot.x - 90.0 + off_x, top_y + off_y), "NPC: %s" % str(npc.get("name", "NPC")), HORIZONTAL_ALIGNMENT_CENTER, 180.0, 12, Color("#E0F2FE"))
 
 
 func _draw_player_start_marker(font: Font) -> void:

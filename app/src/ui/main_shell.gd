@@ -37,7 +37,25 @@ func _ready() -> void:
 		return
 
 	MakerSettings.apply_window_startup_geometry(get_window(), ed_cfg)
+	get_tree().set_auto_accept_quit(false)
 	_show_single_window_maker()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_perform_clean_shutdown()
+
+
+func _perform_clean_shutdown() -> void:
+	## Verhindert Einfrieren/Hängen beim Beenden nach längerer Arbeit:
+	## stoppt laufende Test-Sitzungen, schließt alle Popup-Fenster & leert RAM-Caches sofort!
+	if single_window_shell != null and single_window_shell.has_method("prepare_for_shutdown"):
+		single_window_shell.prepare_for_shutdown()
+	if ProjectManager != null and not ProjectManager.current_bundle.is_empty():
+		var cache: Variant = ProjectManager.current_bundle.get("_ram_texture_cache", null)
+		if typeof(cache) == TYPE_DICTIONARY:
+			(cache as Dictionary).clear()
+	get_tree().quit(0)
 
 
 func apply_editor_settings(settings: Dictionary) -> void:

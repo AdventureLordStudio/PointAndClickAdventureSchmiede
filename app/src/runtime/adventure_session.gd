@@ -738,13 +738,14 @@ func advance(delta: float) -> void:
 		state_changed.emit()
 
 
-func save_to_player_slot(slot_number: int, label: String = "", is_safe_checkpoint: bool = false) -> Dictionary:
+func save_to_player_slot(slot_number: int, label: String = "", is_safe_checkpoint: bool = false, thumbnail_img: Image = null) -> Dictionary:
 	if not is_active:
 		return {"ok": false, "error": "Keine aktive Spielsitzung."}
 	_sync_player_to_save()
 	var max_slots := SaveManager.get_slot_count(bundle)
+	var use_thumb := thumbnail_img if SaveManager.is_thumbnails_enabled(bundle) else null
 	var res := SaveManager.save_to_slot(
-		save_root_dir, slot_number, save_data, label, lock_manager, is_safe_checkpoint, max_slots
+		save_root_dir, slot_number, save_data, label, lock_manager, is_safe_checkpoint, max_slots, use_thumb
 	)
 	if res["ok"]:
 		_log("Spielstand gespeichert in Platz %02d (%s)." % [slot_number, str(res["save_data"]["label"])])

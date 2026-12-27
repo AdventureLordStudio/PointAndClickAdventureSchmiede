@@ -58,15 +58,23 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Speichern"
 
+[node name="CloseProjectBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Schließen"
+tooltip_text = "Aktuelles Projekt schließen und sauber auf eine leere Arbeitsfläche zurücksetzen"
+
 [node name="GlobalUndoBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "↶ Rückgängig"
+text = "↶"
+tooltip_text = "Rückgängig (Strg+Z)"
 
 [node name="GlobalRedoBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "↷ Wiederherstellen"
+text = "↷"
+tooltip_text = "Wiederherstellen (Strg+Y)"
 
 [node name="Sep1" type="VSeparator" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 layout_mode = 2
@@ -74,6 +82,7 @@ layout_mode = 2
 [node name="ChapterOption" type="OptionButton" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
 layout_mode = 2
+clip_text = true
 
 [node name="AddChapterBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
@@ -85,13 +94,29 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "− Kapitel"
 
+[node name="LockChapterBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "🔒"
+tooltip_text = "Kapitel gegen versehentliches Löschen sperren / entsperren"
+
 [node name="PrevRoomBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Raum ◀"
+text = "◀"
+tooltip_text = "Vorheriger Raum"
+
+[node name="RoomSelectOption" type="OptionButton" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+clip_text = true
+tooltip_text = "Direkt zu einem Raum springen (ohne oft vor/zurück zu klicken)"
 
 [node name="RoomCounterLabel" type="Label" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "Raum 1 (1/1)"
@@ -99,7 +124,8 @@ text = "Raum 1 (1/1)"
 [node name="NextRoomBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Raum ▶"
+text = "▶"
+tooltip_text = "Nächster Raum"
 
 [node name="AddRoomBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row1"]
 unique_name_in_owner = true
@@ -124,6 +150,27 @@ flat = false
 [node name="Sep2" type="VSeparator" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
 layout_mode = 2
 
+[node name="ActiveProjectLabel" type="Label" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.58, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "📁 Neues Adventure"
+
+[node name="SepProjBg" type="VSeparator" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
+layout_mode = 2
+
+[node name="HeaderBgFileLabel" type="Label" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.84, 0.45, 1)
+theme_override_font_sizes/font_size = 12
+text = "Kulisse: (kein Bild)"
+
+[node name="Row2Spacer" type="Control" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
+layout_mode = 2
+size_flags_horizontal = 3
+
 [node name="TestWithPrologBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -138,10 +185,6 @@ text = "▶ Ohne Prolog testen"
 unique_name_in_owner = true
 layout_mode = 2
 text = "▶ Nur Epilog testen"
-
-[node name="Row2Spacer" type="Control" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
-layout_mode = 2
-size_flags_horizontal = 3
 
 [node name="PopExportBtn" type="Button" parent="RootVBox/HeaderPanel/HeaderVBox/Row2"]
 unique_name_in_owner = true
@@ -189,6 +232,15 @@ layout_mode = 2
 size_flags_horizontal = 3
 toggle_mode = true
 text = "Objekt-Feld"
+alignment = 0
+
+[node name="ModeItemFieldBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+text = "Gegenstand-Feld"
+tooltip_text = "Platziert einen definierten Gegenstand (Item) mit frei wählbarer Ebene direkt in der Kulisse"
 alignment = 0
 
 [node name="ModeStartPointBtn" type="Button" parent="RootVBox/MainColumns/LeftToolsScroll/LeftToolsPanel/LeftToolsVBox"]
@@ -436,10 +488,33 @@ min_value = 3.0
 max_value = 10.0
 value = 5.0
 
+[node name="SaveSlotsRow" type="HBoxContainer" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="SaveSlotsLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection/SaveSlotsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Speicherplätze (1–99):"
+
+[node name="SaveSlotsSpin" type="SpinBox" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection/SaveSlotsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 1.0
+max_value = 99.0
+value = 12.0
+
+[node name="SaveThumbsCheck" type="CheckBox" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Vorschaubild im Speicherplatz"
+autowrap_mode = 3
+
 [node name="WalkHelpLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.68, 0.74, 0.84, 1)
-text = "Laufbereich (Grün) & Sperr-Inseln (Rot): In „Auswählen“ ganze Fläche ziehen; Doppelklick auf eine Linie fügt Zwischenpunkt ein; Rechtsklick löscht Punkt."
+text = "Laufbereich (Grün), Sperr-Inseln (Rot) & NPC-Rahmen: In „Auswählen“ ganze Fläche ziehen; Doppelklick auf eine Linie fügt Zwischenpunkt ein; Rechtsklick löscht Punkt."
 autowrap_mode = 3
 
 [node name="ClearWalkBtn" type="Button" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/RoomSection"]
@@ -466,6 +541,16 @@ autowrap_mode = 3
 [node name="ObjNameEdit" type="LineEdit" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 unique_name_in_owner = true
 layout_mode = 2
+
+[node name="ObjLinkedItemLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+layout_mode = 2
+text = "Verknüpfter Gegenstand (optional):"
+autowrap_mode = 3
+
+[node name="ObjLinkedItemOption" type="OptionButton" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
+unique_name_in_owner = true
+layout_mode = 2
+clip_text = true
 
 [node name="ObjTooltipLbl" type="Label" parent="RootVBox/MainColumns/InspectorScroll/InspectorPanel/InspectorVBox/ObjectSection"]
 layout_mode = 2
@@ -806,4 +891,11 @@ cancel_button_text = "Abbrechen"
 unique_name_in_owner = true
 title = "Hinweis"
 ok_button_text = "Verstanden"
+
+[node name="ConfirmCloseProjectDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Projekt schließen?"
+ok_button_text = "Ja, schließen"
+cancel_button_text = "Abbrechen"
+dialog_text = "Soll das aktuell geöffnete Projekt geschlossen und die Arbeitsfläche sauber zurückgesetzt werden? Ungespeicherte Änderungen gehen dabei verloren."
 

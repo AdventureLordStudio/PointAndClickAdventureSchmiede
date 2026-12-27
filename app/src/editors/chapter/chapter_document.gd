@@ -31,26 +31,83 @@ static func find_chapter_index(bundle: Dictionary, chapter_id: String) -> int:
 	return -1
 
 
+static func get_chapter_number(chap: Dictionary) -> int:
+	var n := int(chap.get("chapter_number", 0))
+	if n > 0:
+		return n
+	var cid := str(chap.get("id", ""))
+	var rx := RegEx.new()
+	rx.compile("(\\d+)")
+	var m := rx.search(cid)
+	if m != null:
+		return maxi(1, int(m.get_string(1)))
+	var title := str(chap.get("title", ""))
+	m = rx.search(title)
+	if m != null:
+		return maxi(1, int(m.get_string(1)))
+	return 1
+
+
+static func is_chapter_locked(chap: Dictionary) -> bool:
+	if chap.has("locked"):
+		return bool(chap["locked"])
+	# Kapitel 1 ist standardmäßig gegen versehentliches Löschen geschützt (kann jederzeit entsperrt werden!)
+	return str(chap.get("id", "")) == "chap_01" or get_chapter_number(chap) == 1
+
+
+static func set_chapter_locked(bundle: Dictionary, chapter_id: String, locked: bool) -> bool:
+	var chap := find_chapter(bundle, chapter_id)
+	if chap.is_empty():
+		return false
+	chap["locked"] = locked
+	return true
+
+
+static func find_next_free_chapter_number(bundle: Dictionary) -> int:
+	var used: Dictionary = {}
+	for ch in get_chapters(bundle):
+		if typeof(ch) == TYPE_DICTIONARY:
+			used[get_chapter_number(ch)] = true
+	var candidate := 1
+	while used.has(candidate):
+		candidate += 1
+	return candidate
+
+
+static func sort_chapters_by_number(bundle: Dictionary) -> void:
+	var arr := get_chapters(bundle)
+	arr.sort_custom(func(a: Variant, b: Variant) -> bool:
+		return get_chapter_number(a as Dictionary) < get_chapter_number(b as Dictionary)
+	)
+
+
 static func create_chapter(
 	bundle: Dictionary,
-	title: String,
+	title: String = "",
 	description: String = "",
-	start_room_id: String = ""
+	start_room_id: String = "",
+	explicit_number: int = -1
 ) -> Dictionary:
 	var arr := get_chapters(bundle)
+	var num := explicit_number if explicit_number > 0 else find_next_free_chapter_number(bundle)
 	var clean_title := title.strip_edges()
 	if clean_title.is_empty():
-		clean_title = "Kapitel %d" % (arr.size() + 1)
+		clean_title = "Kapitel %d" % num
 
 	var room_ids: Array = []
 	var chosen_start := start_room_id.strip_edges()
 	if not chosen_start.is_empty():
 		room_ids.append(chosen_start)
 
+	var preferred_id := "chap_%02d" % num
+	var chap_id := preferred_id if find_chapter(bundle, preferred_id).is_empty() else IdGenerator.generate("chap", clean_title)
+
 	var chap := {
-		"id": IdGenerator.generate("chap", clean_title),
+		"id": chap_id,
+		"chapter_number": num,
 		"title": clean_title,
 		"description": description.strip_edges(),
+		"locked": (num == 1),
 		"prolog_cutscene_id": "",
 		"epilog_cutscene_id": "",
 		"start_room_id": chosen_start,
@@ -60,6 +117,7 @@ static func create_chapter(
 		"ends_game_after_epilog": false,
 	}
 	arr.append(chap)
+	sort_chapters_by_number(bundle)
 	return chap
 
 
@@ -77,12 +135,14 @@ static func set_max_chapters(bundle: Dictionary, max_chapters: int) -> void:
 	bundle["config"]["max_chapters"] = clampi(max_chapters, 1, 10)
 
 
-static func delete_chapter(bundle: Dictionary, chapter_id: String) -> bool:
+static func delete_chapter(bundle: Dictionary, chapter_id: String, respect_lock: bool = true) -> bool:
 	var arr := get_chapters(bundle)
 	if arr.size() <= 1:
 		return false
 	for i in range(arr.size()):
 		if str(arr[i].get("id", "")) == chapter_id:
+			if respect_lock and is_chapter_locked(arr[i]):
+				return false
 			arr.remove_at(i)
 			var fallback_cid := str(arr[0].get("id", "chap_01"))
 			var cfg: Dictionary = bundle.get("config", {})

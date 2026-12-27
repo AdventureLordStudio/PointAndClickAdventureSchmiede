@@ -28,6 +28,7 @@ func _ready() -> void:
 func bind_session(p_session: AdventureSession) -> void:
 	session = p_session
 	_texture_cache.clear()
+	_idle_runtime.clear()
 	_hover_tooltip = ""
 	queue_redraw()
 
@@ -35,7 +36,46 @@ func bind_session(p_session: AdventureSession) -> void:
 func _process(delta: float) -> void:
 	if session != null and session.is_active:
 		session.advance(delta)
+		_tick_idle_behaviors(delta)
 		queue_redraw()
+
+
+func _tick_idle_behaviors(delta: float) -> void:
+	if session == null or not session.is_active:
+		return
+	var hero := CharacterDocument.find_main_hero(session.bundle)
+	if not hero.is_empty():
+		var hero_busy := session.mover.is_moving or session.dialog_runner.is_active or session.is_story_sequence_active()
+		_advance_idle_for_character(str(hero["id"]), hero, delta, hero_busy)
+	var room := session.get_current_room()
+	for npc in RoomDocument.get_npcs(room):
+		if typeof(npc) == TYPE_DICTIONARY:
+			var ncid := str(npc.get("character_id", ""))
+			if not ncid.is_empty():
+				var nch := CharacterDocument.find_character(session.bundle, ncid)
+				if not nch.is_empty():
+					_advance_idle_for_character(ncid, nch, delta, session.dialog_runner.is_active)
+
+
+func capture_stage_thumbnail(thumb_w: int = 96, thumb_h: int = 72) -> Image:
+	## Erstellt ein kleines Vorschaubild der aktuellen Kulisse für den Speicherplatz.
+	if session == null or not session.is_active:
+		return null
+	var room := session.get_current_room()
+	var active_variant := session.get_active_background_variant_id()
+	var active_rstate := session.get_active_room_state_key()
+	var bg_rel := RoomDocument.resolve_background_image(room, active_variant)
+	if active_variant == "default" and active_rstate != "A":
+		bg_rel = RoomDocument.get_state_background(room, active_rstate)
+	var tex := _load_tex(bg_rel)
+	var img: Image
+	if tex != null and tex.get_image() != null:
+		img = tex.get_image().duplicate()
+		img.resize(thumb_w, thumb_h, Image.INTERPOLATE_BILINEAR)
+	else:
+		img = Image.create(thumb_w, thumb_h, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0.14, 0.19, 0.27, 1.0))
+	return img
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -346,38 +386,113 @@ func _draw_room_item(entry: Dictionary, stage_rect: Rect2, scale_f: float, font:
 		draw_string(font, spos + Vector2(-30, -16), str(item.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, 120, 11, Color(1.0, 0.92, 0.5))
 
 
+var _idle_runtime: Dictionary = {} # char_id -> {timer, active_anim, active_elapsed, last_id, seq_idx}
+
+
+func _advance_idle_for_character(cid: String, ch: Dictionary, delta: float, is_busy: bool) -> String:
+	if cid.is_empty() or ch.is_empty() or is_busy:
+		if _idle_runtime.has(cid):
+			_idle_runtime[cid]["active_anim"] = ""
+			_idle_runtime[cid]["active_elapsed"] = 0.0
+		return ""
+	var defined := CharacterDocument.get_defined_idle_actions(ch)
+	var ib: Dictionary = ch.get("idle_behavior", {})
+	if defined.is_empty() or str(ib.get("mode", "random_no_repeat")) == "off":
+		return ""
+	if not _idle_runtime.has(cid):
+		var min_i := maxf(1.0, float(ib.get("min_interval_sec", 4.0)))
+		var max_i := maxf(min_i, float(ib.get("max_interval_sec", 9.0)))
+		_idle_runtime[cid] = {
+			"wait_left": randf_range(min_i, max_i),
+			"active_anim": "",
+			"active_elapsed": 0.0,
+			"last_id": "",
+			"seq_idx": -1,
+		}
+	var st: Dictionary = _idle_runtime[cid]
+	var active_anim := str(st.get("active_anim", ""))
+	if not active_anim.is_empty():
+		var anim_def: Dictionary = ch.get("animations", {}).get(active_anim, {})
+		var frames: Array = anim_def.get("frames", [])
+		var dur_ms := maxf(16.0, float(anim_def.get("frame_duration_ms", 160)))
+		var total_sec := maxf(0.25, (dur_ms / 1000.0) * float(maxi(1, frames.size())))
+		st["active_elapsed"] = float(st.get("active_elapsed", 0.0)) + delta
+		if float(st["active_elapsed"]) >= total_sec:
+			st["active_anim"] = ""
+			st["active_elapsed"] = 0.0
+			var min_i2 := maxf(1.0, float(ib.get("min_interval_sec", 4.0)))
+			var max_i2 := maxf(min_i2, float(ib.get("max_interval_sec", 9.0)))
+			st["wait_left"] = randf_range(min_i2, max_i2)
+			return ""
+		return active_anim
+	st["wait_left"] = float(st.get("wait_left", 4.0)) - delta
+	if float(st["wait_left"]) <= 0.0:
+		var pick := CharacterDocument.pick_next_idle_action(ch, str(st.get("last_id", "")), int(st.get("seq_idx", -1)))
+		var picked_id := str(pick.get("anim_id", ""))
+		if not picked_id.is_empty():
+			st["active_anim"] = picked_id
+			st["active_elapsed"] = 0.0
+			st["last_id"] = picked_id
+			st["seq_idx"] = int(pick.get("next_index", -1))
+			return picked_id
+	return ""
+
+
 func _draw_character(info: Dictionary, is_player: bool, stage_rect: Rect2, scale_f: float, font: Font) -> void:
 	var cid := str(info.get("character_id", ""))
 	var lpos: Vector2 = info.get("position", Vector2(512, 540))
 	var spos := stage_rect.position + lpos * scale_f
 	var ch := CharacterDocument.find_character(session.bundle, cid)
+	if ch.is_empty() and is_player:
+		ch = CharacterDocument.find_main_hero(session.bundle)
 	var col := Color.html(str(ch.get("text_color", "#FFE066" if is_player else "#A7D8FF")))
-	var label := str(ch.get("name", cid))
+	var label := str(info.get("display_name", "")).strip_edges()
+	if label.is_empty():
+		label = str(ch.get("name", cid))
 
-	# Falls Einzelbild-Animationen importiert wurden, direkt aus dem RAM-Cache zeichnen!
-	var anim_name := session.mover.current_animation if is_player else ("idle_" + str(info.get("facing", "front")))
-	var anims: Dictionary = ch.get("animations", {})
-	var anim_def: Dictionary = anims.get(anim_name, anims.get("idle_front", {}))
-	var frames: Array = anim_def.get("frames", [])
-	var sprite_tex: ImageTexture = null
-	if not frames.is_empty():
-		var fps := maxf(1.0, float(anim_def.get("fps", 8.0)))
-		var frame_idx := int(floor(session.mover.anim_elapsed_sec * fps)) % frames.size()
-		sprite_tex = _load_tex(str(frames[frame_idx]))
+	# Passende Animation inkl. Richtungs-Sprechen, Untätigkeit (1–6) & sicherem Fallback auflösen
+	var facing := str(info.get("facing", ch.get("default_facing", "front")))
+	var anim_name := session.mover.current_animation if is_player else ("idle_" + facing)
+	var is_busy := (is_player and session.mover.is_moving) or session.dialog_runner.is_active
+	if session.dialog_runner.is_active and str(session.dialog_runner.current_line_info.get("speaker_id", "")) == str(ch.get("id", cid)):
+		anim_name = CharacterDocument.get_talk_animation_id(ch, facing)
+	else:
+		var idle_state: Dictionary = _idle_runtime.get(str(ch.get("id", cid)), {})
+		var active_idle := str(idle_state.get("active_anim", ""))
+		if not active_idle.is_empty() and not is_busy:
+			anim_name = active_idle
+
+	var anim_elapsed := session.mover.anim_elapsed_sec
+	if _idle_runtime.has(str(ch.get("id", cid))) and anim_name.begins_with("idle_action_"):
+		anim_elapsed = float(_idle_runtime[str(ch.get("id", cid))].get("active_elapsed", 0.0))
+
+	var frame_path := CharacterDocument.get_frame_path_at_time(ch, anim_name, anim_elapsed) if not ch.is_empty() else ""
+	var sprite_tex: ImageTexture = _load_tex(frame_path) if not frame_path.is_empty() else null
+
+	var char_scale := clampf(float(ch.get("scale", 1.0)), 0.1, 5.0)
+	var name_off_x := float(ch.get("name_offset_x", 0.0)) * scale_f
+	var name_off_y := float(ch.get("name_offset_y", -8.0)) * scale_f
+	var label_box_w := 220.0
+	var top_y := spos.y - maxf(36.0, 74.0 * scale_f)
 
 	if sprite_tex != null:
-		var sw := float(sprite_tex.get_width()) * scale_f
-		var sh := float(sprite_tex.get_height()) * scale_f
+		var sw := float(sprite_tex.get_width()) * char_scale * scale_f
+		var sh := float(sprite_tex.get_height()) * char_scale * scale_f
 		var draw_rect := Rect2(spos.x - sw * 0.5, spos.y - sh, sw, sh)
 		draw_texture_rect(sprite_tex, draw_rect, false)
-		draw_string(font, Vector2(spos.x - 45, draw_rect.position.y - 6), label, HORIZONTAL_ALIGNMENT_LEFT, 130, 12, col)
+		top_y = draw_rect.position.y
 	else:
-		var body_h := maxf(36.0, 74.0 * scale_f)
-		var body_w := maxf(20.0, 34.0 * scale_f)
+		var body_h := maxf(36.0, 74.0 * char_scale * scale_f)
+		var body_w := maxf(20.0, 34.0 * char_scale * scale_f)
 		var body_rect := Rect2(spos.x - body_w * 0.5, spos.y - body_h, body_w, body_h)
 		draw_rect(body_rect, col.darkened(0.2), true)
 		draw_rect(body_rect, Color(1, 1, 1, 0.85), false, 1.8)
-		draw_string(font, Vector2(spos.x - 45, body_rect.position.y - 6), label, HORIZONTAL_ALIGNMENT_LEFT, 130, 12, col)
+		top_y = body_rect.position.y
+
+	# Name exakt zentriert über dem Kopf + per-Figur Feinjustierung (X/Y)
+	var name_pos := Vector2(spos.x - label_box_w * 0.5 + name_off_x, top_y + name_off_y)
+	draw_string_outline(font, name_pos, label, HORIZONTAL_ALIGNMENT_CENTER, label_box_w, 12, 3, Color(0, 0, 0, 0.9))
+	draw_string(font, name_pos, label, HORIZONTAL_ALIGNMENT_CENTER, label_box_w, 12, col)
 
 
 func _find_speaker_logical_pos(speaker_id: String, player_id: String, player_pos: Vector2, room: Dictionary) -> Vector2:

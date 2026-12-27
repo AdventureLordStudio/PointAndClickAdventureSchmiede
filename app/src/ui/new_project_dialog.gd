@@ -85,10 +85,17 @@ func _populate_dropdowns() -> void:
 	art_style_option.select(0)
 
 
-func _reset_defaults(default_sample: bool = false) -> void:
-	title_input.text = DEFAULT_SAMPLE_TITLE if default_sample else DEFAULT_EMPTY_TITLE
+func _reset_defaults(default_sample: bool = false, override_root: String = "") -> void:
+	var base_root := override_root if not override_root.strip_edges().is_empty() else AppConstants.get_default_projects_root()
+	var base_title := DEFAULT_SAMPLE_TITLE if default_sample else DEFAULT_EMPTY_TITLE
+	var chosen_title := base_title
+	var suffix := 2
+	while FileAccess.file_exists(base_root.path_join(IdGenerator.slugify(chosen_title)).path_join(AppConstants.PROJECT_FILENAME)):
+		chosen_title = "%s %d" % [base_title, suffix]
+		suffix += 1
+	title_input.text = chosen_title
 	author_input.text = ""
-	base_dir_input.text = AppConstants.get_default_projects_root()
+	base_dir_input.text = base_root
 	resolution_option.select(2)
 	aspect_option.select(0)
 	art_style_option.select(0)

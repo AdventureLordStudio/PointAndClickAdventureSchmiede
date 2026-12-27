@@ -302,29 +302,40 @@ static func load_bundle_from_pack(p_pack_path: String) -> Dictionary:
 
 static func load_texture_from_bundle(bundle: Dictionary, rel_path: String) -> ImageTexture:
 	## Lädt eine Grafik blitzschnell aus dem RAM-Cache; falls noch nicht im RAM, einmalig aus
-	## dem .pncpack-Archiv (im exportierten Spiel) oder dem Projektordner (im Maker).
-	var clean := _normalize_rel(rel_path)
-	if clean.is_empty():
+	## dem .pncpack-Archiv (im exportierten Spiel), dem Projektordner oder einem direkten Pfad.
+	var raw := rel_path.strip_edges()
+	if raw.is_empty():
+		return null
+	var clean := _normalize_rel(raw)
+	var cache_key := raw if raw.is_absolute_path() else clean
+	if cache_key.is_empty():
 		return null
 	if not bundle.has("_ram_texture_cache") or typeof(bundle["_ram_texture_cache"]) != TYPE_DICTIONARY:
 		bundle["_ram_texture_cache"] = {}
 	var cache: Dictionary = bundle["_ram_texture_cache"]
-	if cache.has(clean):
-		return cache[clean]
+	if cache.has(cache_key):
+		return cache[cache_key]
 
 	var tex: ImageTexture = null
 	var pkg: Variant = bundle.get("package_reader", null)
 	if pkg != null and pkg is GamePackage and (pkg as GamePackage).is_open():
 		tex = (pkg as GamePackage).load_image_texture(clean)
 	else:
-		var abs_path := str(bundle.get("project_dir", "")).path_join(clean)
-		if FileAccess.file_exists(abs_path):
-			var img := Image.new()
-			if img.load(abs_path) == OK:
-				tex = ImageTexture.create_from_image(img)
+		var candidates: Array[String] = []
+		var pdir := str(bundle.get("project_dir", "")).strip_edges()
+		if not pdir.is_empty() and not clean.is_empty():
+			candidates.append(pdir.path_join(clean))
+		if FileAccess.file_exists(raw):
+			candidates.append(raw)
+		for cand in candidates:
+			if FileAccess.file_exists(cand):
+				var loaded := ImageAssetLoader.load_texture_any(cand)
+				if bool(loaded.get("ok", false)) and loaded.get("texture", null) != null:
+					tex = loaded["texture"]
+					break
 
 	if tex != null:
-		cache[clean] = tex
+		cache[cache_key] = tex
 	return tex
 
 

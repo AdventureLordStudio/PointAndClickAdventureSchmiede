@@ -8,6 +8,7 @@ const APP_VERSION := "2.0.1"
 const SCHEMA_VERSION := 1
 const PROJECT_FILENAME := "project.pnc.json"
 const DEFAULT_SAVE_SLOTS := 12
+const MAX_SAVE_SLOTS := 99
 
 const SUPPORTED_RESOLUTIONS := [
 	{"id": "1024x768", "label": "1024 × 768 (4:3 Klassik – ideal für vorhandene BMPs)", "width": 1024, "height": 768},
@@ -171,6 +172,14 @@ static func get_default_projects_root() -> String:
 	if docs.is_empty():
 		return ProjectSettings.globalize_path("user://Projekte")
 	return docs.path_join("AdventureSchmiede_Projekte")
+
+
+static func get_character_library_root() -> String:
+	## Portabler Bibliotheks-Ordner für fertige, projektübergreifend wiederverwendbare Figuren (.pncchar.json + Bilder).
+	var portable := get_portable_app_dir()
+	if not portable.is_empty():
+		return portable.path_join("Figuren_Bibliothek")
+	return ProjectSettings.globalize_path("user://Figuren_Bibliothek")
 
 
 static func _is_dir_writable(dir_path: String) -> bool:

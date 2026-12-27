@@ -1,13 +1,22 @@
 extends Control
 
-## Deutscher Figuren- & Animationseditor (Stufe 3).
+## Deutscher Figuren- & Animationseditor (v2.0.4):
+## - Maximal 1 Hauptfigur im Projekt (Hauptfigur geschützt, + Hauptfigur-Button falls fehlend)
+## - Jedes Löschen (Figur oder Sonder-Aktion) mit Ja/Nein-Bestätigungsdialog
+## - Fertige Figuren auf Festplatte sichern (Figuren_Bibliothek/*.pncchar.json) & in neue Projekte importieren
+## - 6 Untätigkeits-Slots (Untätigkeit 1–6) mit steuerbarem Zufalls-/Reihenfolge-Generator
+## - Name-über-Kopf Feinjustierung (X/Y) & korrigierter Bild-Import (auch vor erstem Speichern)
 
 @onready var char_list_box: VBoxContainer = %CharListBox
 @onready var add_char_btn: Button = %AddCharButton
+@onready var add_hero_btn: Button = %AddHeroButton
 @onready var del_char_btn: Button = %DelCharButton
+@onready var export_char_btn: Button = %ExportCharButton
+@onready var import_char_btn: Button = %ImportCharButton
 @onready var anim_list_box: VBoxContainer = %AnimListBox
 @onready var custom_anim_input: LineEdit = %CustomAnimInput
 @onready var add_anim_btn: Button = %AddAnimButton
+@onready var remove_custom_anim_btn: Button = %RemoveCustomAnimButton
 @onready var preview: CharacterPreview = %CharacterPreview
 @onready var play_pause_btn: Button = %PlayPauseButton
 @onready var prev_frame_btn: Button = %PrevFrameButton
@@ -19,12 +28,18 @@ extends Control
 @onready var import_frames_btn: Button = %ImportFramesButton
 @onready var frame_list_box: HBoxContainer = %FrameListBox
 @onready var char_name_input: LineEdit = %CharNameInput
+@onready var char_role_option: OptionButton = %CharRoleOption
 @onready var playable_check: CheckBox = %PlayableCheck
 @onready var text_color_picker: ColorPickerButton = %TextColorPicker
 @onready var char_dialog_font_option: OptionButton = %CharDialogFontOption
 @onready var char_dialog_font_size_spin: SpinBox = %CharDialogFontSizeSpin
 @onready var char_outline_color_picker: ColorPickerButton = %CharOutlineColorPicker
 @onready var char_outline_size_spin: SpinBox = %CharOutlineSizeSpin
+@onready var name_offset_x_spin: SpinBox = %NameOffsetXSpin
+@onready var name_offset_y_spin: SpinBox = %NameOffsetYSpin
+@onready var idle_mode_option: OptionButton = %IdleModeOption
+@onready var idle_min_spin: SpinBox = %IdleMinSpin
+@onready var idle_max_spin: SpinBox = %IdleMaxSpin
 @onready var voice_profile_option: OptionButton = %VoiceProfileOption
 @onready var default_facing_option: OptionButton = %DefaultFacingOption
 @onready var walk_speed_spin: SpinBox = %WalkSpeedSpin
@@ -32,6 +47,9 @@ extends Control
 @onready var save_char_btn: Button = %SaveCharButton
 @onready var feedback_label: Label = %FeedbackLabel
 @onready var frame_file_dialog: FileDialog = %FrameFileDialog
+@onready var import_char_file_dialog: FileDialog = %ImportCharFileDialog
+@onready var confirm_delete_char_dialog: ConfirmationDialog = %ConfirmDeleteCharDialog
+@onready var confirm_delete_anim_dialog: ConfirmationDialog = %ConfirmDeleteAnimDialog
 
 var _selected_char_id: String = ""
 var _selected_anim_id: String = "walk_front"
@@ -44,8 +62,15 @@ func _ready() -> void:
 	_populate_static_dropdowns()
 
 	add_char_btn.pressed.connect(_on_add_character)
-	del_char_btn.pressed.connect(_on_delete_character)
+	add_hero_btn.pressed.connect(_on_add_main_hero)
+	del_char_btn.pressed.connect(_on_request_delete_character)
+	confirm_delete_char_dialog.confirmed.connect(_on_confirm_delete_character)
+	export_char_btn.pressed.connect(_on_export_character_to_library)
+	import_char_btn.pressed.connect(_on_import_character_pressed)
+	import_char_file_dialog.file_selected.connect(_on_import_character_selected)
 	add_anim_btn.pressed.connect(_on_add_custom_animation)
+	remove_custom_anim_btn.pressed.connect(_on_request_remove_custom_animation)
+	confirm_delete_anim_dialog.confirmed.connect(_on_confirm_remove_custom_animation)
 
 	play_pause_btn.pressed.connect(_on_toggle_play)
 	prev_frame_btn.pressed.connect(func() -> void: preview.step_frame(-1))
@@ -59,17 +84,23 @@ func _ready() -> void:
 	frame_file_dialog.files_selected.connect(_on_frames_imported)
 
 	char_name_input.text_changed.connect(func(_t: String) -> void: _apply_char_props())
+	char_role_option.item_selected.connect(_on_role_selected)
 	playable_check.toggled.connect(func(_v: bool) -> void: _apply_char_props())
 	text_color_picker.color_changed.connect(func(_c: Color) -> void: _apply_char_props())
 	char_dialog_font_option.item_selected.connect(func(_i: int) -> void: _apply_char_props())
 	char_dialog_font_size_spin.value_changed.connect(func(_v: float) -> void: _apply_char_props())
 	char_outline_color_picker.color_changed.connect(func(_c: Color) -> void: _apply_char_props())
 	char_outline_size_spin.value_changed.connect(func(_v: float) -> void: _apply_char_props())
+	name_offset_x_spin.value_changed.connect(func(_v: float) -> void: _apply_char_props())
+	name_offset_y_spin.value_changed.connect(func(_v: float) -> void: _apply_char_props())
+	idle_mode_option.item_selected.connect(func(_i: int) -> void: _apply_char_props())
+	idle_min_spin.value_changed.connect(func(_v: float) -> void: _apply_char_props())
+	idle_max_spin.value_changed.connect(func(_v: float) -> void: _apply_char_props())
 	voice_profile_option.item_selected.connect(func(_i: int) -> void: _apply_char_props())
 	default_facing_option.item_selected.connect(func(_i: int) -> void: _apply_char_props())
 	walk_speed_spin.value_changed.connect(func(_v: float) -> void: _apply_char_props())
 	char_scale_spin.value_changed.connect(func(_v: float) -> void: _apply_char_props())
-	save_char_btn.pressed.connect(func() -> void: ProjectManager.save_current_project())
+	save_char_btn.pressed.connect(_on_save_all_characters)
 
 	refresh_from_project()
 
@@ -81,7 +112,7 @@ func refresh_from_project() -> void:
 	_refresh_font_dropdown()
 	var chars := CharacterDocument.get_characters(ProjectManager.current_bundle)
 	if chars.is_empty():
-		var created := CharacterDocument.create_character_in_bundle(ProjectManager.current_bundle, "Hauptfigur", true, "#FFE066", "voice_female_neutral")
+		var created := CharacterDocument.create_character_in_bundle(ProjectManager.current_bundle, "Hauptfigur", true, "#FFE066", "voice_female_neutral", "hero")
 		_selected_char_id = str(created["id"])
 	elif CharacterDocument.find_character(ProjectManager.current_bundle, _selected_char_id).is_empty():
 		_selected_char_id = str(chars[0]["id"])
@@ -105,6 +136,18 @@ func _populate_static_dropdowns() -> void:
 	for f in CharacterDocument.FACING_OPTIONS:
 		default_facing_option.add_item(str(f["label"]))
 
+	char_role_option.clear()
+	for r in CharacterDocument.CHARACTER_ROLES:
+		var idx := char_role_option.item_count
+		char_role_option.add_item(str(r["label"]))
+		char_role_option.set_item_metadata(idx, str(r["id"]))
+
+	idle_mode_option.clear()
+	for m in CharacterDocument.IDLE_BEHAVIOR_MODES:
+		var idx2 := idle_mode_option.item_count
+		idle_mode_option.add_item(str(m["label"]))
+		idle_mode_option.set_item_metadata(idx2, str(m["id"]))
+
 
 func _refresh_voice_profiles() -> void:
 	_voice_profiles = AudioCatalogSchema.load_merged_voice_profiles(ProjectManager.get_project_dir())
@@ -117,6 +160,15 @@ func _get_active_character() -> Dictionary:
 	return CharacterDocument.find_character(ProjectManager.current_bundle, _selected_char_id)
 
 
+func _role_badge(ch: Dictionary) -> String:
+	var role := str(ch.get("role", "hero" if bool(ch.get("is_playable", false)) else "npc"))
+	if role == "hero":
+		return "Hauptfigur"
+	if role == "npc_playable":
+		return "NPC · Spielfigur"
+	return "NPC"
+
+
 func _rebuild_character_list() -> void:
 	for c in char_list_box.get_children():
 		c.queue_free()
@@ -126,8 +178,8 @@ func _rebuild_character_list() -> void:
 		btn.toggle_mode = true
 		btn.button_pressed = (str(ch["id"]) == _selected_char_id)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var role := "Spielfigur" if bool(ch.get("is_playable", false)) else "NPC"
-		btn.text = "%s  [%s]" % [str(ch.get("name", "Figur")), role]
+		btn.clip_text = true
+		btn.text = "%s [%s]" % [str(ch.get("name", "Figur")), _role_badge(ch)]
 		var cid := str(ch["id"])
 		btn.pressed.connect(func() -> void:
 			_selected_char_id = cid
@@ -135,7 +187,12 @@ func _rebuild_character_list() -> void:
 			_load_selected_character()
 		)
 		char_list_box.add_child(btn)
-	del_char_btn.disabled = chars.size() <= 1
+
+	var active := _get_active_character()
+	var is_hero := (not active.is_empty() and CharacterDocument.is_main_hero(active))
+	del_char_btn.disabled = (chars.size() <= 1 or is_hero)
+	del_char_btn.tooltip_text = "Die Hauptfigur ist geschützt und kann nicht gelöscht werden." if is_hero else "Gewählten NPC mit Bestätigung entfernen"
+	add_hero_btn.disabled = CharacterDocument.has_main_hero(ProjectManager.current_bundle)
 
 
 func _load_selected_character() -> void:
@@ -146,7 +203,12 @@ func _load_selected_character() -> void:
 
 	_updating_ui = true
 	char_name_input.text = str(ch.get("name", ""))
-	playable_check.button_pressed = bool(ch.get("is_playable", false))
+	var role := str(ch.get("role", "hero" if bool(ch.get("is_playable", false)) else "npc"))
+	for i in range(char_role_option.item_count):
+		if str(char_role_option.get_item_metadata(i)) == role:
+			char_role_option.select(i)
+			break
+	playable_check.button_pressed = (role == "hero")
 	text_color_picker.color = Color(str(ch.get("text_color", "#FFE066")))
 	var cfid := str(ch.get("dialog_font_id", ""))
 	char_dialog_font_option.select(0)
@@ -157,6 +219,17 @@ func _load_selected_character() -> void:
 	char_dialog_font_size_spin.value = float(ch.get("dialog_font_size", 18))
 	char_outline_color_picker.color = Color.html(str(ch.get("outline_color", "#000000")))
 	char_outline_size_spin.value = float(ch.get("outline_size", 2))
+	name_offset_x_spin.value = float(ch.get("name_offset_x", 0.0))
+	name_offset_y_spin.value = float(ch.get("name_offset_y", -8.0))
+	var ib: Dictionary = ch.get("idle_behavior", {})
+	var imode := str(ib.get("mode", "random_no_repeat"))
+	idle_mode_option.select(0)
+	for i in range(idle_mode_option.item_count):
+		if str(idle_mode_option.get_item_metadata(i)) == imode:
+			idle_mode_option.select(i)
+			break
+	idle_min_spin.value = float(ib.get("min_interval_sec", 4.0))
+	idle_max_spin.value = float(ib.get("max_interval_sec", 9.0))
 	walk_speed_spin.value = float(ch.get("walk_speed", 220.0))
 	char_scale_spin.value = float(ch.get("scale", 1.0))
 
@@ -203,7 +276,9 @@ func _rebuild_animation_list() -> void:
 		btn.toggle_mode = true
 		btn.button_pressed = (aid == _selected_anim_id)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.text = "%s (%d Bilder)" % [str(anim.get("label", aid)), count]
+		btn.clip_text = true
+		var prefix := "★ " if not CharacterDocument.is_standard_animation_id(aid) else ""
+		btn.text = "%s%s (%d)" % [prefix, str(anim.get("label", aid)), count]
 		var target_aid := aid
 		btn.pressed.connect(func() -> void:
 			_selected_anim_id = target_aid
@@ -211,6 +286,8 @@ func _rebuild_animation_list() -> void:
 			_load_selected_animation()
 		)
 		anim_list_box.add_child(btn)
+
+	remove_custom_anim_btn.disabled = CharacterDocument.is_standard_animation_id(_selected_anim_id)
 
 
 func _load_selected_animation() -> void:
@@ -241,7 +318,7 @@ func _rebuild_frame_strip(frames: Array) -> void:
 		c.queue_free()
 	if frames.is_empty():
 		var lbl := Label.new()
-		lbl.text = "Noch keine Einzelbilder. Klicke auf „+ Einzelbilder importieren …“."
+		lbl.text = "Noch keine Einzelbilder. Klicke auf „+ Bilder laden (BMP/PNG/GIF) …“."
 		lbl.add_theme_color_override("font_color", AppTheme.COLOR_MUTED)
 		frame_list_box.add_child(lbl)
 		return
@@ -284,20 +361,93 @@ func _rebuild_frame_strip(frames: Array) -> void:
 func _on_add_character() -> void:
 	if not ProjectManager.is_project_open:
 		return
-	var created := CharacterDocument.create_character_in_bundle(ProjectManager.current_bundle, "Neuer NPC")
+	var created := CharacterDocument.create_character_in_bundle(ProjectManager.current_bundle, "Neuer NPC", false, "#7DD3FC", "voice_male_neutral", "npc")
 	_selected_char_id = str(created["id"])
 	ProjectManager.mark_dirty()
 	_rebuild_character_list()
 	_load_selected_character()
-	_set_feedback("Neue Figur „%s“ angelegt." % created["name"])
+	_set_feedback("Neuer NPC „%s“ angelegt." % created["name"])
 
 
-func _on_delete_character() -> void:
-	if CharacterDocument.delete_character_from_bundle(ProjectManager.current_bundle, _selected_char_id):
+func _on_add_main_hero() -> void:
+	if not ProjectManager.is_project_open:
+		return
+	if CharacterDocument.has_main_hero(ProjectManager.current_bundle):
+		_set_feedback("Es existiert bereits eine Hauptfigur (maximal 1 Hauptfigur erlaubt).", true)
+		return
+	var created := CharacterDocument.create_character_in_bundle(ProjectManager.current_bundle, "Hauptfigur", true, "#FFE066", "voice_female_neutral", "hero")
+	_selected_char_id = str(created["id"])
+	ProjectManager.mark_dirty()
+	_rebuild_character_list()
+	_load_selected_character()
+	_set_feedback("Hauptfigur „%s“ angelegt." % created["name"])
+
+
+func _on_request_delete_character() -> void:
+	var ch := _get_active_character()
+	if ch.is_empty():
+		return
+	if CharacterDocument.is_main_hero(ch):
+		_set_feedback("Die Hauptfigur ist geschützt und kann nicht gelöscht werden!", true)
+		return
+	confirm_delete_char_dialog.dialog_text = "Soll die Figur „%s“ [%s] wirklich aus diesem Projekt gelöscht werden?\n(Bereits in der Figuren_Bibliothek gesicherte Dateien bleiben auf der Festplatte erhalten.)" % [str(ch.get("name", "Figur")), _role_badge(ch)]
+	if DisplayServer.get_name() != "headless":
+		confirm_delete_char_dialog.popup_centered(Vector2i(480, 165))
+
+
+func _on_confirm_delete_character() -> void:
+	var ch := _get_active_character()
+	var old_name := str(ch.get("name", "Figur"))
+	if CharacterDocument.delete_character_from_bundle(ProjectManager.current_bundle, _selected_char_id, false):
 		_selected_char_id = ""
 		ProjectManager.mark_dirty()
 		refresh_from_project()
-		_set_feedback("Figur entfernt.")
+		_set_feedback("Figur „%s“ wurde entfernt." % old_name)
+
+
+func _on_export_character_to_library() -> void:
+	var ch := _get_active_character()
+	if ch.is_empty():
+		return
+	var res := CharacterDocument.export_character_package(ch, ProjectManager.get_project_dir())
+	if res["ok"]:
+		_set_feedback("Figur „%s“ samt %d Bildern dauerhaft in Figuren_Bibliothek gesichert!" % [str(ch.get("name", "")), int(res["frames_copied"])])
+	else:
+		_set_feedback("Sichern fehlgeschlagen: %s" % str(res["error"]), true)
+
+
+func _on_import_character_pressed() -> void:
+	var lib_dir := AppConstants.get_character_library_root()
+	DirAccess.make_dir_recursive_absolute(lib_dir)
+	if DirAccess.dir_exists_absolute(lib_dir):
+		import_char_file_dialog.current_dir = lib_dir
+	import_char_file_dialog.popup_centered(Vector2i(780, 520))
+
+
+func _on_import_character_selected(file_path: String) -> void:
+	var res := CharacterDocument.import_character_package(ProjectManager.current_bundle, file_path, ProjectManager.get_project_dir())
+	if not res["ok"]:
+		_set_feedback(str(res["error"]), true)
+		return
+	var imported: Dictionary = res["character"]
+	_selected_char_id = str(imported["id"])
+	ProjectManager.mark_dirty()
+	_rebuild_character_list()
+	_load_selected_character()
+	_set_feedback("Figur „%s“ inkl. %d Bildern importiert! Rolle & Name können rechts jederzeit angepasst werden." % [str(imported["name"]), int(res["frames_imported"])])
+
+
+func _on_save_all_characters() -> void:
+	# Jede definierte Figur zusätzlich automatisch in Figuren_Bibliothek auf Festplatte sichern!
+	var pdir := ProjectManager.get_project_dir()
+	var exported := 0
+	for ch in CharacterDocument.get_characters(ProjectManager.current_bundle):
+		var ex := CharacterDocument.export_character_package(ch, pdir)
+		if bool(ex.get("ok", false)):
+			exported += 1
+	if not pdir.is_empty():
+		ProjectManager.save_current_project()
+	_set_feedback("%d Figur(en) gespeichert und in Figuren_Bibliothek auf der Festplatte gesichert!" % exported)
 
 
 func _on_add_custom_animation() -> void:
@@ -312,13 +462,36 @@ func _on_add_custom_animation() -> void:
 	ProjectManager.mark_dirty()
 	_rebuild_animation_list()
 	_load_selected_animation()
-	_set_feedback("Eigene Animation „%s“ hinzugefügt." % label)
+	_set_feedback("Sonder-Aktion „%s“ hinzugefügt." % label)
+
+
+func _on_request_remove_custom_animation() -> void:
+	if CharacterDocument.is_standard_animation_id(_selected_anim_id):
+		_set_feedback("Standard-Animationen können nicht gelöscht werden.", true)
+		return
+	var ch := _get_active_character()
+	var lbl := str(ch.get("animations", {}).get(_selected_anim_id, {}).get("label", _selected_anim_id))
+	confirm_delete_anim_dialog.dialog_text = "Soll die Sonder-Aktion „%s“ wirklich entfernt werden?" % lbl
+	if DisplayServer.get_name() != "headless":
+		confirm_delete_anim_dialog.popup_centered(Vector2i(440, 150))
+
+
+func _on_confirm_remove_custom_animation() -> void:
+	var ch := _get_active_character()
+	if CharacterDocument.remove_custom_animation(ch, _selected_anim_id):
+		_selected_anim_id = "walk_front"
+		ProjectManager.mark_dirty()
+		_rebuild_animation_list()
+		_load_selected_animation()
+		_set_feedback("Sonder-Aktion entfernt.")
 
 
 func _on_import_frames_pressed() -> void:
-	var char_dir := ProjectManager.get_project_dir().path_join("assets/characters")
-	if DirAccess.dir_exists_absolute(char_dir):
-		frame_file_dialog.current_dir = char_dir
+	var pdir := ProjectManager.get_project_dir()
+	if not pdir.is_empty():
+		var char_dir := pdir.path_join("assets/characters")
+		if DirAccess.dir_exists_absolute(char_dir):
+			frame_file_dialog.current_dir = char_dir
 	frame_file_dialog.popup_centered(Vector2i(780, 540))
 
 
@@ -327,19 +500,33 @@ func _on_frames_imported(paths: PackedStringArray) -> void:
 	if ch.is_empty() or paths.is_empty():
 		return
 	var project_dir := ProjectManager.get_project_dir()
+	var sorted_paths: Array[String] = []
+	for p in paths:
+		sorted_paths.append(str(p))
+	sorted_paths.sort_custom(func(a: String, b: String) -> bool:
+		return a.get_file().naturalnocasecmp_to(b.get_file()) < 0
+	)
 	var added := 0
-	for file_path in paths:
+	for file_path in sorted_paths:
 		var rel := ""
-		if file_path.begins_with(project_dir):
-			rel = file_path.substr(project_dir.length()).trim_prefix("/")
+		if not project_dir.is_empty():
+			if file_path.begins_with(project_dir):
+				rel = file_path.substr(project_dir.length()).trim_prefix("/")
+			else:
+				var imp := ImageAssetLoader.import_into_project(file_path, project_dir, "assets/characters")
+				if imp["ok"]:
+					rel = str(imp["relative_path"])
 		else:
-			var imp := ImageAssetLoader.import_into_project(file_path, project_dir, "assets/characters")
-			if imp["ok"]:
-				rel = str(imp["relative_path"])
+			# Auch vor dem ersten Projektspeichern den echten Dateipfad behalten, damit Testmodus sofort echte Sprites zeigt!
+			if FileAccess.file_exists(file_path):
+				rel = file_path
 		if not rel.is_empty():
 			CharacterDocument.add_frame_to_animation(ch, _selected_anim_id, rel)
 			added += 1
 	if added > 0:
+		# RAM-Cache invalidieren, damit neue Sprites sofort erscheinen
+		if ProjectManager.current_bundle.has("_ram_texture_cache"):
+			(ProjectManager.current_bundle["_ram_texture_cache"] as Dictionary).clear()
 		ProjectManager.mark_dirty()
 		_rebuild_animation_list()
 		_load_selected_animation()
@@ -403,6 +590,16 @@ func _on_preview_frame_changed(idx: int, total: int) -> void:
 	frame_status_label.text = "Bild %d / %d" % [idx + 1, total] if total > 0 else "0 Bilder"
 
 
+func _on_role_selected(idx: int) -> void:
+	if _updating_ui or idx < 0:
+		return
+	var new_role := str(char_role_option.get_item_metadata(idx))
+	CharacterDocument.set_character_role(ProjectManager.current_bundle, _selected_char_id, new_role)
+	ProjectManager.mark_dirty()
+	_rebuild_character_list()
+	_load_selected_character()
+
+
 func _apply_char_props() -> void:
 	if _updating_ui:
 		return
@@ -412,13 +609,22 @@ func _apply_char_props() -> void:
 	var new_name := char_name_input.text.strip_edges()
 	if not new_name.is_empty():
 		ch["name"] = new_name
-	ch["is_playable"] = playable_check.button_pressed
 	ch["text_color"] = "#" + text_color_picker.color.to_html(false)
 	if char_dialog_font_option.selected >= 0:
 		ch["dialog_font_id"] = str(char_dialog_font_option.get_item_metadata(char_dialog_font_option.selected))
 	ch["dialog_font_size"] = int(char_dialog_font_size_spin.value)
 	ch["outline_color"] = "#" + char_outline_color_picker.color.to_html(false)
 	ch["outline_size"] = int(char_outline_size_spin.value)
+	ch["name_offset_x"] = name_offset_x_spin.value
+	ch["name_offset_y"] = name_offset_y_spin.value
+	var idle_mode := str(idle_mode_option.get_item_metadata(idle_mode_option.selected)) if idle_mode_option.selected >= 0 else "random_no_repeat"
+	var imin := idle_min_spin.value
+	var imax := maxf(imin, idle_max_spin.value)
+	ch["idle_behavior"] = {
+		"mode": idle_mode,
+		"min_interval_sec": imin,
+		"max_interval_sec": imax,
+	}
 	ch["walk_speed"] = walk_speed_spin.value
 	ch["scale"] = char_scale_spin.value
 	if voice_profile_option.selected >= 0 and voice_profile_option.selected < _voice_profiles.size():

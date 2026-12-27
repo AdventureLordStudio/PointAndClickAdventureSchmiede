@@ -358,16 +358,22 @@ func _on_delete_snapshot() -> void:
 func _on_save_player_slot() -> void:
 	var sel := slot_list.get_selected_items()
 	if sel.is_empty() or not session.is_active:
-		ProjectManager.status_message.emit("Bitte zuerst Test starten und einen der 12 Speicherplätze markieren.", true)
+		ProjectManager.status_message.emit("Bitte zuerst Test starten und einen Speicherplatz markieren.", true)
 		return
 	var slot_num := int(slot_list.get_item_metadata(sel[0]))
 	var room_name := str(session.get_current_room().get("name", "Raum"))
-	var res := session.save_to_player_slot(slot_num, "Platz %02d – %s" % [slot_num, room_name])
+	var thumb := stage_view.capture_stage_thumbnail() if SaveManager.is_thumbnails_enabled(ProjectManager.current_bundle) else null
+	var res := session.save_to_player_slot(slot_num, "Platz %02d – %s" % [slot_num, room_name], false, thumb)
 	if res["ok"]:
 		_refresh_snapshots_and_slots()
 		ProjectManager.status_message.emit("Spielstand in Platz %02d gespeichert." % slot_num, false)
 	else:
 		ProjectManager.status_message.emit(str(res["error"]), true)
+
+
+func stop_for_shutdown() -> void:
+	if session != null and session.is_active:
+		session.stop_session()
 
 
 func _on_load_player_slot() -> void:
@@ -488,13 +494,19 @@ func _refresh_snapshots_and_slots() -> void:
 		snap_list.set_item_metadata(idx, str(s["path"]))
 
 	slot_list.clear()
+	slot_list.fixed_icon_size = Vector2i(48, 36)
 	var max_slots := SaveManager.get_slot_count(ProjectManager.current_bundle)
+	var show_thumbs := SaveManager.is_thumbnails_enabled(ProjectManager.current_bundle)
 	for sl in SaveManager.list_slots(pdir, max_slots):
 		var idx := slot_list.item_count
 		var text := "Platz %02d: %s" % [int(sl["slot_number"]), str(sl["label"])]
 		if bool(sl["occupied"]):
 			text += " [%s]" % str(sl["room_id"])
-		slot_list.add_item(text)
+		var thumb_tex: Texture2D = SaveManager.load_slot_thumbnail(str(sl.get("thumbnail_path", ""))) if show_thumbs else null
+		if thumb_tex != null:
+			slot_list.add_item(text, thumb_tex)
+		else:
+			slot_list.add_item(text)
 		slot_list.set_item_metadata(idx, int(sl["slot_number"]))
 
 
