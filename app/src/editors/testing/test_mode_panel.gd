@@ -107,7 +107,20 @@ func _ready() -> void:
 	stage_view.bind_session(session)
 	stage_view.stage_clicked.connect(_on_stage_clicked)
 
+	var story_audio_mixer := StoryAudioMixer.new()
+	story_audio_mixer.name = "StoryAudioMixer"
+	add_child(story_audio_mixer)
+
 	session.state_changed.connect(_refresh_live_ui)
+	session.story_audio_state_initialized.connect(func(init_tracks: Dictionary) -> void:
+		story_audio_mixer.apply_initial_track_state(session.bundle, init_tracks)
+	)
+	session.story_step_changed.connect(func(step: Dictionary) -> void:
+		story_audio_mixer.apply_step_audio(session.bundle, step)
+	)
+	session.story_sequence_finished.connect(func(_seq: Dictionary) -> void:
+		story_audio_mixer.stop_all()
+	)
 	session.epilog_test_finished.connect(func() -> void: epilog_test_closed.emit())
 	session.snapshot_created.connect(func(_info: Dictionary) -> void: _refresh_snapshots_and_slots())
 	session.log_event.connect(func(_msg: String) -> void: _refresh_log())
@@ -372,6 +385,9 @@ func _on_save_player_slot() -> void:
 
 
 func stop_for_shutdown() -> void:
+	var sm := get_node_or_null("StoryAudioMixer")
+	if sm != null and sm.has_method("stop_all"):
+		sm.stop_all()
 	if session != null and session.is_active:
 		session.stop_session()
 
@@ -416,9 +432,15 @@ func launch_quick_test_mode(chap_id: String, room_id: String, mode: String = "wi
 		_refresh_live_ui()
 
 
-func launch_single_cutscene(seq_data: Dictionary, chap_id: String = "", room_id: String = "") -> Dictionary:
-	## Spielt exakt eine einzelne Zwischensequenz (oder Prolog/Epilog) sofort ab –
-	## mit gesperrten 7 Aktions-Buttons und aktivem "Weiter"-Button!
+func launch_single_cutscene(
+	seq_data: Dictionary,
+	chap_id: String = "",
+	room_id: String = "",
+	start_main_idx: int = 0,
+	start_sub_idx: int = 0
+) -> Dictionary:
+	## Spielt exakt eine einzelne Zwischensequenz (oder Prolog/Epilog) ab dem gewählten Schritt ab –
+	## mit gesperrten 7 Aktions-Buttons, aktivem "Weiter"-Button, Figuren-Zuständen & 3 Audio-Spuren!
 	if not ProjectManager.is_project_open:
 		return {"ok": false, "error": "Kein Projekt geöffnet."}
 	refresh_from_project()
@@ -433,7 +455,7 @@ func launch_single_cutscene(seq_data: Dictionary, chap_id: String = "", room_id:
 	var start_res := session.start_test_session(ProjectManager.current_bundle, opts, ActionLockManager)
 	if not start_res["ok"]:
 		return start_res
-	var seq_res := session.start_story_sequence(seq_data, "cutscene")
+	var seq_res := session.start_story_sequence(seq_data, "cutscene", start_main_idx, start_sub_idx)
 	_apply_active_ui_style(ProjectManager.current_bundle)
 	_refresh_live_ui()
 	return seq_res

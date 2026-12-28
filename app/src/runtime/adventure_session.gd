@@ -16,6 +16,7 @@ signal epilog_test_finished()
 signal story_sequence_started(seq_data: Dictionary)
 signal story_sequence_finished(seq_data: Dictionary)
 signal story_step_changed(step_data: Dictionary)
+signal story_audio_state_initialized(initial_tracks: Dictionary)
 
 var is_active: bool = false
 var is_test_mode: bool = false
@@ -46,13 +47,21 @@ var _fade_target_room_id: String = ""
 var _fade_target_facing: String = ""
 const ROOM_FADE_DURATION_SEC := 0.22
 
-# Aktive Schritt-Sequenz (Prolog, Epilog oder einzelne benannte Zwischensequenz v2.0)
+# Aktive Schritt-Sequenz (Prolog, Epilog oder einzelne benannte Zwischensequenz v2.0.5)
 var active_story_sequence: Dictionary = {}
+var story_flat_steps: Array[Dictionary] = []
 var story_step_index: int = -1
 var story_step_timer: float = 0.0
 var story_return_mode: String = "" # "", "prolog", "cutscene", "epilog", "epilog_only"
+var story_characters: Dictionary = {}
+var story_black_fade_state: String = "" # "", "out", "hold", "in"
+var story_black_fade_alpha: float = 0.0
+var _story_black_fade_hold: float = 0.0
+var _story_pending_next_idx: int = -1
 var _story_lock_token: int = -1
 var _epilog_only_mode: bool = false
+const STORY_BLACK_FADE_SEC := 0.28
+const STORY_BLACK_HOLD_SEC := 0.14
 
 
 func start_normal_game(
@@ -89,11 +98,9 @@ func is_story_sequence_active() -> bool:
 func get_current_story_step() -> Dictionary:
 	if not is_story_sequence_active():
 		return {}
-	var steps: Array = active_story_sequence.get("steps", [])
-	if story_step_index < 0 or story_step_index >= steps.size():
+	if story_step_index < 0 or story_step_index >= story_flat_steps.size():
 		return {}
-	var st: Variant = steps[story_step_index]
-	return st if typeof(st) == TYPE_DICTIONARY else {}
+	return story_flat_steps[story_step_index]
 
 
 func is_action_bar_locked() -> bool:
@@ -114,9 +121,14 @@ func can_advance_weiter() -> bool:
 	return dialog_runner.is_active or is_story_sequence_active()
 
 
-func start_story_sequence(seq_data: Dictionary, return_mode: String = "cutscene") -> Dictionary:
-	var steps: Array = seq_data.get("steps", [])
-	if steps.is_empty():
+func start_story_sequence(
+	seq_data: Dictionary,
+	return_mode: String = "cutscene",
+	start_main_idx: int = 0,
+	start_sub_idx: int = 0
+) -> Dictionary:
+	var flat := StorySequenceDocument.flatten_playback_steps(seq_data)
+	if flat.is_empty():
 		return {"ok": false, "error": "Diese Sequenz enthält noch keine Schritte."}
 	_pending_interaction.clear()
 	mover.stop()
@@ -129,7 +141,11 @@ func start_story_sequence(seq_data: Dictionary, return_mode: String = "cutscene"
 		_story_lock_token = -1
 
 	active_story_sequence = seq_data.duplicate(true)
+	story_flat_steps = flat
 	story_return_mode = return_mode
+	story_black_fade_state = ""
+	story_black_fade_alpha = 0.0
+	_story_pending_next_idx = -1
 	if lock_manager != null:
 		_story_lock_token = int(lock_manager.acquire_lock("story_sequence:%s" % str(seq_data.get("id", "seq"))))
 
@@ -141,14 +157,19 @@ func start_story_sequence(seq_data: Dictionary, return_mode: String = "cutscene"
 		phase = "epilog"
 		phase_changed.emit(phase, chap_id)
 
-	_log("Sequenz gestartet: „%s“ (%d Schritte)" % [str(seq_data.get("name", "Sequenz")), steps.size()])
+	var start_flat := StorySequenceDocument.find_flat_index(story_flat_steps, start_main_idx, start_sub_idx)
+	var pre_state := StorySequenceDocument.compute_state_before_flat_index(active_story_sequence, story_flat_steps, start_flat)
+	story_characters = pre_state.get("characters", {})
+
+	_log("Sequenz gestartet: „%s“ (Schritt %d/%d)" % [str(seq_data.get("name", "Sequenz")), start_flat + 1, story_flat_steps.size()])
 	story_sequence_started.emit(active_story_sequence)
-	_enter_story_step(0)
+	story_audio_state_initialized.emit(pre_state.get("audio_tracks", {}))
+	_enter_story_step(start_flat, true)
 	state_changed.emit()
-	return {"ok": true, "steps": steps.size()}
+	return {"ok": true, "steps": story_flat_steps.size(), "start_flat_index": start_flat}
 
 
-func _enter_story_step(idx: int) -> void:
+func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false) -> void:
 	story_step_index = idx
 	var step := get_current_story_step()
 	var adv := str(step.get("advance_mode", "click"))
@@ -156,16 +177,85 @@ func _enter_story_step(idx: int) -> void:
 	var ch_room := str(step.get("change_room_id", "")).strip_edges()
 	if not ch_room.is_empty() and bundle.get("rooms", {}).has(ch_room):
 		enter_room(ch_room, null, false, false)
+
+	if bool(step.get("is_first_in_main", false)) and not preserve_preloaded_chars:
+		story_characters.clear()
+		for sc in step.get("scene_characters", []):
+			if typeof(sc) != TYPE_DICTIONARY:
+				continue
+			var cid := str(sc.get("character_id", ""))
+			if cid.is_empty():
+				continue
+			var sp: Array = sc.get("start_pos", [512.0, 580.0])
+			story_characters[cid] = {
+				"character_id": cid,
+				"name": str(sc.get("name", "Figur")),
+				"pos": Vector2(float(sp[0]), float(sp[1])) if sp.size() >= 2 else Vector2(512.0, 580.0),
+				"facing": str(sc.get("start_facing", "front")),
+				"is_walking": false,
+				"walk_target": Vector2.ZERO,
+				"walk_speed": 180.0,
+			}
+
+	for cid_k in story_characters.keys():
+		var cd: Dictionary = story_characters[cid_k]
+		if bool(cd.get("is_walking", false)):
+			cd["pos"] = cd.get("walk_target", cd.get("pos", Vector2(512, 580)))
+			cd["is_walking"] = false
+
+	var aid := str(step.get("actor_character_id", "")).strip_edges()
+	var act := str(step.get("actor_action", "none"))
+	if not aid.is_empty() and act != "none":
+		if not story_characters.has(aid):
+			var ch_def := CharacterDocument.find_character(bundle, aid)
+			story_characters[aid] = {
+				"character_id": aid,
+				"name": str(ch_def.get("name", "Figur")),
+				"pos": Vector2(512.0, 580.0),
+				"facing": "front",
+				"is_walking": false,
+				"walk_target": Vector2(512.0, 580.0),
+				"walk_speed": 180.0,
+			}
+		var actor: Dictionary = story_characters[aid]
+		if act == "stand_look":
+			actor["facing"] = str(step.get("actor_facing", "front"))
+			actor["is_walking"] = false
+		elif act == "walk_to":
+			var tp: Array = step.get("actor_target_pos", [640.0, 580.0])
+			var target_v := Vector2(float(tp[0]), float(tp[1])) if tp.size() >= 2 else Vector2(640.0, 580.0)
+			var cur_pos: Vector2 = actor.get("pos", Vector2(512.0, 580.0))
+			actor["walk_target"] = target_v
+			actor["walk_speed"] = maxf(20.0, float(step.get("actor_walk_speed", 180.0)))
+			actor["facing"] = StorySequenceDocument.compute_facing_from_delta(target_v - cur_pos, str(actor.get("facing", "front")))
+			actor["is_walking"] = (cur_pos.distance_to(target_v) > 2.0)
+
 	story_step_changed.emit(step)
 
 
 func advance_story_sequence() -> bool:
 	if not is_story_sequence_active():
 		return false
-	var steps: Array = active_story_sequence.get("steps", [])
+	if not story_black_fade_state.is_empty() and _story_pending_next_idx >= 0:
+		var target_i := _story_pending_next_idx
+		_story_pending_next_idx = -1
+		story_black_fade_state = ""
+		story_black_fade_alpha = 0.0
+		_enter_story_step(target_i, false)
+		state_changed.emit()
+		return true
+
+	var cur_step := get_current_story_step()
 	var next_idx := story_step_index + 1
-	if next_idx < steps.size():
-		_enter_story_step(next_idx)
+	if next_idx < story_flat_steps.size():
+		if bool(cur_step.get("fade_after_this_step", false)):
+			_story_pending_next_idx = next_idx
+			story_black_fade_state = "out"
+			story_black_fade_alpha = 0.0
+			story_step_timer = 0.0
+			state_changed.emit()
+			return true
+		_enter_story_step(next_idx, false)
 		state_changed.emit()
 		return true
 
@@ -173,9 +263,14 @@ func advance_story_sequence() -> bool:
 	var finished_seq := active_story_sequence.duplicate(true)
 	var ret_mode := story_return_mode
 	active_story_sequence = {}
+	story_flat_steps.clear()
+	story_characters.clear()
 	story_step_index = -1
 	story_step_timer = 0.0
 	story_return_mode = ""
+	story_black_fade_state = ""
+	story_black_fade_alpha = 0.0
+	_story_pending_next_idx = -1
 	if _story_lock_token > 0 and lock_manager != null:
 		lock_manager.release_lock(_story_lock_token)
 	_story_lock_token = -1
@@ -292,8 +387,7 @@ func _start_session(
 
 	if not skip_prolog_in_test:
 		var story_prolog := StorySequenceDocument.get_chapter_prolog(bundle, chap_id)
-		var prolog_steps: Array = story_prolog.get("steps", [])
-		if not prolog_steps.is_empty():
+		if not StorySequenceDocument.flatten_playback_steps(story_prolog).is_empty():
 			save_data["current_chapter_id"] = chap_id
 			save_data["current_room_id"] = target_room
 			start_story_sequence(story_prolog, "prolog")
@@ -638,8 +732,7 @@ func trigger_chapter_epilog() -> Dictionary:
 
 	if not skip_epilog_in_test:
 		var story_epilog := StorySequenceDocument.get_chapter_epilog(bundle, chap_id)
-		var ep_steps: Array = story_epilog.get("steps", [])
-		if not ep_steps.is_empty():
+		if not StorySequenceDocument.flatten_playback_steps(story_epilog).is_empty():
 			var rmode := "epilog_only" if _epilog_only_mode else "epilog"
 			start_story_sequence(story_epilog, rmode)
 			return {"ok": true, "phase": phase, "story_sequence": true}
@@ -664,8 +757,50 @@ func advance(delta: float) -> void:
 	if not is_active or delta <= 0.0:
 		return
 
-	# Aktive v2.0 Schritt-Sequenz (Prolog, Epilog oder einzelne Zwischensequenz)
+	# Aktive v2.0.5 Schritt-Sequenz (Prolog, Epilog oder einzelne Zwischensequenz)
 	if is_story_sequence_active():
+		# 1. Black.bmp-Aus-/Einblendung zwischen Hauptschritten
+		if story_black_fade_state == "out":
+			story_black_fade_alpha = minf(1.0, story_black_fade_alpha + delta / STORY_BLACK_FADE_SEC)
+			if story_black_fade_alpha >= 1.0:
+				story_black_fade_state = "hold"
+				_story_black_fade_hold = STORY_BLACK_HOLD_SEC
+			state_changed.emit()
+			return
+		elif story_black_fade_state == "hold":
+			_story_black_fade_hold -= delta
+			if _story_black_fade_hold <= 0.0:
+				var next_i := _story_pending_next_idx
+				_story_pending_next_idx = -1
+				story_black_fade_state = "in"
+				if next_i >= 0 and next_i < story_flat_steps.size():
+					_enter_story_step(next_i, false)
+			state_changed.emit()
+			return
+		elif story_black_fade_state == "in":
+			story_black_fade_alpha = maxf(0.0, story_black_fade_alpha - delta / STORY_BLACK_FADE_SEC)
+			if story_black_fade_alpha <= 0.0:
+				story_black_fade_state = ""
+			state_changed.emit()
+			return
+
+		# 2. Walkmap-freie Laufbewegung der Figuren in der Szene
+		for cid_k in story_characters.keys():
+			var cd: Dictionary = story_characters[cid_k]
+			if bool(cd.get("is_walking", false)):
+				var cur_p: Vector2 = cd.get("pos", Vector2(512.0, 580.0))
+				var dst_p: Vector2 = cd.get("walk_target", cur_p)
+				var spd := maxf(20.0, float(cd.get("walk_speed", 180.0)))
+				var diff := dst_p - cur_p
+				var dist := diff.length()
+				if dist <= spd * delta or dist <= 1.5:
+					cd["pos"] = dst_p
+					cd["is_walking"] = false
+				else:
+					cd["pos"] = cur_p + diff.normalized() * spd * delta
+					cd["facing"] = StorySequenceDocument.compute_facing_from_delta(diff, str(cd.get("facing", "front")))
+
+		# 3. Optionaler Auto-Weiter-Timer
 		if story_step_timer > 0.0:
 			story_step_timer -= delta
 			if story_step_timer <= 0.0:
@@ -852,8 +987,7 @@ func _advance_after_epilog() -> void:
 
 	if not skip_prolog_in_test:
 		var next_story_prolog := StorySequenceDocument.get_chapter_prolog(bundle, next_id)
-		var next_steps: Array = next_story_prolog.get("steps", [])
-		if not next_steps.is_empty():
+		if not StorySequenceDocument.flatten_playback_steps(next_story_prolog).is_empty():
 			save_data["current_room_id"] = next_room
 			start_story_sequence(next_story_prolog, "prolog")
 			return
@@ -869,9 +1003,14 @@ func _advance_after_epilog() -> void:
 
 func _abort_running_actions() -> void:
 	active_story_sequence = {}
+	story_flat_steps.clear()
+	story_characters.clear()
 	story_step_index = -1
 	story_step_timer = 0.0
 	story_return_mode = ""
+	story_black_fade_state = ""
+	story_black_fade_alpha = 0.0
+	_story_pending_next_idx = -1
 	_story_lock_token = -1
 	if dialog_runner.is_active:
 		dialog_runner.abort_dialog()

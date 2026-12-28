@@ -1,44 +1,41 @@
-# Projektstatus – Point&Click Adventure Schmiede v2.0 Relaise 001
+# Projektstatus – Point&Click Adventure Schmiede v2.0.5
 
-Letzte Aktualisierung: 2026-12-27  
-Aktuelle Ausbaustufe: **v2.0 Relaise 001 (`v2.0.4` – Kapitel-Sperre, Figuren-Bibliothek, 6 Untätigkeiten, echte Figuren-Sprites, 99 Speicherplätze + Vorschaubilder, NPC-Bewegungspolygon & Gegenstand-Feld) – komplett umgesetzt & getestet ✅**  
+Letzte Aktualisierung: 2026-12-28  
+Aktuelle Ausbaustufe: **v2.0.5 – Automatische Versionsnummer (`res://version.json`), einheitlicher 1024×768-Baukasten für Prolog, Epilog & Zwischensequenzen (Haupt-/Unterschritte, `Black.bmp`-Blende, freie Textpositionen, Walkmap-freie Figuren, 3 unabhängige Hintergrund-Audiospuren + Sprachausgabe & „Ab gewähltem Schritt testen“) – komplett umgesetzt & getestet ✅**  
 Archivierte Vorgängerversion: **Branch `archiv/v1.5` & Release `v1.5`**  
 Engine: **Godot 4.8 (stable)**  
 Zielplattform: **Windows 10 / 11+ (64-Bit)** *(Windows 7 wird von Godot 4.8 nicht unterstützt)*
 
 ---
 
-## 1. Was ist fertig? (v2.0 Relaise 001 – Stand `v2.0.4` ✅)
-- **Stabilitäts-, Figuren- & Workflow-Update (`v2.0.4` ✅):**
-  - **Kapitel sperren/entsperren (`🔒`/`🔓`) & Lücken-Auffüllung:** Jedes Kapitel lässt sich sperren und wieder entsperren (Kapitel 1 ist standardmäßig gegen versehentliches Löschen geschützt, lässt sich aber z. B. für ein eigenständiges Kapitel-2-Spiel entsperren). Wird ein fehlendes Kapitel 1 entfernt und danach `+ Kapitel` gedrückt, entsteht automatisch wieder **Kapitel 1** in sauber sortierter Reihenfolge (`1, 2, 3 …`).
-  - **Figuren-Schutz, max. 1 Hauptfigur & Bestätigungsdialoge:** Maximal eine Hauptfigur pro Projekt; Hauptfigur kann nicht versehentlich gelöscht werden; `− Löschen` für NPCs und `✕` für eigene Sonder-Aktionen zeigen stets eine **Ja/Nein-Sicherheitsabfrage**; `+ Hauptfigur` legt bei Bedarf wieder eine Hauptfigur an.
-  - **Wiederverwendbare Figuren-Bibliothek auf Festplatte:** Fertig definierte Figuren (inkl. Stehen/Gehen/Sprechen/Untätigkeiten & Einzelbildern) werden im Ordner `Figuren_Bibliothek/<Name>/character.pncchar.json` gesichert (automatisch beim Speichern und manuell per **Figur in Bibliothek sichern**) und lassen sich per **Figur importieren …** direkt in weitere Adventures übernehmen – der Name bleibt erhalten, die Rolle (`Hauptfigur`, `NPC`, `NPC (Spielfigur)`) ist jederzeit umstellbar.
-  - **6 Untätigkeiten (`Untätigkeit 1–6`) mit steuerbarem Generator:** Bis zu 6 eigene Idle-Animationen pro Figur mit wählbarem Ablauf (*Zufällig ohne Wiederholung*, *Zufällig gleichmäßig*, *Der Reihe nach 1 → 6* oder *Aus*) und Pause (Min/Max Sekunden). Unbelegte Slots werden sauber ignoriert.
-  - **Echte Figuren-Sprites & zentrierter Name über dem Kopf:** Eigene Figuren- und NPC-Bilder erscheinen jetzt zuverlässig im Editor, Testmodus und `AdventurePlayer.exe` (keine Standard-Blöcke mehr), inkl. zentral über dem Kopf ausgerichtetem Namen mit anpassbarem Versatz (`Name X / Y`).
-  - **Bis zu 99 Speicherplätze + optionales Vorschaubild:** Speicherplätze frei einstellbar von `1` bis `99` plus optionale Mini-Vorschau (`96×72 px`, `slot_XX.png`) in Testmodus und Player.
-  - **Direkt anpassbares NPC-Bewegungsfeld (Polygon):** Klick direkt auf den NPC-Bewegungsbereich wählt ihn aus und verschiebt ihn am Stück; Eckpunkte lassen sich ziehen, Doppelklick/`Alt+Klick` auf eine Kante fügt Zwischenpunkte ein, Rechtsklick auf einen Eckpunkt entfernt ihn.
-  - **„Neues Projekt“-Fix, Projekt-Anzeige & „Schließen“-Button:** Kollidierende Standard-Ordnernamen werden automatisch hochgezählt (`Mein erstes Adventure 2`), Fehler klar gemeldet, das aktuell geöffnete Projekt steht dauerhaft oben in der Kopfzeile (`📁 …`) und lässt sich per **`Schließen`** komplett zurücksetzen.
-  - **Kein Hängen beim Beenden:** Sauberer Shutdown räumt aktive Testmodus-Sitzungen, Popups, Textur-Caches und Undo-Verläufe sofort beim Schließen auf.
-  - **Raum-Dropdown & Kulissen-Dateiname oben:** Direkte Raumauswahl über ein Dropdown zwischen `◀` und `▶` sowie permanente Anzeige des aktuellen Kulissen-Dateinamens (`Kulisse (A): 003b.bmp`) in der Kopfzeile.
-  - **Neues Werkzeug `Gegenstand-Feld`:** Angelegte Gegenstände lassen sich direkt als eigenes Feld in der Kulisse platzieren – inkl. Leer-Schutz, Artikel-Verknüpfung und wählbarer Objekt-Ebene (`1–10`).
-- **Vorherige v2.0-Meilensteine (`v2.0.1` bis `v2.0.3` ✅):**
-  - Batch-Import vieler BMP/PNG/GIF-Kulissen mit natürlicher Sortierung (`Raum 1, 2, 10`), 4 Raum-Zustände (`A–D`), `Objekt-Feld` (4-Ecken-Skalierung, 3–10 Ebenen), verschiebbare Walkmaps + `Sperr-Insel (Kreis)`, 4 Sprech-Animationen, normalisierte FullHD/2K/4K-Skalierung (`68 px ≤ 76 px` Kopfzeile, `≥ 65 %` Bühne), Grafik-Editor (36 Grundfarben, Ebenen, Live-Vorschau, 24-Bit-BMP), 11 Ausgangs-Vorlagen, 8 feste Aktionen mit 7-Button-Sperre, 42 Schriften, Prolog/Epilog/Zwischensequenzen, Startmenü, 5 Inventar-Schablonen, Audio-Browser, Rätsel-Profile und eigenständiger `AdventurePlayer.exe`.
+## 1. Was ist fertig? (Stand `v2.0.5` ✅)
+- **A. Automatische Versionsnummer in der Titelleiste (`v2.0.5` ✅):**
+  - Zentraler Fenstertitel **`Point&Click Adventure Schmiede v2.0.5`**, automatisch aus [`app/version.json`](app/version.json) (`major=2, minor=0, patch=5`) über `AppConstants.get_app_title()` gelesen.
+  - Verbindliche Projektregel in [`AGENTS.md`](AGENTS.md) plus Hilfsskript [`scripts/bump_version.py`](scripts/bump_version.py), das `patch` bei jedem weiteren Build um `+1` erhöht (`v2.0.6`, `v2.0.7` …) und `version.json`, `project.godot`, `app_constants.gd` sowie den Windows-Release-Workflow synchron hält.
+- **B. Gemeinsamer 1024×768-Baukasten für Prolog, Epilog & Zwischensequenzen (`v2.0.5` ✅):**
+  - **Hauptschritte & Unterschritte:** Hauptschritt = `1024×768`-Szenenbild (BMP/PNG) inkl. **`+ Hauptschritt`**, hoch, runter, löschen sowie Checkbox **„Vor nächstem Szenenbild mit Black.bmp ausblenden“** (nutzt `Black.bmp` aus dem Projekt oder automatisch eine schwarze 1024×768-Fläche). Unterschritte = beliebig viele Ereignisse auf demselben Szenenbild (`+ Unterschritt`, hoch, runter, löschen).
+  - **Freie Textplatzierung auf 1024×768:** Jeder Unterschritt kann per Maus direkt im `1024×768`-Vorschaufenster (`StoryStagePreview`) frei positioniert werden – unabhängig von allen anderen Texten, inkl. eigener Schriftart, Schriftgröße, Textfarbe, Umrandungsfarbe, Umrandungsstärke und optionalem Hintergrundbalken.
+  - **Charaktere & NPCs ohne Walkmap:** Figuren einfach per Klick (`X/Y`) + Start-Blickrichtung in die Szene setzen (keine Walkmap erforderlich). Pro Unterschritt wählbar: **„Stehen & blicken“** (4 Richtungen + optionaler Text) oder **„Gehen bis Zielpunkt“** (Ziel `X/Y` per Klick + Gehgeschwindigkeit + optionaler gesprochener Text während des Gehens).
+  - **3 unabhängige Hintergrund-Audiospuren + Sprachausgabe (MP3/OGG/WAV):** `StoryAudioMixer` mit 3 parallelen Spuren + Lautstärkeregler (`volume_db`, Standard: **Musik 65 %**, **Umgebung 45 %**, **Tier/Natur 45 %**) und den 3 simplen Zuständen (*Unverändert weiterlaufen lassen*, *Neue Datei starten (Endlosschleife / 1x)*, *Spur stoppen*) sowie **Sprachausgabe (100 % Vordergrund)** pro Unterschritt – identisch im Testmodus und im `AdventurePlayer.exe`.
+  - **Testen ab gewähltem Schritt:** Bestehender Button **„▶ Prolog testen“** (sowie Epilog/Zwischensequenz) oben bleibt unverändert; direkt unterhalb von *Schritte-Reihenfolge* sitzt in allen drei Editoren der neue Button **„▶ Ab gewähltem Schritt testen“**, der automatisch die Figuren-Positionen und alle bis dahin aktiven Audio-Spuren (Musik, Umgebung, Tier/Natur) aus den vorherigen Schritten übernimmt.
+- **Alle vorherigen v2.0.1–v2.0.4-Funktionen vollständig erhalten ✅:**
+  - Kompakte 3-Spalten-Hauptansicht, FullHD/2K/4K-Lesbarkeit, Undo/Redo, Batch-Import, 4 Raum-Zustände (`A–D`), Walkmap + Kreis-Sperr-Insel, `Objekt-Feld` & `Gegenstand-Feld` (3–10 Ebenen), Kapitel-Sperre (`🔒`/`🔓`), Figuren-Schutz + Figuren-Bibliothek + 6 Untätigkeiten, 99 Speicherplätze + Vorschaubilder, NPC-Bewegungspolygon, Raum-Dropdown, Grafik-Editor, Inventar-Schablonen, Rätsel-Profile und eigenständiger `AdventurePlayer.exe`.
 
 ---
 
 ## 2. Was wurde getestet?
 Automatisierter Gesamttest in **Godot 4.8.stable** (`godot --headless --path app --script res://tests/run_tests.gd`):
-- **651 von 651 Prüfungen bestanden (0 Fehler, 0 Skriptfehler, 0 Speicherlecks):**
-  - `[1]–[42]`: Alle bisherigen Stufen-, Update- und v2.0.1–v2.0.3-Prüfungen bestanden (inkl. Kopfzeilenhöhe `68 px ≤ 76 px`, Bühnenfläche `68.9 % ≥ 65 %`, Figuren-Editor-Breite `913 px ≤ 940 px`).
-  - `[43]` (**`v2.0.4`**): Kapitel-Sperre (`🔒`/`🔓`) & Lücken-Auffüllung (`Kapitel 1` sortiert vor `Kapitel 2`), Figuren-Schutz (max. 1 Hauptfigur, Rollenwechsel, Sonder-Aktion löschen), Figuren-Bibliothek Export/Import (`.pncchar.json` + Frames), 6 Untätigkeiten (`sequential`, `random_no_repeat`, `off`, leer = inaktiv), echte Sprite-Texturauflösung + Fallback, 99 Speicherplätze inkl. `96×72`-Vorschaubild (`slot_99.png`), NPC-Bewegungspolygon (verschieben, Eckpunkt ziehen, Zwischenpunkt einfügen & entfernen), Raum-Dropdown + Kopfzeilen-Anzeigen, `Gegenstand-Feld` (Leer-Schutz + Platzieren + Ebene), `Schließen`, `NewProjectDialog`-Auto-Ordnername und `prepare_for_shutdown()`.
+- **687 von 687 Prüfungen bestanden (0 Fehler, 0 Skriptfehler, 0 Speicherlecks):**
+  - `[1]–[43]`: Alle bisherigen Stufen- und v2.0.1–v2.0.4-Prüfungen bestanden.
+  - `[44]` (**`v2.0.5`**): Dynamischer Fenstertitel aus `res://version.json` (`v2.0.5` + Test auf `+1` → `v2.0.6`), `AGENTS.md` & `scripts/bump_version.py`, Haupt- & Unterschritte, `Black.bmp`-Erkennung + Fallback + weiche Aus-/Einblendung, unabhängige freie 1024×768-Textpositionen, Walkmap-freies Stehen/Blicken & Gehen bis Zielpunkt, `StoryAudioMixer` mit 3 unabhängigen Spuren (`65 % / 45 % / 45 %`) + Sprachausgabe (`100 %`), einheitlicher Editor für Prolog/Epilog/Zwischensequenzen, Erhalt von „Prolog testen“ oben sowie „Ab gewähltem Schritt testen“ inkl. Übernahme aller Figuren- und Audio-Zustände.
 
 ---
 
 ## 3. Bekannte Fehler / Einschränkungen
-- Keine offenen Fehler in **`v2.0.4`**.
+- Keine offenen Fehler in **`v2.0.5`**.
 - **Ehrlicher Plattform-Hinweis:** Windows 10 und Windows 11+ (64-Bit) sind vollständig unterstützt. Windows 7 wird von Godot 4.8 nicht unterstützt.
 
 ---
 
 ## 4. Nächster Schritt
-GitHub Release **`v2.0.4`** veröffentlichen und die automatischen Windows-64-Bit-Builds (`PointAndClickAdventureSchmiede.exe`, reiner `AdventurePlayer.exe` & `PointAndClickAdventureSchmiede_v2.0.4_Windows64.zip`) verifizieren.
+GitHub Release **`v2.0.5`** veröffentlichen und die automatischen Windows-64-Bit-Builds (`PointAndClickAdventureSchmiede.exe`, reiner `AdventurePlayer.exe` & `PointAndClickAdventureSchmiede_v2.0.5_Windows64.zip`) verifizieren.

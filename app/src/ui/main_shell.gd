@@ -16,7 +16,7 @@ extends Control
 func _ready() -> void:
 	var ed_cfg := MakerSettings.load_settings()
 	apply_editor_settings(ed_cfg)
-	get_window().title = AppConstants.APP_TITLE
+	get_window().title = AppConstants.get_app_title()
 	get_window().size_changed.connect(func() -> void:
 		if not standalone_player.visible:
 			MakerSettings.apply_auto_content_scale(get_window())

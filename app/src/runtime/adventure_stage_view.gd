@@ -538,54 +538,89 @@ func _draw_story_sequence_overlay(stage_rect: Rect2, scale_f: float, fallback_fo
 	elif str(session.active_story_sequence.get("kind", "")) in ["prolog", "epilog"]:
 		draw_rect(stage_rect, Color(0.05, 0.07, 0.11, 0.94), true)
 
-	# Beteiligte Figuren / NPCs dieses Schritts zeichnen (falls definiert)
-	var parts: Array = step.get("participants", [])
-	for p in parts:
-		if typeof(p) != TYPE_DICTIONARY:
-			continue
-		var pa: Array = p.get("position", [512, 540])
-		var lpos := Vector2(float(pa[0]), float(pa[1])) if pa.size() >= 2 else Vector2(512, 540)
+	# Walkmap-freie Figuren / NPCs dieses Hauptschritts (nach Y sortiert, inkl. Lauf-/Sprechanimation)
+	var speaker_cid := str(step.get("speaker_character_id", "")).strip_edges()
+	var chars_to_draw: Array[Dictionary] = []
+	for cid_k in session.story_characters.keys():
+		var cd: Variant = session.story_characters[cid_k]
+		if typeof(cd) == TYPE_DICTIONARY:
+			chars_to_draw.append(cd)
+	chars_to_draw.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var pa: Vector2 = a.get("pos", Vector2.ZERO)
+		var pb: Vector2 = b.get("pos", Vector2.ZERO)
+		return pa.y < pb.y
+	)
+	for cd in chars_to_draw:
+		var cid := str(cd.get("character_id", ""))
+		var lpos: Vector2 = cd.get("pos", Vector2(512.0, 580.0))
+		var is_walk := bool(cd.get("is_walking", false))
+		var is_talk := (not speaker_cid.is_empty() and speaker_cid == cid and not str(step.get("text", "")).strip_edges().is_empty())
 		_draw_character({
-			"character_id": str(p.get("character_id", "")),
+			"character_id": cid,
 			"position": lpos,
-			"facing": str(p.get("facing", "front")),
+			"facing": str(cd.get("facing", "front")),
+			"is_moving": is_walk,
+			"is_talking": is_talk,
 		}, false, stage_rect, scale_f, fallback_font)
 
+	# Frei auf 1024×768 positionierter Text dieses Unterschritts
 	var text := str(step.get("text", "")).strip_edges()
-	var step_font := FontManager.load_font(str(step.get("font_id", "")), session.bundle)
-	if step_font == null:
-		step_font = fallback_font
-	var fsize := clampi(int(step.get("font_size", 22)), 12, 42)
-	var text_col := Color.html(str(step.get("text_color", "#FFFFFF")))
-	var out_col := Color.html(str(step.get("outline_color", "#000000")))
-	var out_sz := clampi(int(step.get("outline_size", 3)), 0, 12)
-	var show_bar := bool(step.get("show_text_bar", true))
+	if not text.is_empty():
+		var step_font := FontManager.load_font(str(step.get("font_id", "")), session.bundle)
+		if step_font == null:
+			step_font = fallback_font
+		var fsize := clampi(int(roundf(float(step.get("font_size", 22)) * scale_f)), 11, 56)
+		var text_col := Color.html(str(step.get("text_color", "#FFFFFF")))
+		var out_col := Color.html(str(step.get("outline_color", "#000000")))
+		var out_sz := clampi(int(roundf(float(step.get("outline_size", 3)) * scale_f)), 0, 14)
+		var show_bar := bool(step.get("show_text_bar", true))
 
-	var margin := 16.0
-	var pad_x := 18.0
-	var box_w := maxf(200.0, stage_rect.size.x - margin * 2.0)
-	var wrapped := _wrap_text_lines(step_font, text, fsize, box_w - pad_x * 2.0)
-	var line_h := float(fsize) + 8.0
-	var box_h := minf(stage_rect.size.y - margin * 2.0, 22.0 + float(wrapped.size()) * line_h + 26.0)
-	var box := Rect2(stage_rect.position.x + margin, stage_rect.end.y - box_h - margin, box_w, box_h)
+		var tpos_arr: Array = step.get("text_pos", [512.0, 645.0])
+		var ltx := float(tpos_arr[0]) if tpos_arr.size() >= 2 else 512.0
+		var lty := float(tpos_arr[1]) if tpos_arr.size() >= 2 else 645.0
+		var desired_w := clampf(float(step.get("text_width", 680.0)), 180.0, 992.0) * scale_f
+		var pad_x := 14.0 * scale_f
+		var wrapped := _wrap_text_lines(step_font, text, fsize, maxf(80.0, desired_w - pad_x * 2.0))
+		var line_h := float(fsize) + 6.0 * scale_f
+		var box_h := clampf(16.0 * scale_f + float(wrapped.size()) * line_h + 10.0 * scale_f, 36.0 * scale_f, stage_rect.size.y - 16.0)
+		var box_w := minf(desired_w, stage_rect.size.x - 16.0)
 
-	if show_bar:
-		draw_rect(box, Color(0.04, 0.06, 0.10, 0.88), true)
-		draw_rect(box, text_col.darkened(0.25), false, 1.8)
+		var center_sx := stage_rect.position.x + ltx * scale_f
+		var center_sy := stage_rect.position.y + lty * scale_f
+		var bx := clampf(center_sx - box_w * 0.5, stage_rect.position.x + 8.0, stage_rect.end.x - box_w - 8.0)
+		var by := clampf(center_sy - box_h * 0.5, stage_rect.position.y + 8.0, stage_rect.end.y - box_h - 8.0)
+		var box := Rect2(bx, by, box_w, box_h)
 
-	var ty := box.position.y + float(fsize) + 10.0
-	for ln in wrapped:
-		if ty > box.end.y - 20.0:
-			break
-		var pos := Vector2(box.position.x + pad_x, ty)
-		if out_sz > 0:
-			draw_string_outline(step_font, pos, ln, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - pad_x * 2.0, fsize, out_sz, out_col)
-		draw_string(step_font, pos, ln, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - pad_x * 2.0, fsize, text_col)
-		ty += line_h
+		if show_bar:
+			draw_rect(box, Color(0.04, 0.06, 0.10, 0.86), true)
+			draw_rect(box, text_col.darkened(0.25), false, 1.8)
 
-	var steps_arr: Array = session.active_story_sequence.get("steps", [])
-	var hint := "Schritt %d/%d – Klick oder „Weiter“" % [session.story_step_index + 1, maxi(1, steps_arr.size())]
-	draw_string(fallback_font, Vector2(box.position.x + pad_x, box.end.y - 8.0), hint, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - pad_x * 2.0, 12, Color(0.75, 0.80, 0.88))
+		var ty := box.position.y + float(fsize) + 8.0 * scale_f
+		for ln in wrapped:
+			if ty > box.end.y - 4.0:
+				break
+			var pos := Vector2(box.position.x + pad_x, ty)
+			if out_sz > 0:
+				draw_string_outline(step_font, pos, ln, HORIZONTAL_ALIGNMENT_CENTER, box.size.x - pad_x * 2.0, fsize, out_sz, out_col)
+			draw_string(step_font, pos, ln, HORIZONTAL_ALIGNMENT_CENTER, box.size.x - pad_x * 2.0, fsize, text_col)
+			ty += line_h
+
+	# Dezenter Fortschritts-Hinweis ganz unten links
+	var total_n := maxi(1, session.story_flat_steps.size())
+	var hint := "Schritt %d/%d – Klick oder „Weiter“" % [session.story_step_index + 1, total_n]
+	var hint_bg := Rect2(stage_rect.position.x + 8.0, stage_rect.end.y - 24.0, 230.0, 20.0)
+	draw_rect(hint_bg, Color(0.03, 0.05, 0.09, 0.65), true)
+	draw_string(fallback_font, Vector2(hint_bg.position.x + 8.0, hint_bg.end.y - 5.0), hint, HORIZONTAL_ALIGNMENT_LEFT, 220.0, 12, Color(0.82, 0.86, 0.94))
+
+	# Black.bmp-Aus-/Einblendung zwischen Hauptschritten (oder 1024×768 Schwarz-Fallback)
+	if session.story_black_fade_alpha > 0.005:
+		var a := clampf(session.story_black_fade_alpha, 0.0, 1.0)
+		var black_rel := StorySequenceDocument.resolve_black_bmp_path(session.bundle)
+		var black_tex: Texture2D = _load_tex(black_rel) if not black_rel.is_empty() else null
+		if black_tex != null:
+			draw_texture_rect(black_tex, stage_rect, false, Color(1.0, 1.0, 1.0, a))
+		else:
+			draw_rect(stage_rect, Color(0.0, 0.0, 0.0, a), true)
 
 
 func _draw_speech_overlay(

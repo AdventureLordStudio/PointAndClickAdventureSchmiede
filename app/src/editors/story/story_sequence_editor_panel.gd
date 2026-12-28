@@ -1,11 +1,18 @@
 extends Control
 
-## Kinderleichter Ein-Fenster-Popup-Editor für:
+## Einheitlicher, kinderleichter 3-Spalten-Baukasten (v2.0.5) für:
 ## - Prolog (mode = "prolog")
 ## - Epilog (mode = "epilog")
-## - Einzeln gespeicherte & direkt testbare Zwischensequenzen (mode = "cutscene")
+## - Zwischensequenzen (mode = "cutscene", gespeichert unter <projekt>/cutscenes/<name>.json)
+##
+## Features v2.0.5:
+## 1. Hauptschritte (1024×768 Szenenbild + Black.bmp-Ausblendung) & Unterschritte (Ereignisse im selben Bild)
+## 2. Frei per Maus auf 1024×768 ziehbare Texte (Schrift/Größe/Farbe/Rand/Balken pro Unterschritt)
+## 3. Figuren & NPCs OHNE Walkmap (Startpunkt X/Y + Blickrichtung; pro Unterschritt „Stehen & blicken“ oder „Gehen bis Zielpunkt“)
+## 4. 3 unabhängige Hintergrund-Audiospuren (Musik 65 %, Umgebung 45 %, Tier/Natur 45 %) + Sprachausgabe (100 %)
+## 5. Bestehender Gesamt-Testbutton ganz oben („Prolog testen“) + neuer Button „Ab gewähltem Schritt testen“ direkt unter der Liste!
 
-signal test_sequence_requested(seq_data: Dictionary)
+signal test_sequence_requested(seq_data: Dictionary, start_main_idx: int, start_sub_idx: int)
 
 const MAX_UNDO := 60
 
@@ -13,22 +20,45 @@ const MAX_UNDO := 60
 @onready var undo_btn: Button = %SeqUndoBtn
 @onready var redo_btn: Button = %SeqRedoBtn
 @onready var test_this_seq_btn: Button = %TestThisSeqBtn
+@onready var test_from_selected_btn: Button = %TestFromSelectedBtn
+
 @onready var cutscene_picker_row: HBoxContainer = %CutscenePickerRow
 @onready var seq_select_option: OptionButton = %SeqSelectOption
 @onready var new_seq_name_edit: LineEdit = %NewSeqNameEdit
 @onready var add_seq_btn: Button = %AddSeqBtn
 @onready var del_seq_btn: Button = %DelSeqBtn
-@onready var music_lbl: Label = %MusicLbl
-@onready var music_path_edit: LineEdit = %MusicPathEdit
-@onready var browse_music_btn: Button = %BrowseMusicBtn
-@onready var step_list: ItemList = %StepList
-@onready var add_step_btn: Button = %AddStepBtn
-@onready var move_up_btn: Button = %MoveUpBtn
-@onready var move_down_btn: Button = %MoveDownBtn
-@onready var del_step_btn: Button = %DelStepBtn
 
+@onready var add_main_step_btn: Button = %AddMainStepBtn
+@onready var main_up_btn: Button = %MainUpBtn
+@onready var main_down_btn: Button = %MainDownBtn
+@onready var del_main_btn: Button = %DelMainBtn
+@onready var add_sub_step_btn: Button = %AddSubStepBtn
+@onready var sub_up_btn: Button = %SubUpBtn
+@onready var sub_down_btn: Button = %SubDownBtn
+@onready var del_sub_btn: Button = %DelSubBtn
+@onready var step_list: ItemList = %StepList
+
+@onready var tool_drag_btn: Button = %ToolDragBtn
+@onready var tool_place_char_btn: Button = %ToolPlaceCharBtn
+@onready var tool_walk_target_btn: Button = %ToolWalkTargetBtn
+@onready var stage_preview: StoryStagePreview = %StagePreview
+@onready var info_label: Label = %InfoLabel
+
+@onready var detail_vbox: VBoxContainer = %DetailVBox
+@onready var main_title_edit: LineEdit = %MainTitleEdit
 @onready var step_image_edit: LineEdit = %StepImageEdit
 @onready var browse_img_btn: Button = %BrowseImgBtn
+@onready var black_fade_check: CheckBox = %BlackFadeCheck
+@onready var room_change_row: HBoxContainer = %RoomChangeRow
+@onready var step_change_room_option: OptionButton = %StepChangeRoomOption
+@onready var scene_char_picker: OptionButton = %SceneCharPicker
+@onready var scene_char_facing_option: OptionButton = %SceneCharFacingOption
+@onready var add_scene_char_btn: Button = %AddSceneCharBtn
+@onready var scene_char_list: ItemList = %SceneCharList
+@onready var remove_scene_char_btn: Button = %RemoveSceneCharBtn
+
+@onready var sub_sec_box: VBoxContainer = %SubSecBox
+@onready var speaker_option: OptionButton = %SpeakerOption
 @onready var step_text_edit: TextEdit = %StepTextEdit
 @onready var show_bar_check: CheckBox = %ShowBarCheck
 @onready var step_font_option: OptionButton = %StepFontOption
@@ -36,90 +66,150 @@ const MAX_UNDO := 60
 @onready var step_text_color_btn: ColorPickerButton = %StepTextColorBtn
 @onready var step_outline_color_btn: ColorPickerButton = %StepOutlineColorBtn
 @onready var step_outline_size_spin: SpinBox = %StepOutlineSizeSpin
+@onready var text_x_spin: SpinBox = %TextXSpin
+@onready var text_y_spin: SpinBox = %TextYSpin
 @onready var advance_mode_option: OptionButton = %AdvanceModeOption
 @onready var duration_spin: SpinBox = %DurationSpin
-@onready var cutscene_extras_box: VBoxContainer = %CutsceneExtrasBox
-@onready var step_audio_edit: LineEdit = %StepAudioEdit
-@onready var browse_step_audio_btn: Button = %BrowseStepAudioBtn
-@onready var step_change_room_option: OptionButton = %StepChangeRoomOption
-@onready var step_char_option: OptionButton = %StepCharOption
-@onready var step_char_x_spin: SpinBox = %StepCharXSpin
-@onready var step_char_y_spin: SpinBox = %StepCharYSpin
-@onready var step_char_facing_option: OptionButton = %StepCharFacingOption
-@onready var info_label: Label = %InfoLabel
+
+@onready var actor_char_option: OptionButton = %ActorCharOption
+@onready var actor_action_option: OptionButton = %ActorActionOption
+@onready var actor_look_row: HBoxContainer = %ActorLookRow
+@onready var actor_facing_option: OptionButton = %ActorFacingOption
+@onready var actor_walk_box: VBoxContainer = %ActorWalkBox
+@onready var walk_target_x_spin: SpinBox = %WalkTargetXSpin
+@onready var walk_target_y_spin: SpinBox = %WalkTargetYSpin
+@onready var walk_speed_spin: SpinBox = %WalkSpeedSpin
+@onready var voice_edit: LineEdit = %VoiceEdit
+@onready var browse_voice_btn: Button = %BrowseVoiceBtn
+@onready var voice_vol_spin: SpinBox = %VoiceVolSpin
+
+@onready var audio_sec_lbl: Label = %AudioSecLbl
+@onready var track_music_action: OptionButton = %TrackMusicAction
+@onready var track_music_edit: LineEdit = %TrackMusicEdit
+@onready var browse_music_btn: Button = %BrowseMusicBtn
+@onready var track_music_vol: SpinBox = %TrackMusicVol
+@onready var track_ambient_action: OptionButton = %TrackAmbientAction
+@onready var track_ambient_edit: LineEdit = %TrackAmbientEdit
+@onready var browse_ambient_btn: Button = %BrowseAmbientBtn
+@onready var track_ambient_vol: SpinBox = %TrackAmbientVol
+@onready var track_nature_action: OptionButton = %TrackNatureAction
+@onready var track_nature_edit: LineEdit = %TrackNatureEdit
+@onready var browse_nature_btn: Button = %BrowseNatureBtn
+@onready var track_nature_vol: SpinBox = %TrackNatureVol
+
 @onready var image_dialog: FileDialog = %ImageFileDialog
 @onready var audio_dialog: FileDialog = %AudioFileDialog
 
 var mode: String = "prolog" # "prolog", "epilog", "cutscene"
 var chapter_id: String = "chap_01"
 var active_cutscene_id: String = ""
-var _selected_step_idx: int = -1
+
+var _selected_main_idx: int = -1
+var _selected_sub_idx: int = -1 # -1 = Hauptschritt selbst markiert, >= 0 = konkreter Unterschritt markiert
+var _row_meta: Array[Dictionary] = [] # [{kind: "main"|"sub", main_idx, sub_idx}]
 var _syncing: bool = false
-var _audio_target: String = "music" # "music" or "step_audio"
+var _audio_browse_target: String = "music" # "music", "ambient", "nature", "voice"
 var _undo_stack: Array[Dictionary] = []
 var _redo_stack: Array[Dictionary] = []
 
 
 func _ready() -> void:
 	AppTheme.style_primary_button(test_this_seq_btn)
+	AppTheme.style_primary_button(test_from_selected_btn)
 	_populate_static_options()
+	_connect_signals()
+	refresh_from_project()
 
+
+func _connect_signals() -> void:
 	undo_btn.pressed.connect(undo_edit)
 	redo_btn.pressed.connect(redo_edit)
-	test_this_seq_btn.pressed.connect(func() -> void:
-		var seq := _get_active_sequence()
-		if not seq.is_empty():
-			test_sequence_requested.emit(seq.duplicate(true))
-	)
+	test_this_seq_btn.pressed.connect(_on_test_full_sequence)
+	test_from_selected_btn.pressed.connect(_on_test_from_selected)
+
 	seq_select_option.item_selected.connect(func(idx: int) -> void:
 		if _syncing or idx < 0:
 			return
 		active_cutscene_id = str(seq_select_option.get_item_metadata(idx))
-		_selected_step_idx = 0
+		_selected_main_idx = 0
+		_selected_sub_idx = 0
 		_refresh_step_list()
 	)
 	add_seq_btn.pressed.connect(_on_add_named_cutscene)
 	del_seq_btn.pressed.connect(_on_delete_named_cutscene)
-	browse_music_btn.pressed.connect(func() -> void:
-		_audio_target = "music"
-		audio_dialog.popup_centered(Vector2i(780, 520))
-	)
-	browse_step_audio_btn.pressed.connect(func() -> void:
-		_audio_target = "step_audio"
-		audio_dialog.popup_centered(Vector2i(780, 520))
-	)
+
+	add_main_step_btn.pressed.connect(_on_add_main_step)
+	main_up_btn.pressed.connect(func() -> void: _move_main_step(-1))
+	main_down_btn.pressed.connect(func() -> void: _move_main_step(1))
+	del_main_btn.pressed.connect(_on_delete_main_step)
+
+	add_sub_step_btn.pressed.connect(_on_add_substep)
+	sub_up_btn.pressed.connect(func() -> void: _move_substep(-1))
+	sub_down_btn.pressed.connect(func() -> void: _move_substep(1))
+	del_sub_btn.pressed.connect(_on_delete_substep)
+
+	step_list.item_selected.connect(_on_step_row_selected)
+
+	tool_drag_btn.pressed.connect(func() -> void: _set_preview_tool(StoryStagePreview.PreviewTool.DRAG_ELEMENTS))
+	tool_place_char_btn.pressed.connect(func() -> void: _set_preview_tool(StoryStagePreview.PreviewTool.CLICK_CHAR_START))
+	tool_walk_target_btn.pressed.connect(func() -> void: _set_preview_tool(StoryStagePreview.PreviewTool.CLICK_WALK_TARGET))
+
+	stage_preview.text_pos_changed.connect(_on_preview_text_pos_dragged)
+	stage_preview.scene_char_pos_changed.connect(_on_preview_scene_char_dragged)
+	stage_preview.place_char_clicked.connect(_on_preview_place_char_clicked)
+	stage_preview.walk_target_clicked.connect(_on_preview_walk_target_clicked)
+
 	browse_img_btn.pressed.connect(func() -> void: image_dialog.popup_centered(Vector2i(780, 520)))
 	image_dialog.file_selected.connect(_on_image_selected)
 	audio_dialog.file_selected.connect(_on_audio_selected)
 
-	step_list.item_selected.connect(func(idx: int) -> void:
-		_selected_step_idx = idx
-		_refresh_step_detail()
+	browse_voice_btn.pressed.connect(func() -> void: _open_audio_picker("voice"))
+	browse_music_btn.pressed.connect(func() -> void: _open_audio_picker("music"))
+	browse_ambient_btn.pressed.connect(func() -> void: _open_audio_picker("ambient"))
+	browse_nature_btn.pressed.connect(func() -> void: _open_audio_picker("nature"))
+
+	add_scene_char_btn.pressed.connect(_on_add_scene_character)
+	remove_scene_char_btn.pressed.connect(_on_remove_scene_character)
+
+	# Hauptschritt-Felder
+	main_title_edit.text_changed.connect(func(_t: String) -> void: _apply_changes())
+	step_image_edit.text_changed.connect(func(_t: String) -> void: _apply_changes())
+	black_fade_check.toggled.connect(func(_v: bool) -> void: _apply_changes())
+	step_change_room_option.item_selected.connect(func(_i: int) -> void: _apply_changes())
+
+	# Unterschritt-Felder
+	speaker_option.item_selected.connect(func(_i: int) -> void: _apply_changes())
+	step_text_edit.text_changed.connect(_apply_changes)
+	show_bar_check.toggled.connect(func(_v: bool) -> void: _apply_changes())
+	step_font_option.item_selected.connect(func(_i: int) -> void: _apply_changes())
+	step_font_size_spin.value_changed.connect(func(_v: float) -> void: _apply_changes())
+	step_text_color_btn.color_changed.connect(func(_c: Color) -> void: _apply_changes())
+	step_outline_color_btn.color_changed.connect(func(_c: Color) -> void: _apply_changes())
+	step_outline_size_spin.value_changed.connect(func(_v: float) -> void: _apply_changes())
+	text_x_spin.value_changed.connect(func(_v: float) -> void: _apply_changes())
+	text_y_spin.value_changed.connect(func(_v: float) -> void: _apply_changes())
+	advance_mode_option.item_selected.connect(func(_i: int) -> void: _apply_changes())
+	duration_spin.value_changed.connect(func(_v: float) -> void: _apply_changes())
+
+	actor_char_option.item_selected.connect(func(_i: int) -> void: _apply_changes())
+	actor_action_option.item_selected.connect(func(_i: int) -> void:
+		_update_actor_action_visibility()
+		_apply_changes()
 	)
-	add_step_btn.pressed.connect(_on_add_step)
-	move_up_btn.pressed.connect(func() -> void: _move_step(-1))
-	move_down_btn.pressed.connect(func() -> void: _move_step(1))
-	del_step_btn.pressed.connect(_on_delete_step)
+	actor_facing_option.item_selected.connect(func(_i: int) -> void: _apply_changes())
+	walk_target_x_spin.value_changed.connect(func(_v: float) -> void: _apply_changes())
+	walk_target_y_spin.value_changed.connect(func(_v: float) -> void: _apply_changes())
+	walk_speed_spin.value_changed.connect(func(_v: float) -> void: _apply_changes())
+	voice_edit.text_changed.connect(func(_t: String) -> void: _apply_changes())
+	voice_vol_spin.value_changed.connect(func(_v: float) -> void: _apply_changes())
 
-	music_path_edit.text_changed.connect(func(_t: String) -> void: _apply_music_change())
-	step_image_edit.text_changed.connect(func(_t: String) -> void: _apply_step_changes())
-	step_text_edit.text_changed.connect(_apply_step_changes)
-	show_bar_check.toggled.connect(func(_v: bool) -> void: _apply_step_changes())
-	step_font_option.item_selected.connect(func(_i: int) -> void: _apply_step_changes())
-	step_font_size_spin.value_changed.connect(func(_v: float) -> void: _apply_step_changes())
-	step_text_color_btn.color_changed.connect(func(_c: Color) -> void: _apply_step_changes())
-	step_outline_color_btn.color_changed.connect(func(_c: Color) -> void: _apply_step_changes())
-	step_outline_size_spin.value_changed.connect(func(_v: float) -> void: _apply_step_changes())
-	advance_mode_option.item_selected.connect(func(_i: int) -> void: _apply_step_changes())
-	duration_spin.value_changed.connect(func(_v: float) -> void: _apply_step_changes())
-	step_audio_edit.text_changed.connect(func(_t: String) -> void: _apply_step_changes())
-	step_change_room_option.item_selected.connect(func(_i: int) -> void: _apply_step_changes())
-	step_char_option.item_selected.connect(func(_i: int) -> void: _apply_step_changes())
-	step_char_x_spin.value_changed.connect(func(_v: float) -> void: _apply_step_changes())
-	step_char_y_spin.value_changed.connect(func(_v: float) -> void: _apply_step_changes())
-	step_char_facing_option.item_selected.connect(func(_i: int) -> void: _apply_step_changes())
-
-	refresh_from_project()
+	# 3 unabhängige Audio-Spuren
+	for opt in [track_music_action, track_ambient_action, track_nature_action]:
+		opt.item_selected.connect(func(_i: int) -> void: _apply_changes())
+	for ed in [track_music_edit, track_ambient_edit, track_nature_edit]:
+		ed.text_changed.connect(func(_t: String) -> void: _apply_changes())
+	for sp in [track_music_vol, track_ambient_vol, track_nature_vol]:
+		sp.value_changed.connect(func(_v: float) -> void: _apply_changes())
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -139,22 +229,36 @@ func setup_mode(p_mode: String, p_chapter_id: String = "chap_01") -> void:
 	chapter_id = p_chapter_id if not p_chapter_id.is_empty() else "chap_01"
 	_undo_stack.clear()
 	_redo_stack.clear()
+	_selected_main_idx = 0
+	_selected_sub_idx = 0
 	refresh_from_project()
 
 
 func _populate_static_options() -> void:
 	advance_mode_option.clear()
-	advance_mode_option.add_item("Weiter per Klick (Weiter-Button)")
+	advance_mode_option.add_item("Weiter per Klick")
 	advance_mode_option.set_item_metadata(0, "click")
 	advance_mode_option.add_item("Automatisch nach Zeit")
 	advance_mode_option.set_item_metadata(1, "timer")
-	advance_mode_option.add_item("Per Klick ODER nach Zeit")
+	advance_mode_option.add_item("Per Klick ODER Zeit")
 	advance_mode_option.set_item_metadata(2, "both")
 
-	step_char_facing_option.clear()
-	for f in [["front", "Vorne"], ["back", "Hinten"], ["left", "Links"], ["right", "Rechts"]]:
-		step_char_facing_option.add_item(str(f[1]))
-		step_char_facing_option.set_item_metadata(step_char_facing_option.item_count - 1, str(f[0]))
+	for fopt in [scene_char_facing_option, actor_facing_option]:
+		fopt.clear()
+		for f in [["front", "Vorne"], ["back", "Hinten"], ["left", "Links"], ["right", "Rechts"]]:
+			fopt.add_item(str(f[1]))
+			fopt.set_item_metadata(fopt.item_count - 1, str(f[0]))
+
+	actor_action_option.clear()
+	for a in StorySequenceDocument.ACTOR_ACTIONS:
+		actor_action_option.add_item(str(a["label"]))
+		actor_action_option.set_item_metadata(actor_action_option.item_count - 1, str(a["id"]))
+
+	for topt in [track_music_action, track_ambient_action, track_nature_action]:
+		topt.clear()
+		for act in StorySequenceDocument.AUDIO_ACTIONS:
+			topt.add_item(str(act["label"]))
+			topt.set_item_metadata(topt.item_count - 1, str(act["id"]))
 
 
 func refresh_from_project() -> void:
@@ -162,18 +266,15 @@ func refresh_from_project() -> void:
 		return
 	var bundle := ProjectManager.current_bundle
 	cutscene_picker_row.visible = (mode == "cutscene")
-	cutscene_extras_box.visible = (mode == "cutscene")
+	room_change_row.visible = (mode == "cutscene")
 	if mode == "prolog":
 		title_label.text = "Prolog bearbeiten"
-		music_lbl.text = "Titelmusik:"
-		test_this_seq_btn.text = "▶ Diesen Prolog testen"
+		test_this_seq_btn.text = "▶ Prolog testen"
 	elif mode == "epilog":
 		title_label.text = "Epilog bearbeiten"
-		music_lbl.text = "Abschlussmusik:"
-		test_this_seq_btn.text = "▶ Diesen Epilog testen"
+		test_this_seq_btn.text = "▶ Epilog testen"
 	else:
 		title_label.text = "Zwischensequenzen (<projekt>/cutscenes/<name>.json)"
-		music_lbl.text = "Sequenz-Musik:"
 		test_this_seq_btn.text = "▶ Diese Zwischensequenz testen"
 
 	_syncing = true
@@ -194,13 +295,23 @@ func refresh_from_project() -> void:
 		step_change_room_option.add_item(str(rooms[rk].get("name", rk)))
 		step_change_room_option.set_item_metadata(idx2, str(rk))
 
-	step_char_option.clear()
-	step_char_option.add_item("(Keine Figur einblenden)")
-	step_char_option.set_item_metadata(0, "")
+	speaker_option.clear()
+	speaker_option.add_item("Erzähler (kein Sprecher)")
+	speaker_option.set_item_metadata(0, "")
+	scene_char_picker.clear()
+	actor_char_option.clear()
+	actor_char_option.add_item("(Keine Figur)")
+	actor_char_option.set_item_metadata(0, "")
+
 	for ch in CharacterDocument.get_characters(bundle):
-		var idx3 := step_char_option.item_count
-		step_char_option.add_item(str(ch.get("name", ch["id"])))
-		step_char_option.set_item_metadata(idx3, str(ch["id"]))
+		var cname := str(ch.get("name", ch["id"]))
+		var cid := str(ch["id"])
+		speaker_option.add_item(cname)
+		speaker_option.set_item_metadata(speaker_option.item_count - 1, cid)
+		scene_char_picker.add_item(cname)
+		scene_char_picker.set_item_metadata(scene_char_picker.item_count - 1, cid)
+		actor_char_option.add_item(cname)
+		actor_char_option.set_item_metadata(actor_char_option.item_count - 1, cid)
 
 	if mode == "cutscene":
 		var map := StorySequenceDocument.get_named_cutscenes(bundle)
@@ -222,6 +333,7 @@ func refresh_from_project() -> void:
 			active_cutscene_id = str(seq_select_option.get_item_metadata(sel_i))
 	_syncing = false
 
+	stage_preview.invalidate_textures()
 	_refresh_step_list()
 	_update_undo_buttons()
 
@@ -288,109 +400,377 @@ func _update_undo_buttons() -> void:
 	redo_btn.disabled = _redo_stack.is_empty()
 
 
+func _set_preview_tool(tool_id: int) -> void:
+	tool_drag_btn.set_pressed_no_signal(tool_id == StoryStagePreview.PreviewTool.DRAG_ELEMENTS)
+	tool_place_char_btn.set_pressed_no_signal(tool_id == StoryStagePreview.PreviewTool.CLICK_CHAR_START)
+	tool_walk_target_btn.set_pressed_no_signal(tool_id == StoryStagePreview.PreviewTool.CLICK_WALK_TARGET)
+	stage_preview.preview_tool = tool_id
+	if tool_id == StoryStagePreview.PreviewTool.CLICK_CHAR_START:
+		info_label.text = "Klicke jetzt auf die 1024×768-Kulisse, um den Startpunkt der gewählten Figur (ohne Walkmap) zu setzen."
+	elif tool_id == StoryStagePreview.PreviewTool.CLICK_WALK_TARGET:
+		info_label.text = "Klicke jetzt auf die 1024×768-Kulisse, um den Geh-Zielpunkt (X/Y) für diesen Unterschritt festzulegen."
+	else:
+		info_label.text = "Tipp: Ziehe Texte oder Figuren direkt mit der Maus auf die gewünschte Stelle im 1024×768-Bild."
+
+
 func _refresh_step_list() -> void:
 	var seq := _get_active_sequence()
+	var main_steps := StorySequenceDocument.ensure_v205_structure(seq)
 	_syncing = true
 	step_list.clear()
-	music_path_edit.text = str(seq.get("music_file", ""))
-	var steps: Array = seq.get("steps", [])
-	for i in range(steps.size()):
-		var st: Dictionary = steps[i]
-		var preview := str(st.get("text", "")).replace("\n", " ").strip_edges()
-		if preview.length() > 34:
-			preview = preview.substr(0, 34) + "…"
-		step_list.add_item("%d. %s" % [i + 1, preview if not preview.is_empty() else "(Leere Zeile)"])
-	if steps.is_empty():
-		_selected_step_idx = -1
+	_row_meta.clear()
+
+	var select_row := -1
+	for mi in range(main_steps.size()):
+		var ms: Dictionary = main_steps[mi]
+		var img_name := str(ms.get("image", "")).get_file()
+		var fade_tag := " [Black.bmp]" if bool(ms.get("fade_with_black_bmp", false)) else ""
+		var m_lbl := "🎬 %d. %s%s%s" % [
+			mi + 1,
+			str(ms.get("title", "Szene %d" % (mi + 1))),
+			(" (%s)" % img_name) if not img_name.is_empty() else "",
+			fade_tag,
+		]
+		var m_row := step_list.item_count
+		step_list.add_item(m_lbl)
+		_row_meta.append({"kind": "main", "main_idx": mi, "sub_idx": -1})
+		if mi == _selected_main_idx and _selected_sub_idx == -1:
+			select_row = m_row
+
+		var subs: Array = ms.get("substeps", [])
+		for si in range(subs.size()):
+			var sub: Dictionary = subs[si]
+			var preview := str(sub.get("text", "")).replace("\n", " ").strip_edges()
+			if preview.length() > 24:
+				preview = preview.substr(0, 24) + "…"
+			var act := str(sub.get("actor_action", "none"))
+			var act_tag := ""
+			if act == "stand_look":
+				act_tag = "[Blick] "
+			elif act == "walk_to":
+				act_tag = "[Gehen] "
+			var s_row := step_list.item_count
+			step_list.add_item("   ↳ %d.%d %s%s" % [mi + 1, si + 1, act_tag, preview if not preview.is_empty() else "(Aktion / Ton)"])
+			_row_meta.append({"kind": "sub", "main_idx": mi, "sub_idx": si})
+			if mi == _selected_main_idx and si == _selected_sub_idx:
+				select_row = s_row
+
+	if main_steps.is_empty():
+		_selected_main_idx = -1
+		_selected_sub_idx = -1
 	else:
-		_selected_step_idx = clampi(_selected_step_idx, 0, steps.size() - 1)
-		step_list.select(_selected_step_idx)
+		if select_row < 0:
+			_selected_main_idx = clampi(_selected_main_idx, 0, main_steps.size() - 1)
+			var subs0: Array = main_steps[_selected_main_idx].get("substeps", [])
+			_selected_sub_idx = 0 if not subs0.is_empty() else -1
+			for ri in range(_row_meta.size()):
+				if int(_row_meta[ri]["main_idx"]) == _selected_main_idx and int(_row_meta[ri]["sub_idx"]) == _selected_sub_idx:
+					select_row = ri
+					break
+		if select_row >= 0 and select_row < step_list.item_count:
+			step_list.select(select_row)
 	_syncing = false
-	_refresh_step_detail()
+	_refresh_detail_and_preview()
 
 
-func _refresh_step_detail() -> void:
-	var seq := _get_active_sequence()
-	var steps: Array = seq.get("steps", [])
-	var valid := (_selected_step_idx >= 0 and _selected_step_idx < steps.size())
-	%DetailVBox.visible = valid
-	if not valid:
+func _on_step_row_selected(row_idx: int) -> void:
+	if _syncing or row_idx < 0 or row_idx >= _row_meta.size():
 		return
-	var st: Dictionary = steps[_selected_step_idx]
+	_selected_main_idx = int(_row_meta[row_idx]["main_idx"])
+	_selected_sub_idx = int(_row_meta[row_idx]["sub_idx"])
+	_refresh_detail_and_preview()
+
+
+func _get_selected_main_step() -> Dictionary:
+	var seq := _get_active_sequence()
+	var main_steps := StorySequenceDocument.ensure_v205_structure(seq)
+	if _selected_main_idx < 0 or _selected_main_idx >= main_steps.size():
+		return {}
+	return main_steps[_selected_main_idx]
+
+
+func _get_selected_substep() -> Dictionary:
+	var ms := _get_selected_main_step()
+	if ms.is_empty():
+		return {}
+	var subs: Array = ms.get("substeps", [])
+	if _selected_sub_idx < 0 or _selected_sub_idx >= subs.size():
+		return {}
+	return subs[_selected_sub_idx]
+
+
+func _refresh_detail_and_preview() -> void:
+	var seq := _get_active_sequence()
+	var ms := _get_selected_main_step()
+	var has_main := not ms.is_empty()
+	detail_vbox.visible = has_main
+	test_from_selected_btn.disabled = not has_main
+	if not has_main:
+		stage_preview.set_preview_state("", [], {}, {}, false)
+		return
+
+	var sub := _get_selected_substep()
+	var has_sub := not sub.is_empty()
+	sub_sec_box.visible = has_sub
+
 	_syncing = true
-	step_image_edit.text = str(st.get("image", ""))
-	step_text_edit.text = str(st.get("text", ""))
-	show_bar_check.button_pressed = bool(st.get("show_text_bar", true))
-	var fid := str(st.get("font_id", FontManager.DEFAULT_DIALOG_FONT_ID))
-	for i in range(step_font_option.item_count):
-		if str(step_font_option.get_item_metadata(i)) == fid:
-			step_font_option.select(i)
-			break
-	step_font_size_spin.value = int(st.get("font_size", 22))
-	step_text_color_btn.color = Color.html(str(st.get("text_color", "#FFFFFF")))
-	step_outline_color_btn.color = Color.html(str(st.get("outline_color", "#000000")))
-	step_outline_size_spin.value = int(st.get("outline_size", 3))
-	var adv := str(st.get("advance_mode", "click"))
-	for i in range(advance_mode_option.item_count):
-		if str(advance_mode_option.get_item_metadata(i)) == adv:
-			advance_mode_option.select(i)
-			break
-	duration_spin.value = float(st.get("duration_sec", 4.0))
-	step_audio_edit.text = str(st.get("audio_file", ""))
-	var crid := str(st.get("change_room_id", ""))
-	step_change_room_option.select(0)
-	for i in range(step_change_room_option.item_count):
-		if str(step_change_room_option.get_item_metadata(i)) == crid:
-			step_change_room_option.select(i)
-			break
-	var parts: Array = st.get("participants", [])
-	step_char_option.select(0)
-	if not parts.is_empty() and typeof(parts[0]) == TYPE_DICTIONARY:
-		var p0: Dictionary = parts[0]
-		var pcid := str(p0.get("character_id", ""))
-		for i in range(step_char_option.item_count):
-			if str(step_char_option.get_item_metadata(i)) == pcid:
-				step_char_option.select(i)
-				break
-		var pos_a: Array = p0.get("position", [480, 580])
-		step_char_x_spin.value = float(pos_a[0]) if pos_a.size() >= 2 else 480.0
-		step_char_y_spin.value = float(pos_a[1]) if pos_a.size() >= 2 else 580.0
-		var fac := str(p0.get("facing", "front"))
-		for i in range(step_char_facing_option.item_count):
-			if str(step_char_facing_option.get_item_metadata(i)) == fac:
-				step_char_facing_option.select(i)
-				break
+	main_title_edit.text = str(ms.get("title", ""))
+	step_image_edit.text = str(ms.get("image", ""))
+	black_fade_check.button_pressed = bool(ms.get("fade_with_black_bmp", false))
+	_select_option_by_meta(step_change_room_option, str(ms.get("change_room_id", "")))
+
+	scene_char_list.clear()
+	for sc in ms.get("scene_characters", []):
+		if typeof(sc) == TYPE_DICTIONARY:
+			var sp: Array = sc.get("start_pos", [512, 580])
+			var sx := int(sp[0]) if sp.size() >= 2 else 512
+			var sy := int(sp[1]) if sp.size() >= 2 else 580
+			scene_char_list.add_item("%s (%d, %d · %s)" % [str(sc.get("name", "Figur")), sx, sy, str(sc.get("start_facing", "front"))])
+			scene_char_list.set_item_metadata(scene_char_list.item_count - 1, str(sc.get("character_id", "")))
+
+	if has_sub:
+		_select_option_by_meta(speaker_option, str(sub.get("speaker_character_id", "")))
+		step_text_edit.text = str(sub.get("text", ""))
+		show_bar_check.button_pressed = bool(sub.get("show_text_bar", true))
+		_select_option_by_meta(step_font_option, str(sub.get("font_id", FontManager.DEFAULT_DIALOG_FONT_ID)))
+		step_font_size_spin.value = int(sub.get("font_size", 22))
+		step_text_color_btn.color = Color.html(str(sub.get("text_color", "#FFFFFF")))
+		step_outline_color_btn.color = Color.html(str(sub.get("outline_color", "#000000")))
+		step_outline_size_spin.value = int(sub.get("outline_size", 3))
+		var tpa: Array = sub.get("text_pos", [512.0, 645.0])
+		text_x_spin.value = float(tpa[0]) if tpa.size() >= 2 else 512.0
+		text_y_spin.value = float(tpa[1]) if tpa.size() >= 2 else 645.0
+		_select_option_by_meta(advance_mode_option, str(sub.get("advance_mode", "click")))
+		duration_spin.value = float(sub.get("duration_sec", 4.0))
+
+		_select_option_by_meta(actor_char_option, str(sub.get("actor_character_id", "")))
+		_select_option_by_meta(actor_action_option, str(sub.get("actor_action", "none")))
+		_select_option_by_meta(actor_facing_option, str(sub.get("actor_facing", "front")))
+		var wpa: Array = sub.get("actor_target_pos", [640.0, 580.0])
+		walk_target_x_spin.value = float(wpa[0]) if wpa.size() >= 2 else 640.0
+		walk_target_y_spin.value = float(wpa[1]) if wpa.size() >= 2 else 580.0
+		walk_speed_spin.value = float(sub.get("actor_walk_speed", 180.0))
+		voice_edit.text = str(sub.get("voice_file", ""))
+		voice_vol_spin.value = int(sub.get("voice_volume_pct", 100))
+		_update_actor_action_visibility()
+
+	# 3 Hintergrund-Audiospuren (gelten für gewählten Unterschritt, oder Hauptschritt wenn Hauptschritt markiert)
+	var audio_owner: Dictionary = sub if has_sub else ms
+	audio_sec_lbl.text = "4. Hintergrund-Audio (%s)" % (
+		"Unterschritt %d.%d" % [_selected_main_idx + 1, _selected_sub_idx + 1] if has_sub else "Hauptschritt %d" % (_selected_main_idx + 1)
+	)
+	var tracks := StorySequenceDocument.ensure_audio_tracks(audio_owner)
+	_sync_track_controls(tracks["music"], track_music_action, track_music_edit, track_music_vol)
+	_sync_track_controls(tracks["ambient"], track_ambient_action, track_ambient_edit, track_ambient_vol)
+	_sync_track_controls(tracks["nature"], track_nature_action, track_nature_edit, track_nature_vol)
 	_syncing = false
 
+	# Live-1024×768-Vorschau inkl. simulierter Figuren-Positionen aus vorherigen Unterschritten aktualisieren!
+	var flat := StorySequenceDocument.flatten_playback_steps(seq)
+	var flat_idx := StorySequenceDocument.find_flat_index(flat, _selected_main_idx, maxi(0, _selected_sub_idx))
+	var pre := StorySequenceDocument.compute_state_before_flat_index(seq, flat, flat_idx)
+	var sim_chars: Dictionary = pre.get("characters", {})
+	if has_sub:
+		var aid := str(sub.get("actor_character_id", ""))
+		if not aid.is_empty() and sim_chars.has(aid) and str(sub.get("actor_action", "none")) == "stand_look":
+			sim_chars[aid]["facing"] = str(sub.get("actor_facing", "front"))
+	stage_preview.set_preview_state(
+		str(ms.get("image", "")),
+		ms.get("scene_characters", []),
+		sim_chars,
+		sub if has_sub else {},
+		bool(ms.get("fade_with_black_bmp", false))
+	)
 
-func _on_add_step() -> void:
+
+func _sync_track_controls(td: Dictionary, act_opt: OptionButton, ed: LineEdit, vol_spin: SpinBox) -> void:
+	_select_option_by_meta(act_opt, str(td.get("action", "keep")))
+	ed.text = str(td.get("file", ""))
+	vol_spin.value = int(td.get("volume_pct", 50))
+
+
+func _read_track_controls(td: Dictionary, act_opt: OptionButton, ed: LineEdit, vol_spin: SpinBox) -> void:
+	if act_opt.selected >= 0:
+		td["action"] = str(act_opt.get_item_metadata(act_opt.selected))
+	td["file"] = ed.text.strip_edges()
+	td["loop"] = (str(td["action"]) == "start_loop")
+	td["volume_pct"] = int(vol_spin.value)
+
+
+func _update_actor_action_visibility() -> void:
+	var act := str(actor_action_option.get_item_metadata(actor_action_option.selected)) if actor_action_option.selected >= 0 else "none"
+	actor_look_row.visible = (act == "stand_look")
+	actor_walk_box.visible = (act == "walk_to")
+
+
+func _select_option_by_meta(opt: OptionButton, target_meta: String) -> void:
+	if opt.item_count == 0:
+		return
+	opt.select(0)
+	for i in range(opt.item_count):
+		if str(opt.get_item_metadata(i)) == target_meta:
+			opt.select(i)
+			return
+
+
+func _apply_changes() -> void:
+	if _syncing:
+		return
+	var seq := _get_active_sequence()
+	var ms := _get_selected_main_step()
+	if ms.is_empty():
+		return
+	ms["title"] = main_title_edit.text.strip_edges() if not main_title_edit.text.strip_edges().is_empty() else "Szene %d" % (_selected_main_idx + 1)
+	ms["image"] = step_image_edit.text.strip_edges()
+	ms["fade_with_black_bmp"] = black_fade_check.button_pressed
+	if step_change_room_option.selected >= 0:
+		ms["change_room_id"] = str(step_change_room_option.get_item_metadata(step_change_room_option.selected))
+
+	var sub := _get_selected_substep()
+	if not sub.is_empty():
+		if speaker_option.selected >= 0:
+			sub["speaker_character_id"] = str(speaker_option.get_item_metadata(speaker_option.selected))
+		sub["text"] = step_text_edit.text
+		sub["show_text_bar"] = show_bar_check.button_pressed
+		if step_font_option.selected >= 0:
+			sub["font_id"] = str(step_font_option.get_item_metadata(step_font_option.selected))
+		sub["font_size"] = int(step_font_size_spin.value)
+		sub["text_color"] = "#" + step_text_color_btn.color.to_html(false).to_upper()
+		sub["outline_color"] = "#" + step_outline_color_btn.color.to_html(false).to_upper()
+		sub["outline_size"] = int(step_outline_size_spin.value)
+		sub["text_pos"] = [roundf(text_x_spin.value), roundf(text_y_spin.value)]
+		if advance_mode_option.selected >= 0:
+			sub["advance_mode"] = str(advance_mode_option.get_item_metadata(advance_mode_option.selected))
+		sub["duration_sec"] = float(duration_spin.value)
+		if actor_char_option.selected >= 0:
+			sub["actor_character_id"] = str(actor_char_option.get_item_metadata(actor_char_option.selected))
+		if actor_action_option.selected >= 0:
+			sub["actor_action"] = str(actor_action_option.get_item_metadata(actor_action_option.selected))
+		if actor_facing_option.selected >= 0:
+			sub["actor_facing"] = str(actor_facing_option.get_item_metadata(actor_facing_option.selected))
+		sub["actor_target_pos"] = [roundf(walk_target_x_spin.value), roundf(walk_target_y_spin.value)]
+		sub["actor_walk_speed"] = float(walk_speed_spin.value)
+		sub["voice_file"] = voice_edit.text.strip_edges()
+		sub["voice_volume_pct"] = int(voice_vol_spin.value)
+
+	var audio_owner: Dictionary = sub if not sub.is_empty() else ms
+	var tracks := StorySequenceDocument.ensure_audio_tracks(audio_owner)
+	_read_track_controls(tracks["music"], track_music_action, track_music_edit, track_music_vol)
+	_read_track_controls(tracks["ambient"], track_ambient_action, track_ambient_edit, track_ambient_vol)
+	_read_track_controls(tracks["nature"], track_nature_action, track_nature_edit, track_nature_vol)
+
+	StorySequenceDocument.sync_legacy_steps_mirror(seq)
+	ProjectManager.mark_dirty()
+	_refresh_step_list_labels_only()
+	_refresh_detail_and_preview()
+
+
+func _refresh_step_list_labels_only() -> void:
+	var seq := _get_active_sequence()
+	var main_steps := StorySequenceDocument.ensure_v205_structure(seq)
+	for ri in range(_row_meta.size()):
+		if ri >= step_list.item_count:
+			break
+		var meta := _row_meta[ri]
+		var mi := int(meta["main_idx"])
+		if mi < 0 or mi >= main_steps.size():
+			continue
+		var ms: Dictionary = main_steps[mi]
+		if str(meta["kind"]) == "main":
+			var img_name := str(ms.get("image", "")).get_file()
+			var fade_tag := " [Black.bmp]" if bool(ms.get("fade_with_black_bmp", false)) else ""
+			step_list.set_item_text(ri, "🎬 %d. %s%s%s" % [
+				mi + 1,
+				str(ms.get("title", "Szene %d" % (mi + 1))),
+				(" (%s)" % img_name) if not img_name.is_empty() else "",
+				fade_tag,
+			])
+		else:
+			var si := int(meta["sub_idx"])
+			var subs: Array = ms.get("substeps", [])
+			if si >= 0 and si < subs.size():
+				var sub: Dictionary = subs[si]
+				var preview := str(sub.get("text", "")).replace("\n", " ").strip_edges()
+				if preview.length() > 24:
+					preview = preview.substr(0, 24) + "…"
+				var act := str(sub.get("actor_action", "none"))
+				var act_tag := "[Blick] " if act == "stand_look" else ("[Gehen] " if act == "walk_to" else "")
+				step_list.set_item_text(ri, "   ↳ %d.%d %s%s" % [mi + 1, si + 1, act_tag, preview if not preview.is_empty() else "(Aktion / Ton)"])
+
+
+# ------------------------------------------------------------------------------
+# Haupt- & Unterschritt-Buttons
+# ------------------------------------------------------------------------------
+func _on_add_main_step() -> void:
 	var seq := _get_active_sequence()
 	if seq.is_empty():
 		return
 	_push_undo()
-	StorySequenceDocument.add_step(seq, "Neue Zeile %d …" % ((seq.get("steps", []) as Array).size() + 1))
-	_selected_step_idx = (seq["steps"] as Array).size() - 1
+	StorySequenceDocument.add_main_step(seq)
+	var main_steps := StorySequenceDocument.ensure_v205_structure(seq)
+	_selected_main_idx = main_steps.size() - 1
+	_selected_sub_idx = 0
 	ProjectManager.mark_dirty()
 	_refresh_step_list()
 
 
-func _move_step(delta: int) -> void:
+func _move_main_step(delta: int) -> void:
 	var seq := _get_active_sequence()
-	if seq.is_empty():
+	if seq.is_empty() or _selected_main_idx < 0:
 		return
 	_push_undo()
-	if StorySequenceDocument.move_step(seq, _selected_step_idx, delta):
-		_selected_step_idx += delta
+	if StorySequenceDocument.move_main_step(seq, _selected_main_idx, delta):
+		_selected_main_idx += delta
 		ProjectManager.mark_dirty()
 		_refresh_step_list()
 
 
-func _on_delete_step() -> void:
+func _on_delete_main_step() -> void:
 	var seq := _get_active_sequence()
-	if seq.is_empty() or _selected_step_idx < 0:
+	if seq.is_empty() or _selected_main_idx < 0:
 		return
 	_push_undo()
-	StorySequenceDocument.remove_step(seq, _selected_step_idx)
+	StorySequenceDocument.remove_main_step(seq, _selected_main_idx)
+	_selected_sub_idx = 0
+	ProjectManager.mark_dirty()
+	_refresh_step_list()
+
+
+func _on_add_substep() -> void:
+	var seq := _get_active_sequence()
+	if seq.is_empty():
+		return
+	var main_steps := StorySequenceDocument.ensure_v205_structure(seq)
+	if main_steps.is_empty():
+		_on_add_main_step()
+		return
+	if _selected_main_idx < 0:
+		_selected_main_idx = 0
+	_push_undo()
+	StorySequenceDocument.add_substep(seq, _selected_main_idx, "Neuer Text …")
+	_selected_sub_idx = (main_steps[_selected_main_idx]["substeps"] as Array).size() - 1
+	ProjectManager.mark_dirty()
+	_refresh_step_list()
+
+
+func _move_substep(delta: int) -> void:
+	var seq := _get_active_sequence()
+	if seq.is_empty() or _selected_main_idx < 0 or _selected_sub_idx < 0:
+		return
+	_push_undo()
+	if StorySequenceDocument.move_substep(seq, _selected_main_idx, _selected_sub_idx, delta):
+		_selected_sub_idx += delta
+		ProjectManager.mark_dirty()
+		_refresh_step_list()
+
+
+func _on_delete_substep() -> void:
+	var seq := _get_active_sequence()
+	if seq.is_empty() or _selected_main_idx < 0 or _selected_sub_idx < 0:
+		return
+	_push_undo()
+	StorySequenceDocument.remove_substep(seq, _selected_main_idx, _selected_sub_idx)
+	_selected_sub_idx = maxi(-1, _selected_sub_idx - 1)
 	ProjectManager.mark_dirty()
 	_refresh_step_list()
 
@@ -399,10 +779,11 @@ func _on_add_named_cutscene() -> void:
 	var seq := StorySequenceDocument.create_named_cutscene(ProjectManager.current_bundle, new_seq_name_edit.text)
 	new_seq_name_edit.text = ""
 	active_cutscene_id = str(seq["id"])
-	_selected_step_idx = 0
+	_selected_main_idx = 0
+	_selected_sub_idx = 0
 	ProjectManager.mark_dirty()
 	refresh_from_project()
-	info_label.text = "Neue Zwischensequenz „%s“ angelegt (wird als cutscenes/%s.json gespeichert)." % [str(seq["name"]), active_cutscene_id]
+	info_label.text = "Neue Zwischensequenz „%s“ angelegt (cutscenes/%s.json)." % [str(seq["name"]), active_cutscene_id]
 
 
 func _on_delete_named_cutscene() -> void:
@@ -414,83 +795,162 @@ func _on_delete_named_cutscene() -> void:
 	refresh_from_project()
 
 
-func _apply_music_change() -> void:
-	if _syncing:
+# ------------------------------------------------------------------------------
+# Szenen-Figuren (ohne Walkmap!) & 1024×768-Mausinteraktionen
+# ------------------------------------------------------------------------------
+func _on_add_scene_character() -> void:
+	var ms := _get_selected_main_step()
+	if ms.is_empty() or scene_char_picker.selected < 0:
 		return
-	var seq := _get_active_sequence()
-	if not seq.is_empty():
-		seq["music_file"] = music_path_edit.text.strip_edges()
-		ProjectManager.mark_dirty()
-
-
-func _apply_step_changes() -> void:
-	if _syncing:
-		return
-	var seq := _get_active_sequence()
-	var steps: Array = seq.get("steps", [])
-	if _selected_step_idx < 0 or _selected_step_idx >= steps.size():
-		return
-	var st: Dictionary = steps[_selected_step_idx]
-	st["image"] = step_image_edit.text.strip_edges()
-	st["text"] = step_text_edit.text
-	st["show_text_bar"] = show_bar_check.button_pressed
-	if step_font_option.selected >= 0:
-		st["font_id"] = str(step_font_option.get_item_metadata(step_font_option.selected))
-	st["font_size"] = int(step_font_size_spin.value)
-	st["text_color"] = "#" + step_text_color_btn.color.to_html(false).to_upper()
-	st["outline_color"] = "#" + step_outline_color_btn.color.to_html(false).to_upper()
-	st["outline_size"] = int(step_outline_size_spin.value)
-	if advance_mode_option.selected >= 0:
-		st["advance_mode"] = str(advance_mode_option.get_item_metadata(advance_mode_option.selected))
-	st["duration_sec"] = float(duration_spin.value)
-	st["audio_file"] = step_audio_edit.text.strip_edges()
-	if step_change_room_option.selected >= 0:
-		st["change_room_id"] = str(step_change_room_option.get_item_metadata(step_change_room_option.selected))
-	if step_char_option.selected > 0:
-		var pcid := str(step_char_option.get_item_metadata(step_char_option.selected))
-		var fac := str(step_char_facing_option.get_item_metadata(step_char_facing_option.selected)) if step_char_facing_option.selected >= 0 else "front"
-		st["participants"] = [{
-			"character_id": pcid,
-			"name": step_char_option.get_item_text(step_char_option.selected),
-			"position": [roundf(step_char_x_spin.value), roundf(step_char_y_spin.value)],
-			"facing": fac,
-		}]
-	else:
-		st["participants"] = []
+	_push_undo()
+	var cid := str(scene_char_picker.get_item_metadata(scene_char_picker.selected))
+	var cname := scene_char_picker.get_item_text(scene_char_picker.selected)
+	var fac := str(scene_char_facing_option.get_item_metadata(scene_char_facing_option.selected)) if scene_char_facing_option.selected >= 0 else "front"
+	StorySequenceDocument.set_scene_character(ms, cid, cname, Vector2(512.0, 580.0), fac)
 	ProjectManager.mark_dirty()
-	var preview := step_text_edit.text.replace("\n", " ").strip_edges()
-	if preview.length() > 34:
-		preview = preview.substr(0, 34) + "…"
-	step_list.set_item_text(_selected_step_idx, "%d. %s" % [_selected_step_idx + 1, preview if not preview.is_empty() else "(Leere Zeile)"])
+	_refresh_detail_and_preview()
+	info_label.text = "Figur „%s“ in die Szene gesetzt – ziehe sie einfach auf der 1024×768-Kulisse an ihre Startposition." % cname
+
+
+func _on_remove_scene_character() -> void:
+	var ms := _get_selected_main_step()
+	var sel := scene_char_list.get_selected_items()
+	if ms.is_empty() or sel.is_empty():
+		return
+	_push_undo()
+	var cid := str(scene_char_list.get_item_metadata(sel[0]))
+	StorySequenceDocument.remove_scene_character(ms, cid)
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+
+
+func _on_preview_text_pos_dragged(new_pos: Vector2) -> void:
+	var sub := _get_selected_substep()
+	if sub.is_empty():
+		return
+	sub["text_pos"] = [roundf(new_pos.x), roundf(new_pos.y)]
+	_syncing = true
+	text_x_spin.value = roundf(new_pos.x)
+	text_y_spin.value = roundf(new_pos.y)
+	_syncing = false
+	StorySequenceDocument.sync_legacy_steps_mirror(_get_active_sequence())
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+
+
+func _on_preview_scene_char_dragged(char_id: String, new_pos: Vector2) -> void:
+	var ms := _get_selected_main_step()
+	if ms.is_empty():
+		return
+	for sc in ms.get("scene_characters", []):
+		if typeof(sc) == TYPE_DICTIONARY and str(sc.get("character_id", "")) == char_id:
+			sc["start_pos"] = [roundf(new_pos.x), roundf(new_pos.y)]
+			break
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+
+
+func _on_preview_place_char_clicked(stage_pos: Vector2) -> void:
+	var ms := _get_selected_main_step()
+	if ms.is_empty() or scene_char_picker.selected < 0:
+		return
+	_push_undo()
+	var cid := str(scene_char_picker.get_item_metadata(scene_char_picker.selected))
+	var cname := scene_char_picker.get_item_text(scene_char_picker.selected)
+	var fac := str(scene_char_facing_option.get_item_metadata(scene_char_facing_option.selected)) if scene_char_facing_option.selected >= 0 else "front"
+	StorySequenceDocument.set_scene_character(ms, cid, cname, stage_pos, fac)
+	ProjectManager.mark_dirty()
+	_set_preview_tool(StoryStagePreview.PreviewTool.DRAG_ELEMENTS)
+	_refresh_detail_and_preview()
+	info_label.text = "Startpunkt für „%s“ auf (%d, %d) gesetzt." % [cname, int(stage_pos.x), int(stage_pos.y)]
+
+
+func _on_preview_walk_target_clicked(stage_pos: Vector2) -> void:
+	var sub := _get_selected_substep()
+	if sub.is_empty():
+		return
+	sub["actor_target_pos"] = [roundf(stage_pos.x), roundf(stage_pos.y)]
+	sub["actor_action"] = "walk_to"
+	if str(sub.get("actor_character_id", "")).is_empty():
+		var ms := _get_selected_main_step()
+		var schars: Array = ms.get("scene_characters", [])
+		if not schars.is_empty() and typeof(schars[0]) == TYPE_DICTIONARY:
+			sub["actor_character_id"] = str(schars[0].get("character_id", ""))
+	ProjectManager.mark_dirty()
+	_set_preview_tool(StoryStagePreview.PreviewTool.DRAG_ELEMENTS)
+	_refresh_detail_and_preview()
+	info_label.text = "Geh-Zielpunkt auf (%d, %d) gesetzt (ohne Walkmap)." % [int(stage_pos.x), int(stage_pos.y)]
+
+
+# ------------------------------------------------------------------------------
+# Datei-Dialoge (Bild & 3 Audio-Spuren + Sprachausgabe)
+# ------------------------------------------------------------------------------
+func _open_audio_picker(target_slot: String) -> void:
+	_audio_browse_target = target_slot
+	audio_dialog.popup_centered(Vector2i(780, 520))
 
 
 func _on_image_selected(file_path: String) -> void:
 	var pdir := ProjectManager.get_project_dir()
-	if pdir.is_empty():
-		step_image_edit.text = file_path
-		_apply_step_changes()
-		return
-	var imp := ImageAssetLoader.import_into_project(file_path, pdir, "assets/backgrounds")
-	if imp["ok"]:
-		step_image_edit.text = str(imp["relative_path"])
-		_apply_step_changes()
-		info_label.text = "Bild für diese Zeile geladen: %s" % str(imp["relative_path"])
+	var rel := file_path
+	if not pdir.is_empty():
+		var imp := ImageAssetLoader.import_into_project(file_path, pdir, "assets/backgrounds")
+		if bool(imp.get("ok", false)):
+			rel = str(imp["relative_path"])
+	step_image_edit.text = rel
+	_apply_changes()
+	stage_preview.invalidate_textures()
+	info_label.text = "Szenenbild geladen: %s" % rel.get_file()
 
 
 func _on_audio_selected(file_path: String) -> void:
 	var pdir := ProjectManager.get_project_dir()
 	var rel := file_path
 	if not pdir.is_empty():
-		var target_sub := "audio/music" if _audio_target == "music" else "assets/audio/effekte"
+		var target_sub := "audio/music" if _audio_browse_target == "music" else (
+			"audio/voice" if _audio_browse_target == "voice" else (
+				"assets/audio/wetter" if _audio_browse_target == "ambient" else "assets/audio/tiere"
+			)
+		)
 		var dst_dir := pdir.path_join(target_sub)
 		DirAccess.make_dir_recursive_absolute(dst_dir)
 		var fn := IdGenerator.slugify(file_path.get_file().get_basename()) + "." + file_path.get_extension().to_lower()
 		DirAccess.copy_absolute(file_path, dst_dir.path_join(fn))
 		rel = target_sub.path_join(fn)
-	if _audio_target == "music":
-		music_path_edit.text = rel
-		_apply_music_change()
-	else:
-		step_audio_edit.text = rel
-		_apply_step_changes()
-	info_label.text = "Audio übernommen: %s" % rel
+
+	match _audio_browse_target:
+		"voice":
+			voice_edit.text = rel
+		"music":
+			track_music_edit.text = rel
+			if track_music_action.selected == 0:
+				_select_option_by_meta(track_music_action, "start_loop")
+		"ambient":
+			track_ambient_edit.text = rel
+			if track_ambient_action.selected == 0:
+				_select_option_by_meta(track_ambient_action, "start_loop")
+		"nature":
+			track_nature_edit.text = rel
+			if track_nature_action.selected == 0:
+				_select_option_by_meta(track_nature_action, "start_loop")
+	_apply_changes()
+	info_label.text = "Audiodatei übernommen: %s" % rel.get_file()
+
+
+# ------------------------------------------------------------------------------
+# Testen: Gesamt (oben) & Ab gewähltem Schritt (unter der Liste!)
+# ------------------------------------------------------------------------------
+func _on_test_full_sequence() -> void:
+	var seq := _get_active_sequence()
+	if seq.is_empty():
+		return
+	test_sequence_requested.emit(seq.duplicate(true), 0, 0)
+
+
+func _on_test_from_selected() -> void:
+	var seq := _get_active_sequence()
+	if seq.is_empty():
+		return
+	var start_m := maxi(0, _selected_main_idx)
+	var start_s := maxi(0, _selected_sub_idx)
+	test_sequence_requested.emit(seq.duplicate(true), start_m, start_s)

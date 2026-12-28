@@ -1,11 +1,73 @@
 class_name StorySequenceDocument
 extends RefCounted
 
-## Einheitliches, kinderleichtes Schritt-Datenmodell für:
+## Einheitliches, kinderleichtes Baukasten-Datenmodell (v2.0.5) für:
 ## - Prolog (<projekt>/chapters/kapitel_XX/prolog.json)
 ## - Epilog (<projekt>/chapters/kapitel_XX/epilog.json)
 ## - Einzeln gespeicherte Zwischensequenzen (<projekt>/cutscenes/<name>.json)
-## Jede einzelne Zeile unterstützt eine eigene Schriftart, Größe, Farbe, Umrandung & Weiter-Art.
+##
+## Aufbau:
+## - Hauptschritte (main_steps): Ein 1024x768-Szenenbild (BMP/PNG) inkl. optionaler
+##   Black.bmp-Ausblendung, Figuren-Startpunkten (ohne Walkmap!) und 3 Hintergrund-Audiospuren.
+## - Unterschritte (substeps): Beliebig viele Ereignisse auf demselben Szenenbild –
+##   frei platzierbare Texte, Figuren-Blickwechsel („Stehen & blicken“) oder Laufbewegungen
+##   („Gehen bis Zielpunkt“), Sprachausgabe (100 % Vordergrund) & 3 Hintergrund-Audiospuren.
+## - 100 % abwärtskompatibel zu bestehenden Sequenzen mit flachem „steps“-Array!
+
+const AUDIO_TRACK_IDS := ["music", "ambient", "nature"]
+
+const AUDIO_TRACK_META := {
+	"music": {"label": "Spur 1 – Musik", "default_volume_pct": 65},
+	"ambient": {"label": "Spur 2 – Umgebung (z. B. Wind/Meer)", "default_volume_pct": 45},
+	"nature": {"label": "Spur 3 – Tier / Natur (z. B. Vögel)", "default_volume_pct": 45},
+}
+
+const AUDIO_ACTIONS := [
+	{"id": "keep", "label": "Unverändert weiterlaufen lassen"},
+	{"id": "start_loop", "label": "Neue Datei starten (Endlosschleife)"},
+	{"id": "start_once", "label": "Neue Datei starten (1x abspielen)"},
+	{"id": "stop", "label": "Spur stoppen"},
+]
+
+const ACTOR_ACTIONS := [
+	{"id": "none", "label": "(Keine Figuren-Aktion)"},
+	{"id": "stand_look", "label": "Stehen & blicken"},
+	{"id": "walk_to", "label": "Gehen bis Zielpunkt"},
+]
+
+
+static func percent_to_db(pct: float) -> float:
+	var clamped := clampf(pct, 0.0, 150.0)
+	if clamped <= 0.05:
+		return -80.0
+	return linear_to_db(clamped / 100.0)
+
+
+static func create_default_audio_tracks() -> Dictionary:
+	return {
+		"music": {"action": "keep", "file": "", "loop": true, "volume_pct": 65},
+		"ambient": {"action": "keep", "file": "", "loop": true, "volume_pct": 45},
+		"nature": {"action": "keep", "file": "", "loop": true, "volume_pct": 45},
+	}
+
+
+static func ensure_audio_tracks(dict_owner: Dictionary) -> Dictionary:
+	if not dict_owner.has("audio_tracks") or typeof(dict_owner["audio_tracks"]) != TYPE_DICTIONARY:
+		dict_owner["audio_tracks"] = create_default_audio_tracks()
+	var tracks: Dictionary = dict_owner["audio_tracks"]
+	for tid in AUDIO_TRACK_IDS:
+		var def_vol: int = int(AUDIO_TRACK_META[tid]["default_volume_pct"])
+		if not tracks.has(tid) or typeof(tracks[tid]) != TYPE_DICTIONARY:
+			tracks[tid] = {"action": "keep", "file": "", "loop": true, "volume_pct": def_vol}
+		var td: Dictionary = tracks[tid]
+		var act := str(td.get("action", "keep"))
+		if not (act in ["keep", "start_loop", "start_once", "stop"]):
+			act = "keep"
+		td["action"] = act
+		td["file"] = str(td.get("file", ""))
+		td["loop"] = (act == "start_loop") if act in ["start_loop", "start_once"] else bool(td.get("loop", true))
+		td["volume_pct"] = clampi(int(td.get("volume_pct", def_vol)), 0, 150)
+	return tracks
 
 
 static func create_empty_sequence(seq_kind: String, title: String = "Neue Sequenz") -> Dictionary:
@@ -19,15 +81,58 @@ static func create_empty_sequence(seq_kind: String, title: String = "Neue Sequen
 		"kind": seq_kind, # "prolog", "epilog", "cutscene"
 		"name": clean,
 		"music_file": "",
+		"main_steps": [],
 		"steps": [],
 	}
 
 
+static func create_default_main_step(title: String = "Szene 1", image_path: String = "") -> Dictionary:
+	return {
+		"id": IdGenerator.generate("mstep", "szene"),
+		"title": title,
+		"image": image_path,
+		"fade_with_black_bmp": false,
+		"change_room_id": "",
+		"audio_tracks": create_default_audio_tracks(),
+		"scene_characters": [], # [{character_id, name, start_pos: [x,y], start_facing}]
+		"substeps": [create_default_substep("Hier steht dein Text …")],
+	}
+
+
+static func create_default_substep(text: String = "Hier steht dein Text …") -> Dictionary:
+	return {
+		"id": IdGenerator.generate("sstep", "ereignis"),
+		"speaker_character_id": "",
+		"text": text,
+		"text_pos": [512.0, 645.0],
+		"text_width": 680.0,
+		"show_text_bar": true,
+		"font_id": FontManager.DEFAULT_DIALOG_FONT_ID,
+		"font_size": 22,
+		"text_color": "#FFFFFF",
+		"outline_color": "#000000",
+		"outline_size": 3,
+		"actor_character_id": "",
+		"actor_action": "none", # "none", "stand_look", "walk_to"
+		"actor_facing": "front",
+		"actor_target_pos": [640.0, 580.0],
+		"actor_walk_speed": 180.0,
+		"voice_file": "",
+		"voice_volume_pct": 100,
+		"audio_tracks": create_default_audio_tracks(),
+		"advance_mode": "click", # "click", "timer", "both"
+		"duration_sec": 4.0,
+	}
+
+
 static func create_default_step(text: String = "Hier steht dein Text …") -> Dictionary:
+	## Legacy-kompatibler flacher Schritt-Konstruktor (für ältere Aufrufer & Tests).
 	return {
 		"id": IdGenerator.generate("step", "zeile"),
-		"image": "", # 1024x768 Bild (für Prolog/Epilog oder optional bei Sequenz)
+		"image": "",
 		"text": text,
+		"text_pos": [512.0, 645.0],
+		"text_width": 680.0,
 		"show_text_bar": true,
 		"font_id": FontManager.DEFAULT_DIALOG_FONT_ID,
 		"font_size": 22,
@@ -37,10 +142,171 @@ static func create_default_step(text: String = "Hier steht dein Text …") -> Di
 		"audio_file": "",
 		"music_file": "",
 		"change_room_id": "",
-		"advance_mode": "click", # "click", "timer", "both"
+		"advance_mode": "click",
 		"duration_sec": 4.0,
-		"participants": [], # [{character_id, name, position: [x,y], facing}]
+		"participants": [],
 	}
+
+
+static func ensure_substep_defaults(sub: Dictionary) -> Dictionary:
+	if not sub.has("id") or str(sub["id"]).is_empty():
+		sub["id"] = IdGenerator.generate("sstep", "ereignis")
+	if not sub.has("speaker_character_id"):
+		sub["speaker_character_id"] = ""
+	if not sub.has("text"):
+		sub["text"] = ""
+	if not sub.has("text_pos") or typeof(sub["text_pos"]) != TYPE_ARRAY or (sub["text_pos"] as Array).size() < 2:
+		sub["text_pos"] = [512.0, 645.0]
+	if not sub.has("text_width"):
+		sub["text_width"] = 680.0
+	if not sub.has("show_text_bar"):
+		sub["show_text_bar"] = true
+	if not sub.has("font_id") or str(sub["font_id"]).is_empty():
+		sub["font_id"] = FontManager.DEFAULT_DIALOG_FONT_ID
+	if not sub.has("font_size"):
+		sub["font_size"] = 22
+	if not sub.has("text_color"):
+		sub["text_color"] = "#FFFFFF"
+	if not sub.has("outline_color"):
+		sub["outline_color"] = "#000000"
+	if not sub.has("outline_size"):
+		sub["outline_size"] = 3
+	if not sub.has("actor_character_id"):
+		sub["actor_character_id"] = ""
+	if not sub.has("actor_action") or not (str(sub["actor_action"]) in ["none", "stand_look", "walk_to"]):
+		sub["actor_action"] = "none"
+	if not sub.has("actor_facing") or not (str(sub["actor_facing"]) in ["front", "back", "left", "right"]):
+		sub["actor_facing"] = "front"
+	if not sub.has("actor_target_pos") or typeof(sub["actor_target_pos"]) != TYPE_ARRAY or (sub["actor_target_pos"] as Array).size() < 2:
+		sub["actor_target_pos"] = [640.0, 580.0]
+	if not sub.has("actor_walk_speed"):
+		sub["actor_walk_speed"] = 180.0
+	if not sub.has("voice_file"):
+		sub["voice_file"] = str(sub.get("audio_file", ""))
+	if not sub.has("voice_volume_pct"):
+		sub["voice_volume_pct"] = 100
+	if not sub.has("advance_mode"):
+		sub["advance_mode"] = "click"
+	if not sub.has("duration_sec"):
+		sub["duration_sec"] = 4.0
+	ensure_audio_tracks(sub)
+	return sub
+
+
+static func ensure_main_step_defaults(ms: Dictionary, index_fallback: int = 0) -> Dictionary:
+	if not ms.has("id") or str(ms["id"]).is_empty():
+		ms["id"] = IdGenerator.generate("mstep", "szene")
+	if not ms.has("title") or str(ms["title"]).strip_edges().is_empty():
+		ms["title"] = "Szene %d" % (index_fallback + 1)
+	if not ms.has("image"):
+		ms["image"] = ""
+	if not ms.has("fade_with_black_bmp"):
+		ms["fade_with_black_bmp"] = false
+	if not ms.has("change_room_id"):
+		ms["change_room_id"] = ""
+	ensure_audio_tracks(ms)
+	if not ms.has("scene_characters") or typeof(ms["scene_characters"]) != TYPE_ARRAY:
+		ms["scene_characters"] = []
+	if not ms.has("substeps") or typeof(ms["substeps"]) != TYPE_ARRAY:
+		ms["substeps"] = []
+	for s in ms["substeps"]:
+		if typeof(s) == TYPE_DICTIONARY:
+			ensure_substep_defaults(s)
+	return ms
+
+
+static func ensure_v205_structure(seq: Dictionary) -> Array:
+	## Garantiert die v2.0.5-Struktur (main_steps -> substeps) und migriert ältere flache „steps“ automatisch!
+	if seq.is_empty():
+		return []
+	if not seq.has("main_steps") or typeof(seq["main_steps"]) != TYPE_ARRAY:
+		seq["main_steps"] = []
+	var main_steps: Array = seq["main_steps"]
+	var legacy_steps: Array = seq.get("steps", []) if typeof(seq.get("steps", [])) == TYPE_ARRAY else []
+
+	if main_steps.is_empty() and not legacy_steps.is_empty():
+		# Einmalige verlustfreie Übernahme alter flacher Schritte in Hauptschritte
+		var seq_music := str(seq.get("music_file", "")).strip_edges()
+		for i in range(legacy_steps.size()):
+			var ls: Variant = legacy_steps[i]
+			if typeof(ls) != TYPE_DICTIONARY:
+				continue
+			var d: Dictionary = ls
+			var ms := create_default_main_step("Szene %d" % (i + 1), str(d.get("image", "")))
+			ms["change_room_id"] = str(d.get("change_room_id", ""))
+			var step_music := str(d.get("music_file", "")).strip_edges()
+			if i == 0 and not seq_music.is_empty() and step_music.is_empty():
+				step_music = seq_music
+			if not step_music.is_empty():
+				ms["audio_tracks"]["music"] = {
+					"action": "start_loop",
+					"file": step_music,
+					"loop": true,
+					"volume_pct": 65,
+				}
+			var parts: Array = d.get("participants", [])
+			for p in parts:
+				if typeof(p) == TYPE_DICTIONARY:
+					var pa: Array = p.get("position", [512.0, 580.0])
+					ms["scene_characters"].append({
+						"character_id": str(p.get("character_id", "")),
+						"name": str(p.get("name", "Figur")),
+						"start_pos": [float(pa[0]), float(pa[1])] if pa.size() >= 2 else [512.0, 580.0],
+						"start_facing": str(p.get("facing", "front")),
+					})
+			var sub := create_default_substep(str(d.get("text", "")))
+			sub["show_text_bar"] = bool(d.get("show_text_bar", true))
+			sub["font_id"] = str(d.get("font_id", FontManager.DEFAULT_DIALOG_FONT_ID))
+			sub["font_size"] = int(d.get("font_size", 22))
+			sub["text_color"] = str(d.get("text_color", "#FFFFFF"))
+			sub["outline_color"] = str(d.get("outline_color", "#000000"))
+			sub["outline_size"] = int(d.get("outline_size", 3))
+			if d.has("text_pos") and typeof(d["text_pos"]) == TYPE_ARRAY and (d["text_pos"] as Array).size() >= 2:
+				sub["text_pos"] = d["text_pos"].duplicate()
+			sub["voice_file"] = str(d.get("audio_file", ""))
+			sub["advance_mode"] = str(d.get("advance_mode", "click"))
+			sub["duration_sec"] = float(d.get("duration_sec", 4.0))
+			ms["substeps"] = [sub]
+			main_steps.append(ms)
+
+	for i in range(main_steps.size()):
+		if typeof(main_steps[i]) == TYPE_DICTIONARY:
+			ensure_main_step_defaults(main_steps[i], i)
+	return main_steps
+
+
+static func sync_legacy_steps_mirror(seq: Dictionary) -> void:
+	## Hält das alte „steps“-Feld als Spiegel synchron, damit ältere Prüfungen (z. B. steps.size()) weiter klappen.
+	var main_steps := ensure_v205_structure(seq)
+	var mirror: Array = []
+	for ms in main_steps:
+		if typeof(ms) != TYPE_DICTIONARY:
+			continue
+		var subs: Array = ms.get("substeps", [])
+		if subs.is_empty():
+			var st := create_default_step("")
+			st["image"] = str(ms.get("image", ""))
+			st["change_room_id"] = str(ms.get("change_room_id", ""))
+			mirror.append(st)
+		else:
+			for sub in subs:
+				if typeof(sub) != TYPE_DICTIONARY:
+					continue
+				var st := create_default_step(str(sub.get("text", "")))
+				st["image"] = str(ms.get("image", ""))
+				st["show_text_bar"] = bool(sub.get("show_text_bar", true))
+				st["font_id"] = str(sub.get("font_id", FontManager.DEFAULT_DIALOG_FONT_ID))
+				st["font_size"] = int(sub.get("font_size", 22))
+				st["text_color"] = str(sub.get("text_color", "#FFFFFF"))
+				st["outline_color"] = str(sub.get("outline_color", "#000000"))
+				st["outline_size"] = int(sub.get("outline_size", 3))
+				st["text_pos"] = (sub.get("text_pos", [512.0, 645.0]) as Array).duplicate()
+				st["audio_file"] = str(sub.get("voice_file", ""))
+				st["change_room_id"] = str(ms.get("change_room_id", ""))
+				st["advance_mode"] = str(sub.get("advance_mode", "click"))
+				st["duration_sec"] = float(sub.get("duration_sec", 4.0))
+				mirror.append(st)
+	seq["steps"] = mirror
 
 
 static func ensure_story_data(bundle: Dictionary) -> Dictionary:
@@ -87,7 +353,10 @@ static func create_named_cutscene(bundle: Dictionary, seq_name: String) -> Dicti
 		n += 1
 	var seq := create_empty_sequence("cutscene", clean)
 	seq["id"] = unique
-	seq["steps"].append(create_default_step("Die Figur betritt den Raum …"))
+	var ms := create_default_main_step("Szene 1", "")
+	ms["substeps"] = [create_default_substep("Die Figur betritt den Raum …")]
+	seq["main_steps"].append(ms)
+	sync_legacy_steps_mirror(seq)
 	map[unique] = seq
 	return seq
 
@@ -105,11 +374,123 @@ static func delete_named_cutscene(bundle: Dictionary, seq_id: String) -> bool:
 	return true
 
 
+# ------------------------------------------------------------------------------
+# Hauptschritte & Unterschritte (v2.0.5 API)
+# ------------------------------------------------------------------------------
+static func add_main_step(seq: Dictionary, title: String = "", image_path: String = "") -> Dictionary:
+	var main_steps := ensure_v205_structure(seq)
+	var lbl := title.strip_edges() if not title.strip_edges().is_empty() else "Szene %d" % (main_steps.size() + 1)
+	var ms := create_default_main_step(lbl, image_path)
+	main_steps.append(ms)
+	sync_legacy_steps_mirror(seq)
+	return ms
+
+
+static func move_main_step(seq: Dictionary, idx: int, delta: int) -> bool:
+	var main_steps := ensure_v205_structure(seq)
+	var target := idx + delta
+	if idx < 0 or idx >= main_steps.size() or target < 0 or target >= main_steps.size():
+		return false
+	var item: Variant = main_steps[idx]
+	main_steps.remove_at(idx)
+	main_steps.insert(target, item)
+	sync_legacy_steps_mirror(seq)
+	return true
+
+
+static func remove_main_step(seq: Dictionary, idx: int) -> bool:
+	var main_steps := ensure_v205_structure(seq)
+	if idx < 0 or idx >= main_steps.size():
+		return false
+	main_steps.remove_at(idx)
+	sync_legacy_steps_mirror(seq)
+	return true
+
+
+static func add_substep(seq: Dictionary, main_idx: int, text: String = "Neuer Text …") -> Dictionary:
+	var main_steps := ensure_v205_structure(seq)
+	if main_idx < 0 or main_idx >= main_steps.size():
+		return {}
+	var ms: Dictionary = main_steps[main_idx]
+	var sub := create_default_substep(text)
+	(ms["substeps"] as Array).append(sub)
+	sync_legacy_steps_mirror(seq)
+	return sub
+
+
+static func move_substep(seq: Dictionary, main_idx: int, sub_idx: int, delta: int) -> bool:
+	var main_steps := ensure_v205_structure(seq)
+	if main_idx < 0 or main_idx >= main_steps.size():
+		return false
+	var subs: Array = main_steps[main_idx].get("substeps", [])
+	var target := sub_idx + delta
+	if sub_idx < 0 or sub_idx >= subs.size() or target < 0 or target >= subs.size():
+		return false
+	var item: Variant = subs[sub_idx]
+	subs.remove_at(sub_idx)
+	subs.insert(target, item)
+	sync_legacy_steps_mirror(seq)
+	return true
+
+
+static func remove_substep(seq: Dictionary, main_idx: int, sub_idx: int) -> bool:
+	var main_steps := ensure_v205_structure(seq)
+	if main_idx < 0 or main_idx >= main_steps.size():
+		return false
+	var subs: Array = main_steps[main_idx].get("substeps", [])
+	if sub_idx < 0 or sub_idx >= subs.size():
+		return false
+	subs.remove_at(sub_idx)
+	sync_legacy_steps_mirror(seq)
+	return true
+
+
+static func set_scene_character(main_step: Dictionary, char_id: String, char_name: String, start_pos: Vector2, start_facing: String = "front") -> Dictionary:
+	if char_id.is_empty():
+		return {}
+	if not main_step.has("scene_characters") or typeof(main_step["scene_characters"]) != TYPE_ARRAY:
+		main_step["scene_characters"] = []
+	var chars: Array = main_step["scene_characters"]
+	var clean_pos := [clampf(roundf(start_pos.x), 0.0, 1024.0), clampf(roundf(start_pos.y), 0.0, 768.0)]
+	var clean_fac := start_facing if start_facing in ["front", "back", "left", "right"] else "front"
+	for c in chars:
+		if typeof(c) == TYPE_DICTIONARY and str(c.get("character_id", "")) == char_id:
+			c["name"] = char_name
+			c["start_pos"] = clean_pos
+			c["start_facing"] = clean_fac
+			return c
+	var entry := {
+		"character_id": char_id,
+		"name": char_name,
+		"start_pos": clean_pos,
+		"start_facing": clean_fac,
+	}
+	chars.append(entry)
+	return entry
+
+
+static func remove_scene_character(main_step: Dictionary, char_id: String) -> bool:
+	var chars: Array = main_step.get("scene_characters", [])
+	for i in range(chars.size()):
+		if typeof(chars[i]) == TYPE_DICTIONARY and str(chars[i].get("character_id", "")) == char_id:
+			chars.remove_at(i)
+			return true
+	return false
+
+
+# ------------------------------------------------------------------------------
+# Legacy API (erhält Kompatibilität mit allen bestehenden Tests [40]–[43]!)
+# ------------------------------------------------------------------------------
 static func add_step(seq: Dictionary, text: String = "Neue Textzeile") -> Dictionary:
 	if not seq.has("steps") or typeof(seq["steps"]) != TYPE_ARRAY:
 		seq["steps"] = []
 	var st := create_default_step(text)
 	seq["steps"].append(st)
+	# Falls bereits main_steps aktiv sind, ebenfalls als neuen Hauptschritt anhängen
+	if seq.has("main_steps") and typeof(seq["main_steps"]) == TYPE_ARRAY and not (seq["main_steps"] as Array).is_empty():
+		var ms := create_default_main_step("Szene %d" % ((seq["main_steps"] as Array).size() + 1), "")
+		ms["substeps"] = [create_default_substep(text)]
+		(seq["main_steps"] as Array).append(ms)
 	return st
 
 
@@ -130,3 +511,203 @@ static func remove_step(seq: Dictionary, idx: int) -> bool:
 		return false
 	steps.remove_at(idx)
 	return true
+
+
+# ------------------------------------------------------------------------------
+# Abspiel-Aufbereitung & Zustands-Berechnung für „Ab gewähltem Schritt testen“
+# ------------------------------------------------------------------------------
+static func flatten_playback_steps(seq: Dictionary) -> Array[Dictionary]:
+	## Wandelt alle Haupt- und Unterschritte in eine flache Abspielliste um.
+	var copy: Dictionary = seq.duplicate(true)
+	var main_steps := ensure_v205_structure(copy)
+	var out: Array[Dictionary] = []
+
+	for mi in range(main_steps.size()):
+		var ms: Dictionary = main_steps[mi]
+		var subs: Array = ms.get("substeps", [])
+		var fade_black := bool(ms.get("fade_with_black_bmp", false)) and (mi + 1 < main_steps.size())
+		if subs.is_empty():
+			var empty_sub := create_default_substep("")
+			empty_sub["show_text_bar"] = false
+			out.append(_make_flat_entry(ms, empty_sub, mi, 0, true, fade_black))
+		else:
+			for si in range(subs.size()):
+				var sub: Dictionary = subs[si]
+				var is_first := (si == 0)
+				var is_last := (si == subs.size() - 1)
+				out.append(_make_flat_entry(ms, sub, mi, si, is_first, is_last and fade_black))
+	return out
+
+
+static func _make_flat_entry(
+	ms: Dictionary,
+	sub: Dictionary,
+	main_idx: int,
+	sub_idx: int,
+	is_first_in_main: bool,
+	fade_after: bool
+) -> Dictionary:
+	return {
+		"main_idx": main_idx,
+		"sub_idx": sub_idx,
+		"main_title": str(ms.get("title", "Szene %d" % (main_idx + 1))),
+		"image": str(ms.get("image", "")),
+		"change_room_id": str(ms.get("change_room_id", "")) if is_first_in_main else "",
+		"scene_characters": (ms.get("scene_characters", []) as Array).duplicate(true),
+		"is_first_in_main": is_first_in_main,
+		"fade_after_this_step": fade_after,
+		"main_audio_tracks": (ms.get("audio_tracks", create_default_audio_tracks()) as Dictionary).duplicate(true),
+		"sub_audio_tracks": (sub.get("audio_tracks", create_default_audio_tracks()) as Dictionary).duplicate(true),
+		"speaker_character_id": str(sub.get("speaker_character_id", "")),
+		"text": str(sub.get("text", "")),
+		"text_pos": (sub.get("text_pos", [512.0, 645.0]) as Array).duplicate(),
+		"text_width": float(sub.get("text_width", 680.0)),
+		"show_text_bar": bool(sub.get("show_text_bar", true)),
+		"font_id": str(sub.get("font_id", FontManager.DEFAULT_DIALOG_FONT_ID)),
+		"font_size": int(sub.get("font_size", 22)),
+		"text_color": str(sub.get("text_color", "#FFFFFF")),
+		"outline_color": str(sub.get("outline_color", "#000000")),
+		"outline_size": int(sub.get("outline_size", 3)),
+		"actor_character_id": str(sub.get("actor_character_id", "")),
+		"actor_action": str(sub.get("actor_action", "none")),
+		"actor_facing": str(sub.get("actor_facing", "front")),
+		"actor_target_pos": (sub.get("actor_target_pos", [640.0, 580.0]) as Array).duplicate(),
+		"actor_walk_speed": maxf(20.0, float(sub.get("actor_walk_speed", 180.0))),
+		"voice_file": str(sub.get("voice_file", "")),
+		"voice_volume_pct": clampi(int(sub.get("voice_volume_pct", 100)), 0, 150),
+		"advance_mode": str(sub.get("advance_mode", "click")),
+		"duration_sec": maxf(0.2, float(sub.get("duration_sec", 4.0))),
+	}
+
+
+static func find_flat_index(flat_steps: Array[Dictionary], main_idx: int, sub_idx: int = 0) -> int:
+	if flat_steps.is_empty():
+		return -1
+	var target_sub := maxi(0, sub_idx)
+	for i in range(flat_steps.size()):
+		var f := flat_steps[i]
+		if int(f["main_idx"]) == main_idx and int(f["sub_idx"]) == target_sub:
+			return i
+	# Fallback: erster Eintrag des Hauptschritts
+	for i in range(flat_steps.size()):
+		if int(flat_steps[i]["main_idx"]) == main_idx:
+			return i
+	return 0
+
+
+static func apply_audio_tracks_to_state(state_tracks: Dictionary, delta_tracks: Dictionary) -> void:
+	for tid in AUDIO_TRACK_IDS:
+		if not delta_tracks.has(tid) or typeof(delta_tracks[tid]) != TYPE_DICTIONARY:
+			continue
+		var cmd: Dictionary = delta_tracks[tid]
+		var act := str(cmd.get("action", "keep"))
+		var def_vol: int = int(AUDIO_TRACK_META[tid]["default_volume_pct"])
+		if not state_tracks.has(tid):
+			state_tracks[tid] = {"playing": false, "file": "", "loop": true, "volume_pct": def_vol}
+		if act == "stop":
+			state_tracks[tid]["playing"] = false
+			state_tracks[tid]["file"] = ""
+		elif act == "start_loop" or act == "start_once":
+			var fpath := str(cmd.get("file", "")).strip_edges()
+			if not fpath.is_empty():
+				state_tracks[tid]["playing"] = true
+				state_tracks[tid]["file"] = fpath
+				state_tracks[tid]["loop"] = (act == "start_loop")
+				state_tracks[tid]["volume_pct"] = clampi(int(cmd.get("volume_pct", def_vol)), 0, 150)
+
+
+static func compute_facing_from_delta(delta: Vector2, fallback: String = "front") -> String:
+	if delta.length_squared() < 1.0:
+		return fallback
+	if absf(delta.x) >= absf(delta.y):
+		return "right" if delta.x >= 0.0 else "left"
+	return "front" if delta.y >= 0.0 else "back"
+
+
+static func compute_state_before_flat_index(seq: Dictionary, flat_steps: Array[Dictionary], target_flat_idx: int) -> Dictionary:
+	## Berechnet deterministisch:
+	## 1. Alle 3 aktiven Hintergrund-Audiospuren (Musik, Umgebung, Tier/Natur) bis vor target_flat_idx
+	## 2. Exakte Figuren-Positionen & Blickrichtungen im Ziel-Hauptschritt aus allen vorherigen Unterschritten!
+	var audio_state := {
+		"music": {"playing": false, "file": "", "loop": true, "volume_pct": 65},
+		"ambient": {"playing": false, "file": "", "loop": true, "volume_pct": 45},
+		"nature": {"playing": false, "file": "", "loop": true, "volume_pct": 45},
+	}
+	var legacy_music := str(seq.get("music_file", "")).strip_edges()
+	if not legacy_music.is_empty():
+		audio_state["music"] = {"playing": true, "file": legacy_music, "loop": true, "volume_pct": 65}
+
+	if flat_steps.is_empty() or target_flat_idx < 0:
+		return {"audio_tracks": audio_state, "characters": {}}
+
+	var clamped_idx := clampi(target_flat_idx, 0, flat_steps.size() - 1)
+	var target_main_idx := int(flat_steps[clamped_idx]["main_idx"])
+
+	# 1. Audio-Spuren über alle Schritte VOR target_flat_idx nachvollziehen
+	for i in range(clamped_idx):
+		var fs := flat_steps[i]
+		if bool(fs.get("is_first_in_main", false)):
+			apply_audio_tracks_to_state(audio_state, fs.get("main_audio_tracks", {}))
+		apply_audio_tracks_to_state(audio_state, fs.get("sub_audio_tracks", {}))
+
+	# 2. Figuren-Startpunkte des Ziel-Hauptschritts laden & alle vorherigen Unterschritte DIESES Hauptschritts simulieren
+	var char_map: Dictionary = {}
+	var target_entry := flat_steps[clamped_idx]
+	for sc in target_entry.get("scene_characters", []):
+		if typeof(sc) != TYPE_DICTIONARY:
+			continue
+		var cid := str(sc.get("character_id", ""))
+		if cid.is_empty():
+			continue
+		var sp: Array = sc.get("start_pos", [512.0, 580.0])
+		char_map[cid] = {
+			"character_id": cid,
+			"name": str(sc.get("name", "Figur")),
+			"pos": Vector2(float(sp[0]), float(sp[1])) if sp.size() >= 2 else Vector2(512.0, 580.0),
+			"facing": str(sc.get("start_facing", "front")),
+			"is_walking": false,
+		}
+
+	for i in range(clamped_idx):
+		var fs := flat_steps[i]
+		if int(fs["main_idx"]) != target_main_idx:
+			continue
+		var aid := str(fs.get("actor_character_id", ""))
+		if aid.is_empty() or not char_map.has(aid):
+			continue
+		var act := str(fs.get("actor_action", "none"))
+		if act == "stand_look":
+			char_map[aid]["facing"] = str(fs.get("actor_facing", "front"))
+		elif act == "walk_to":
+			var tp: Array = fs.get("actor_target_pos", [640.0, 580.0])
+			var target_v := Vector2(float(tp[0]), float(tp[1])) if tp.size() >= 2 else Vector2(640.0, 580.0)
+			var old_v: Vector2 = char_map[aid]["pos"]
+			char_map[aid]["facing"] = compute_facing_from_delta(target_v - old_v, str(char_map[aid]["facing"]))
+			char_map[aid]["pos"] = target_v
+
+	return {
+		"audio_tracks": audio_state,
+		"characters": char_map,
+	}
+
+
+static func resolve_black_bmp_path(bundle: Dictionary) -> String:
+	## Sucht Black.bmp (groß/klein) im Projektordner oder assets/backgrounds; leer = schwarze 1024x768-Fallback-Fläche.
+	var candidates := [
+		"Black.bmp",
+		"black.bmp",
+		"assets/backgrounds/Black.bmp",
+		"assets/backgrounds/black.bmp",
+		"assets/Black.bmp",
+		"assets/black.bmp",
+		"assets/ui/Black.bmp",
+		"assets/ui/black.bmp",
+	]
+	var pdir := str(bundle.get("project_dir", "")).strip_edges()
+	var pak_reader: Variant = bundle.get("_pak_reader", null)
+	for rel in candidates:
+		if not pdir.is_empty() and FileAccess.file_exists(pdir.path_join(rel)):
+			return rel
+		if pak_reader != null and pak_reader.has_file(rel):
+			return rel
+	return ""

@@ -15,7 +15,7 @@ static func run(assert_cb: Callable, tmp_base: String, lock_mgr: Node, tree_root
 	print("\n[40] v2.0 Relaise 001 – Ein-Fenster-Baukasten, Grafik-Editor (36 Farben), GIF/BMP, 11 Ausgänge, A/B-Zustände & Lösch-Schutz")
 
 	# 1. Fenstertitel, Stretch & normalisierte Skalierung ohne Doppel-Vergrößerung (FullHD, 2K, 4K)
-	assert_cb.call(AppConstants.APP_TITLE == "Point&Click Adventure Schmiede v2.0 Relaise 001", "Exakter Fenstertitel 'Point&Click Adventure Schmiede v2.0 Relaise 001'")
+	assert_cb.call(AppConstants.get_app_title() == "Point&Click Adventure Schmiede " + AppConstants.get_version_string(), "Fenstertitel wird dynamisch aus res://version.json gelesen (%s)" % AppConstants.get_app_title())
 	assert_cb.call(MakerSettings.DEFAULT_FONT_SIZE >= 12 and MakerSettings.DEFAULT_FONT_SIZE <= 13, "Kompakte Grundschrift liegt bei 12–13 px (%d px)" % MakerSettings.DEFAULT_FONT_SIZE)
 	var sc_fhd := MakerSettings.compute_auto_content_scale(1.0, 1080)
 	var sc_2k := MakerSettings.compute_auto_content_scale(1.0, 1440)

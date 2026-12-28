@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/editors/story/story_sequence_editor_panel.gd" id="1_story"]
+[ext_resource type="Script" path="res://src/editors/story/story_stage_preview.gd" id="2_preview"]
 
 [node name="StorySequenceEditorPanel" type="Control"]
 layout_mode = 3
@@ -11,358 +12,638 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_story")
 
-[node name="Margin" type="MarginContainer" parent="."]
+[node name="RootVBox" type="VBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = 8.0
+offset_right = -10.0
+offset_bottom = -8.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 12
+theme_override_constants/separation = 8
 
-[node name="RootVBox" type="VBoxContainer" parent="Margin"]
+[node name="TopBar" type="HBoxContainer" parent="RootVBox"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
-[node name="HeaderRow" type="HBoxContainer" parent="Margin/RootVBox"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="TitleLabel" type="Label" parent="Margin/RootVBox/HeaderRow"]
+[node name="TitleLabel" type="Label" parent="RootVBox/TopBar"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 15
 text = "Prolog bearbeiten"
 
-[node name="SeqUndoBtn" type="Button" parent="Margin/RootVBox/HeaderRow"]
+[node name="SeqUndoBtn" type="Button" parent="RootVBox/TopBar"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "↶ Rückgängig"
+text = "Rückgängig"
 
-[node name="SeqRedoBtn" type="Button" parent="Margin/RootVBox/HeaderRow"]
+[node name="SeqRedoBtn" type="Button" parent="RootVBox/TopBar"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "↷ Wiederherstellen"
+text = "Wiederherstellen"
 
-[node name="TestThisSeqBtn" type="Button" parent="Margin/RootVBox/HeaderRow"]
+[node name="TestThisSeqBtn" type="Button" parent="RootVBox/TopBar"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "▶ Diese Zwischensequenz testen"
+text = "▶ Prolog testen"
 
-[node name="CutscenePickerRow" type="HBoxContainer" parent="Margin/RootVBox"]
+[node name="CutscenePickerRow" type="HBoxContainer" parent="RootVBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
-[node name="SeqSelectOption" type="OptionButton" parent="Margin/RootVBox/CutscenePickerRow"]
+[node name="SeqSelectLbl" type="Label" parent="RootVBox/CutscenePickerRow"]
+layout_mode = 2
+text = "Gespeicherte Zwischensequenz:"
+
+[node name="SeqSelectOption" type="OptionButton" parent="RootVBox/CutscenePickerRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="NewSeqNameEdit" type="LineEdit" parent="Margin/RootVBox/CutscenePickerRow"]
+[node name="NewSeqNameEdit" type="LineEdit" parent="RootVBox/CutscenePickerRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(210, 0)
+custom_minimum_size = Vector2(180, 0)
 layout_mode = 2
 placeholder_text = "Name der neuen Sequenz …"
 
-[node name="AddSeqBtn" type="Button" parent="Margin/RootVBox/CutscenePickerRow"]
+[node name="AddSeqBtn" type="Button" parent="RootVBox/CutscenePickerRow"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "+ Neue Sequenz"
+text = "+ Neu"
 
-[node name="DelSeqBtn" type="Button" parent="Margin/RootVBox/CutscenePickerRow"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Sequenz löschen"
-
-[node name="MusicRow" type="HBoxContainer" parent="Margin/RootVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="MusicLbl" type="Label" parent="Margin/RootVBox/MusicRow"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Titelmusik:"
-
-[node name="MusicPathEdit" type="LineEdit" parent="Margin/RootVBox/MusicRow"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-placeholder_text = "Optional: Musikdatei auswählen …"
-
-[node name="BrowseMusicBtn" type="Button" parent="Margin/RootVBox/MusicRow"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Musik wählen …"
-
-[node name="MainSplit" type="HSplitContainer" parent="Margin/RootVBox"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="LeftStepsVBox" type="VBoxContainer" parent="Margin/RootVBox/MainSplit"]
-custom_minimum_size = Vector2(310, 0)
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="StepsHeading" type="Label" parent="Margin/RootVBox/MainSplit/LeftStepsVBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "Schritte (Reihenfolge):"
-
-[node name="StepList" type="ItemList" parent="Margin/RootVBox/MainSplit/LeftStepsVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="StepBtns" type="HFlowContainer" parent="Margin/RootVBox/MainSplit/LeftStepsVBox"]
-layout_mode = 2
-theme_override_constants/h_separation = 6
-theme_override_constants/v_separation = 6
-
-[node name="AddStepBtn" type="Button" parent="Margin/RootVBox/MainSplit/LeftStepsVBox/StepBtns"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "+ Zeile hinzufügen"
-
-[node name="MoveUpBtn" type="Button" parent="Margin/RootVBox/MainSplit/LeftStepsVBox/StepBtns"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "▲ Hoch"
-
-[node name="MoveDownBtn" type="Button" parent="Margin/RootVBox/MainSplit/LeftStepsVBox/StepBtns"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "▼ Runter"
-
-[node name="DelStepBtn" type="Button" parent="Margin/RootVBox/MainSplit/LeftStepsVBox/StepBtns"]
+[node name="DelSeqBtn" type="Button" parent="RootVBox/CutscenePickerRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Löschen"
 
-[node name="RightScroll" type="ScrollContainer" parent="Margin/RootVBox/MainSplit"]
+[node name="BodyHBox" type="HBoxContainer" parent="RootVBox"]
 layout_mode = 2
-size_flags_horizontal = 3
-horizontal_scroll_mode = 0
-
-[node name="DetailCard" type="PanelContainer" parent="Margin/RootVBox/MainSplit/RightScroll"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="DetailVBox" type="VBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard"]
-unique_name_in_owner = true
-layout_mode = 2
+size_flags_vertical = 3
 theme_override_constants/separation = 10
 
-[node name="DetailHeading" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
+[node name="LeftStepsVBox" type="VBoxContainer" parent="RootVBox/BodyHBox"]
+custom_minimum_size = Vector2(265, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 17
-text = "Ausgewählte Zeile bearbeiten"
+theme_override_constants/separation = 6
 
-[node name="ImgRow" type="HBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
+[node name="StepsHeaderLbl" type="Label" parent="RootVBox/BodyHBox/LeftStepsVBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_font_sizes/font_size = 13
+text = "Schritte-Reihenfolge"
 
-[node name="ImgLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/ImgRow"]
+[node name="MainStepBtnRow" type="HBoxContainer" parent="RootVBox/BodyHBox/LeftStepsVBox"]
 layout_mode = 2
-text = "Bild (1024×768):"
+theme_override_constants/separation = 4
 
-[node name="StepImageEdit" type="LineEdit" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/ImgRow"]
+[node name="AddMainStepBtn" type="Button" parent="RootVBox/BodyHBox/LeftStepsVBox/MainStepBtnRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-placeholder_text = "Optionales Hintergrundbild …"
+text = "+ Hauptschritt"
 
-[node name="BrowseImgBtn" type="Button" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/ImgRow"]
+[node name="MainUpBtn" type="Button" parent="RootVBox/BodyHBox/LeftStepsVBox/MainStepBtnRow"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Bild laden …"
+tooltip_text = "Hauptschritt nach oben"
+text = "▲"
 
-[node name="TextLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
-layout_mode = 2
-text = "Text dieser Zeile:"
-
-[node name="StepTextEdit" type="TextEdit" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
+[node name="MainDownBtn" type="Button" parent="RootVBox/BodyHBox/LeftStepsVBox/MainStepBtnRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 86)
 layout_mode = 2
+tooltip_text = "Hauptschritt nach unten"
+text = "▼"
+
+[node name="DelMainBtn" type="Button" parent="RootVBox/BodyHBox/LeftStepsVBox/MainStepBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Hauptschritt löschen"
+text = "✕"
+
+[node name="SubStepBtnRow" type="HBoxContainer" parent="RootVBox/BodyHBox/LeftStepsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="AddSubStepBtn" type="Button" parent="RootVBox/BodyHBox/LeftStepsVBox/SubStepBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "+ Unterschritt"
+
+[node name="SubUpBtn" type="Button" parent="RootVBox/BodyHBox/LeftStepsVBox/SubStepBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Unterschritt nach oben"
+text = "▲"
+
+[node name="SubDownBtn" type="Button" parent="RootVBox/BodyHBox/LeftStepsVBox/SubStepBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Unterschritt nach unten"
+text = "▼"
+
+[node name="DelSubBtn" type="Button" parent="RootVBox/BodyHBox/LeftStepsVBox/SubStepBtnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Unterschritt löschen"
+text = "✕"
+
+[node name="StepList" type="ItemList" parent="RootVBox/BodyHBox/LeftStepsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="TestFromSelectedBtn" type="Button" parent="RootVBox/BodyHBox/LeftStepsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "▶ Ab gewähltem Schritt testen"
+
+[node name="CenterStageVBox" type="VBoxContainer" parent="RootVBox/BodyHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="PreviewToolRow" type="HBoxContainer" parent="RootVBox/BodyHBox/CenterStageVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ToolDragBtn" type="Button" parent="RootVBox/BodyHBox/CenterStageVBox/PreviewToolRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+text = "Text / Figuren ziehen"
+
+[node name="ToolPlaceCharBtn" type="Button" parent="RootVBox/BodyHBox/CenterStageVBox/PreviewToolRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Figur-Startpunkt klicken"
+
+[node name="ToolWalkTargetBtn" type="Button" parent="RootVBox/BodyHBox/CenterStageVBox/PreviewToolRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Geh-Zielpunkt klicken"
+
+[node name="StagePreview" type="Control" parent="RootVBox/BodyHBox/CenterStageVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_preview")
+
+[node name="InfoLabel" type="Label" parent="RootVBox/BodyHBox/CenterStageVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Tipp: Ziehe Texte direkt mit der Maus auf die gewünschte Stelle im 1024×768-Bild."
+autowrap_mode = 3
+
+[node name="RightScroll" type="ScrollContainer" parent="RootVBox/BodyHBox"]
+custom_minimum_size = Vector2(330, 0)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="DetailVBox" type="VBoxContainer" parent="RootVBox/BodyHBox/RightScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 7
+
+[node name="MainSecLbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "1. Hauptschritt (Szenenbild 1024×768)"
+
+[node name="MainTitleEdit" type="LineEdit" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Name der Szene (z. B. Strand)"
+
+[node name="ImgRow" type="HBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="StepImageEdit" type="LineEdit" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/ImgRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "1024×768 BMP oder PNG …"
+
+[node name="BrowseImgBtn" type="Button" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/ImgRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Bild …"
+
+[node name="BlackFadeCheck" type="CheckBox" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Vor nächstem Szenenbild mit Black.bmp ausblenden"
+
+[node name="RoomChangeRow" type="HBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RoomChangeLbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/RoomChangeRow"]
+layout_mode = 2
+text = "Raumwechsel:"
+
+[node name="StepChangeRoomOption" type="OptionButton" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/RoomChangeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SceneCharsLbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+layout_mode = 2
+text = "Figuren in dieser Szene (ohne Walkmap):"
+
+[node name="SceneCharAddRow" type="HBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="SceneCharPicker" type="OptionButton" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SceneCharAddRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SceneCharFacingOption" type="OptionButton" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SceneCharAddRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="AddSceneCharBtn" type="Button" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SceneCharAddRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Setzen"
+
+[node name="SceneCharList" type="ItemList" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 58)
+layout_mode = 2
+
+[node name="RemoveSceneCharBtn" type="Button" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Markierte Figur aus Szene entfernen"
+
+[node name="HSep1" type="HSeparator" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+layout_mode = 2
+
+[node name="SubSecBox" type="VBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="SubSecLbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "2. Unterschritt – Text & Darstellung"
+
+[node name="SpeakerRow" type="HBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox"]
+layout_mode = 2
+
+[node name="SpeakerLbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/SpeakerRow"]
+layout_mode = 2
+text = "Sprecher:"
+
+[node name="SpeakerOption" type="OptionButton" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/SpeakerRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="StepTextEdit" type="TextEdit" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+placeholder_text = "Text für diesen Unterschritt (leer lassen, wenn nur Aktion/Ton) …"
 wrap_mode = 1
 
-[node name="ShowBarCheck" type="CheckBox" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
+[node name="ShowBarCheck" type="CheckBox" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox"]
 unique_name_in_owner = true
 layout_mode = 2
 button_pressed = true
-text = "Dunklen Balken hinter dem Text anzeigen (bessere Lesbarkeit)"
+text = "Dunkler Hintergrundbalken hinter Text"
 
-[node name="FontRow" type="HBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
+[node name="FontRow" type="HBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
-[node name="FontLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/FontRow"]
-layout_mode = 2
-text = "Schriftart:"
-
-[node name="StepFontOption" type="OptionButton" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/FontRow"]
+[node name="StepFontOption" type="OptionButton" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/FontRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="StepFontSizeSpin" type="SpinBox" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/FontRow"]
+[node name="StepFontSizeSpin" type="SpinBox" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/FontRow"]
 unique_name_in_owner = true
 layout_mode = 2
-min_value = 14.0
+min_value = 12.0
 max_value = 54.0
 value = 22.0
-prefix = "Größe: "
-suffix = " px"
+suffix = "px"
 
-[node name="ColorRow" type="HBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
+[node name="ColorRow" type="HBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 4
 
-[node name="TextColLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/ColorRow"]
+[node name="TxtColLbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/ColorRow"]
 layout_mode = 2
-text = "Textfarbe:"
+text = "Text:"
 
-[node name="StepTextColorBtn" type="ColorPickerButton" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/ColorRow"]
+[node name="StepTextColorBtn" type="ColorPickerButton" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/ColorRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(64, 32)
+custom_minimum_size = Vector2(46, 26)
 layout_mode = 2
 color = Color(1, 1, 1, 1)
 
-[node name="OutlineColLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/ColorRow"]
+[node name="OutColLbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/ColorRow"]
 layout_mode = 2
-text = "Umrandung:"
+text = "Rand:"
 
-[node name="StepOutlineColorBtn" type="ColorPickerButton" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/ColorRow"]
+[node name="StepOutlineColorBtn" type="ColorPickerButton" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/ColorRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(64, 32)
+custom_minimum_size = Vector2(46, 26)
 layout_mode = 2
-color = Color(0, 0, 0, 1)
 
-[node name="StepOutlineSizeSpin" type="SpinBox" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/ColorRow"]
+[node name="StepOutlineSizeSpin" type="SpinBox" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/ColorRow"]
 unique_name_in_owner = true
 layout_mode = 2
-max_value = 10.0
+max_value = 12.0
 value = 3.0
-prefix = "Stärke: "
-suffix = " px"
+prefix = "R"
 
-[node name="AdvanceRow" type="HBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
+[node name="TextPosRow" type="HBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
-[node name="AdvLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/AdvanceRow"]
+[node name="TextPosLbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/TextPosRow"]
 layout_mode = 2
-text = "Weiter:"
+text = "Text-Pos:"
 
-[node name="AdvanceModeOption" type="OptionButton" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/AdvanceRow"]
+[node name="TextXSpin" type="SpinBox" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/TextPosRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1024.0
+value = 512.0
+prefix = "X"
+
+[node name="TextYSpin" type="SpinBox" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/TextPosRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 768.0
+value = 645.0
+prefix = "Y"
+
+[node name="AdvRow" type="HBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="AdvanceModeOption" type="OptionButton" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/AdvRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="DurationSpin" type="SpinBox" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/AdvanceRow"]
+[node name="DurationSpin" type="SpinBox" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/AdvRow"]
 unique_name_in_owner = true
 layout_mode = 2
 min_value = 0.5
 max_value = 60.0
 step = 0.5
 value = 4.0
-prefix = "Zeit: "
-suffix = " Sek."
+suffix = "s"
 
-[node name="CutsceneExtrasBox" type="VBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox"]
+[node name="HSep2" type="HSeparator" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox"]
+layout_mode = 2
+
+[node name="ActorSecLbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "3. Figuren-Aktion (Stehen/Blicken oder Gehen)"
+
+[node name="ActorCharRow" type="HBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox"]
+layout_mode = 2
+
+[node name="ActorCharLbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/ActorCharRow"]
+layout_mode = 2
+text = "Figur:"
+
+[node name="ActorCharOption" type="OptionButton" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/ActorCharRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ActorActionOption" type="OptionButton" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ActorLookRow" type="HBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_override_constants/separation = 8
 
-[node name="AudioRow" type="HBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox"]
+[node name="ActorLookLbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/ActorLookRow"]
 layout_mode = 2
-theme_override_constants/separation = 8
+text = "Blickrichtung:"
 
-[node name="AudLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/AudioRow"]
-layout_mode = 2
-text = "Audio / Stimme:"
-
-[node name="StepAudioEdit" type="LineEdit" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/AudioRow"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-placeholder_text = "Optional: Sprach- oder Geräuschdatei …"
-
-[node name="BrowseStepAudioBtn" type="Button" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/AudioRow"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Audio wählen …"
-
-[node name="RoomRow" type="HBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="RmLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/RoomRow"]
-layout_mode = 2
-text = "Optionaler Raumwechsel:"
-
-[node name="StepChangeRoomOption" type="OptionButton" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/RoomRow"]
+[node name="ActorFacingOption" type="OptionButton" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/ActorLookRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="PartRow" type="HBoxContainer" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox"]
+[node name="ActorWalkBox" type="VBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox"]
+unique_name_in_owner = true
+visible = false
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
-[node name="PartLbl" type="Label" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/PartRow"]
+[node name="WalkPosRow" type="HBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/ActorWalkBox"]
 layout_mode = 2
-text = "Figur / NPC:"
+theme_override_constants/separation = 4
 
-[node name="StepCharOption" type="OptionButton" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/PartRow"]
+[node name="WalkTargetXSpin" type="SpinBox" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/ActorWalkBox/WalkPosRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-
-[node name="StepCharXSpin" type="SpinBox" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/PartRow"]
-unique_name_in_owner = true
-layout_mode = 2
 max_value = 1024.0
-value = 480.0
-prefix = "X: "
+value = 640.0
+prefix = "Ziel X"
 
-[node name="StepCharYSpin" type="SpinBox" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/PartRow"]
+[node name="WalkTargetYSpin" type="SpinBox" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/ActorWalkBox/WalkPosRow"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 max_value = 768.0
 value = 580.0
-prefix = "Y: "
+prefix = "Ziel Y"
 
-[node name="StepCharFacingOption" type="OptionButton" parent="Margin/RootVBox/MainSplit/RightScroll/DetailCard/DetailVBox/CutsceneExtrasBox/PartRow"]
+[node name="WalkSpeedRow" type="HBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/ActorWalkBox"]
+layout_mode = 2
+
+[node name="WalkSpeedLbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/ActorWalkBox/WalkSpeedRow"]
+layout_mode = 2
+text = "Gehgeschwindigkeit:"
+
+[node name="WalkSpeedSpin" type="SpinBox" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/ActorWalkBox/WalkSpeedRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 40.0
+max_value = 500.0
+step = 10.0
+value = 180.0
+suffix = "px/s"
+
+[node name="VoiceRow" type="HBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="VoiceLbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/VoiceRow"]
+layout_mode = 2
+text = "Sprachausgabe:"
+
+[node name="VoiceEdit" type="LineEdit" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/VoiceRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "MP3 / OGG / WAV …"
+
+[node name="BrowseVoiceBtn" type="Button" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/VoiceRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "…"
+
+[node name="VoiceVolRow" type="HBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox"]
+layout_mode = 2
+
+[node name="VoiceVolLbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/VoiceVolRow"]
+layout_mode = 2
+text = "Sprach-Lautstärke:"
+
+[node name="VoiceVolSpin" type="SpinBox" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/SubSecBox/VoiceVolRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 150.0
+value = 100.0
+suffix = "%"
+
+[node name="HSep3" type="HSeparator" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+layout_mode = 2
+
+[node name="AudioSecLbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "4. Hintergrund-Audio (3 Spuren)"
+
+[node name="Track1Lbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+layout_mode = 2
+text = "Spur 1 – Musik (Standard 65 %):"
+
+[node name="TrackMusicAction" type="OptionButton" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="InfoLabel" type="Label" parent="Margin/RootVBox"]
+[node name="TrackMusicRow" type="HBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TrackMusicEdit" type="LineEdit" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/TrackMusicRow"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Jede Zeile hat ihre eigene Schrift, Größe, Farbe und Umrandung."
-autowrap_mode = 3
+size_flags_horizontal = 3
+placeholder_text = "Musik (MP3/OGG/WAV)"
+
+[node name="BrowseMusicBtn" type="Button" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/TrackMusicRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "…"
+
+[node name="TrackMusicVol" type="SpinBox" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/TrackMusicRow"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 150.0
+value = 65.0
+suffix = "%"
+
+[node name="Track2Lbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+layout_mode = 2
+text = "Spur 2 – Umgebung (Standard 45 %):"
+
+[node name="TrackAmbientAction" type="OptionButton" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="TrackAmbientRow" type="HBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TrackAmbientEdit" type="LineEdit" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/TrackAmbientRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Umgebung (Meer/Wind)"
+
+[node name="BrowseAmbientBtn" type="Button" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/TrackAmbientRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "…"
+
+[node name="TrackAmbientVol" type="SpinBox" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/TrackAmbientRow"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 150.0
+value = 45.0
+suffix = "%"
+
+[node name="Track3Lbl" type="Label" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+layout_mode = 2
+text = "Spur 3 – Tier / Natur (Standard 45 %):"
+
+[node name="TrackNatureAction" type="OptionButton" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="TrackNatureRow" type="HBoxContainer" parent="RootVBox/BodyHBox/RightScroll/DetailVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TrackNatureEdit" type="LineEdit" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/TrackNatureRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Tier / Natur (Möwen/Vögel)"
+
+[node name="BrowseNatureBtn" type="Button" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/TrackNatureRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "…"
+
+[node name="TrackNatureVol" type="SpinBox" parent="RootVBox/BodyHBox/RightScroll/DetailVBox/TrackNatureRow"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 150.0
+value = 45.0
+suffix = "%"
 
 [node name="ImageFileDialog" type="FileDialog" parent="."]
 unique_name_in_owner = true
-title = "Bild für diese Zeile laden (1024×768 BMP/PNG/GIF)"
+title = "1024×768 Szenenbild wählen (BMP / PNG)"
+ok_button_text = "Auswählen"
 file_mode = 0
 access = 2
-filters = PackedStringArray("*.bmp, *.png, *.gif, *.jpg ; Bilddateien")
-use_native_dialog = true
+filters = PackedStringArray("*.bmp, *.png, *.jpg, *.jpeg ; Bilder (BMP, PNG)")
 
 [node name="AudioFileDialog" type="FileDialog" parent="."]
 unique_name_in_owner = true
-title = "Audio / Musik auswählen (WAV, OGG, MP3)"
+title = "Audiodatei wählen (MP3 / OGG / WAV)"
+ok_button_text = "Auswählen"
 file_mode = 0
 access = 2
-filters = PackedStringArray("*.wav, *.ogg, *.mp3 ; Audiodateien")
-use_native_dialog = true
+filters = PackedStringArray("*.mp3, *.ogg, *.wav ; Audio (MP3, OGG, WAV)")

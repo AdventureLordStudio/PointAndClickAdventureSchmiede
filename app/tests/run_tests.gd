@@ -40,6 +40,7 @@ func _run_all() -> void:
 	TestV20Part2PopupsAndPlayer.run(Callable(self, "_assert"), tmp_base, root.get_node("ActionLockManager"), root)
 	TestV203WorkflowPolish.run(Callable(self, "_assert"), tmp_base, root)
 	TestV204FixesAndFeatures.run(Callable(self, "_assert"), tmp_base, root)
+	TestV205StoryEditorAndVersioning.run(Callable(self, "_assert"), tmp_base, root.get_node("ActionLockManager"), root)
 
 	_cleanup_dir(tmp_base)
 

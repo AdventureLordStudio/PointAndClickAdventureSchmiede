@@ -1560,7 +1560,7 @@ func _on_image_import_selected(file_path: String) -> void:
 
 
 func _open_story_popup(seq_kind: String, title_text: String) -> void:
-	var win := open_popup("story_" + seq_kind, title_text, "res://src/editors/story/story_sequence_editor_panel.tscn", Vector2i(1120, 760))
+	var win := open_popup("story_" + seq_kind, title_text, "res://src/editors/story/story_sequence_editor_panel.tscn", Vector2i(1240, 780))
 	if win == null or win.get_child_count() == 0:
 		return
 	var panel := win.get_child(0)
@@ -1586,14 +1586,14 @@ func _run_test_mode(mode_str: String) -> void:
 		panel.launch_quick_test_mode(_active_chapter_id, _active_room_id, mode_str)
 
 
-func _run_single_sequence_test(seq_data: Dictionary) -> void:
-	var title_txt := "Zwischensequenz testen – %s" % str(seq_data.get("name", "Sequenz"))
+func _run_single_sequence_test(seq_data: Dictionary, start_main_idx: int = 0, start_sub_idx: int = 0) -> void:
+	var title_txt := "Sequenz testen – %s" % str(seq_data.get("name", "Sequenz"))
 	var win := open_popup("testing", title_txt, "res://src/editors/testing/test_mode_panel.tscn", Vector2i(1240, 820))
 	if win == null or win.get_child_count() == 0:
 		return
 	var panel := win.get_child(0)
 	if panel.has_method("launch_single_cutscene"):
-		panel.launch_single_cutscene(seq_data, _active_chapter_id, _active_room_id)
+		panel.launch_single_cutscene(seq_data, _active_chapter_id, _active_room_id, start_main_idx, start_sub_idx)
 
 
 func _on_epilog_test_finished() -> void:

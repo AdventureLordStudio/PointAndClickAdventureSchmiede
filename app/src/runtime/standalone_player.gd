@@ -129,7 +129,18 @@ func _ready() -> void:
 	session.phase_changed.connect(_on_phase_changed)
 	session.room_entered.connect(func(_rid: String, _p: Dictionary) -> void: _sync_music_for_current_state())
 	session.dialog_runner.line_started.connect(_on_dialog_line_started)
+	var story_mixer := StoryAudioMixer.new()
+	story_mixer.name = "StoryAudioMixer"
+	add_child(story_mixer)
+	session.story_audio_state_initialized.connect(func(init_tracks: Dictionary) -> void:
+		music_player.stop()
+		story_mixer.apply_initial_track_state(loaded_bundle, init_tracks)
+	)
 	session.story_step_changed.connect(_on_story_step_changed)
+	session.story_sequence_finished.connect(func(_seq: Dictionary) -> void:
+		story_mixer.stop_all()
+		_sync_music_for_current_state()
+	)
 	_set_verb("walk")
 
 
@@ -576,18 +587,9 @@ func _on_dialog_line_started(line_info: Dictionary) -> void:
 func _on_story_step_changed(step: Dictionary) -> void:
 	if loaded_bundle.is_empty():
 		return
-	var af := str(step.get("audio_file", "")).strip_edges()
-	if not af.is_empty():
-		var loaded := GamePackage.load_audio_from_bundle(loaded_bundle, af)
-		if loaded["ok"]:
-			voice_player.stream = loaded["stream"]
-			voice_player.play()
-	var mf := str(step.get("music_file", session.active_story_sequence.get("music_file", ""))).strip_edges()
-	if not mf.is_empty():
-		var mloaded := GamePackage.load_audio_from_bundle(loaded_bundle, mf)
-		if mloaded["ok"] and music_player.stream != mloaded["stream"]:
-			music_player.stream = mloaded["stream"]
-			music_player.play()
+	var sm := get_node_or_null("StoryAudioMixer")
+	if sm != null and sm.has_method("apply_step_audio"):
+		sm.apply_step_audio(loaded_bundle, step)
 
 
 func _advance_dialog_line() -> void:

@@ -1,14 +1,42 @@
 class_name AppConstants
 extends RefCounted
 
-const APP_RELEASE := "Relaise 001"
-const APP_TITLE := "Point&Click Adventure Schmiede v2.0 Relaise 001"
-const APP_SHORT_TITLE := "Adventure Schmiede v2.0 · Relaise 001"
-const APP_VERSION := "2.0.1"
+const APP_NAME_BASE := "Point&Click Adventure Schmiede"
+const VERSION_FILE_PATH := "res://version.json"
+const APP_RELEASE := "v2.0.5"
+const APP_TITLE := "Point&Click Adventure Schmiede v2.0.5"
+const APP_SHORT_TITLE := "Adventure Schmiede v2.0.5"
+const APP_VERSION := "2.0.5"
 const SCHEMA_VERSION := 1
 const PROJECT_FILENAME := "project.pnc.json"
 const DEFAULT_SAVE_SLOTS := 12
 const MAX_SAVE_SLOTS := 99
+
+
+static func load_version_info(path: String = VERSION_FILE_PATH) -> Dictionary:
+	## Liest major/minor/patch zentral aus res://version.json (mit sicherem Fallback).
+	var fallback := {"major": 2, "minor": 0, "patch": 5}
+	if not FileAccess.file_exists(path):
+		return fallback
+	var txt := FileAccess.get_file_as_string(path)
+	var parsed: Variant = JSON.parse_string(txt)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return fallback
+	var d: Dictionary = parsed
+	return {
+		"major": int(d.get("major", 2)),
+		"minor": int(d.get("minor", 0)),
+		"patch": int(d.get("patch", 5)),
+	}
+
+
+static func get_version_string(path: String = VERSION_FILE_PATH) -> String:
+	var v := load_version_info(path)
+	return "v%d.%d.%d" % [int(v["major"]), int(v["minor"]), int(v["patch"])]
+
+
+static func get_app_title(path: String = VERSION_FILE_PATH) -> String:
+	return "%s %s" % [APP_NAME_BASE, get_version_string(path)]
 
 const SUPPORTED_RESOLUTIONS := [
 	{"id": "1024x768", "label": "1024 × 768 (4:3 Klassik – ideal für vorhandene BMPs)", "width": 1024, "height": 768},
