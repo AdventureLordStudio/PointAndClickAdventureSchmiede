@@ -41,6 +41,8 @@ func _run_all() -> void:
 	TestV203WorkflowPolish.run(Callable(self, "_assert"), tmp_base, root)
 	TestV204FixesAndFeatures.run(Callable(self, "_assert"), tmp_base, root)
 	TestV205StoryEditorAndVersioning.run(Callable(self, "_assert"), tmp_base, root.get_node("ActionLockManager"), root)
+	var v206_script: GDScript = load("res://tests/test_v2_0_6.gd")
+	v206_script.run_checks(Callable(self, "_assert"), tmp_base, root.get_node("ActionLockManager"), root)
 
 	_cleanup_dir(tmp_base)
 

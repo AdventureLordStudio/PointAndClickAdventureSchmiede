@@ -555,6 +555,11 @@ func _on_stage_clicked(logical_pos: Vector2, hit_target_id: String, hit_kind: St
 		session.walk_to_exit_and_transition(hit_target_id)
 		_refresh_hud()
 		return
+	if hit_kind == "object_npc":
+		var onpc_item := _selected_inv_item_id if (_active_verb == "use" and not _selected_inv_item_id.is_empty()) else ""
+		if session.trigger_room_object_npc(hit_target_id, onpc_item):
+			_refresh_hud()
+			return
 	var walk_pos := session.get_target_walk_position(hit_target_id, hit_kind, logical_pos)
 	if _active_verb == "walk":
 		if session.has_rule_for_target("walk", hit_target_id):

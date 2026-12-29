@@ -56,9 +56,20 @@ var _selected_anim_id: String = "walk_front"
 var _voice_profiles: Array[Dictionary] = []
 var _updating_ui: bool = false
 
+# v2.0.6: Startraum der Hauptfigur + NPC-Gestaltswechsel (z. B. normal / duester)
+var _hero_start_room_row: VBoxContainer
+var _hero_start_room_option: OptionButton
+var _vstate_box: VBoxContainer
+var _vstate_list: ItemList
+var _vstate_id_edit: LineEdit
+var _vstate_flag_edit: LineEdit
+var _vstate_img_edit: LineEdit
+var _vstate_img_dialog: FileDialog
+
 
 func _ready() -> void:
 	AppTheme.style_primary_button(save_char_btn)
+	_build_v206_character_sections()
 	_populate_static_dropdowns()
 
 	add_char_btn.pressed.connect(_on_add_character)
@@ -110,6 +121,7 @@ func refresh_from_project() -> void:
 		return
 	_refresh_voice_profiles()
 	_refresh_font_dropdown()
+	_refresh_hero_start_room_dropdown()
 	var chars := CharacterDocument.get_characters(ProjectManager.current_bundle)
 	if chars.is_empty():
 		var created := CharacterDocument.create_character_in_bundle(ProjectManager.current_bundle, "Hauptfigur", true, "#FFE066", "voice_female_neutral", "hero")
@@ -248,6 +260,8 @@ func _load_selected_character() -> void:
 	var anims: Dictionary = ch["animations"]
 	if not anims.has(_selected_anim_id):
 		_selected_anim_id = "walk_front"
+
+	_sync_v206_character_sections(ch)
 	_updating_ui = false
 
 	_rebuild_animation_list()
@@ -638,3 +652,148 @@ func _apply_char_props() -> void:
 func _set_feedback(msg: String, is_error: bool = false) -> void:
 	feedback_label.text = msg
 	feedback_label.add_theme_color_override("font_color", AppTheme.COLOR_ERROR if is_error else AppTheme.COLOR_SUCCESS)
+
+
+# ------------------------------------------------------------------------------
+# v2.0.6: Startraum der Hauptfigur & NPC-Gestaltswechsel (z. B. normal / düster)
+# ------------------------------------------------------------------------------
+func _build_v206_character_sections() -> void:
+	var props_parent := char_scale_spin.get_parent()
+	if props_parent == null:
+		return
+	var host_vbox := props_parent.get_parent() if props_parent is HBoxContainer else props_parent
+	if host_vbox == null:
+		return
+
+	_hero_start_room_row = VBoxContainer.new()
+	_hero_start_room_row.add_theme_constant_override("separation", 4)
+	var h_lbl := Label.new()
+	h_lbl.text = "Startraum der Hauptfigur („Ohne Prolog testen“):"
+	h_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hero_start_room_option = OptionButton.new()
+	_hero_start_room_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hero_start_room_option.item_selected.connect(_on_hero_start_room_selected)
+	_hero_start_room_row.add_child(h_lbl)
+	_hero_start_room_row.add_child(_hero_start_room_option)
+	host_vbox.add_child(_hero_start_room_row)
+
+	_vstate_box = VBoxContainer.new()
+	_vstate_box.add_theme_constant_override("separation", 4)
+	_vstate_box.add_child(HSeparator.new())
+	var v_hdr := Label.new()
+	v_hdr.text = "NPC-Gestalten (z. B. normal / düster per Flag):"
+	v_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_vstate_box.add_child(v_hdr)
+
+	_vstate_list = ItemList.new()
+	_vstate_list.custom_minimum_size = Vector2(0, 56)
+	_vstate_box.add_child(_vstate_list)
+
+	var r1 := HBoxContainer.new()
+	_vstate_id_edit = LineEdit.new()
+	_vstate_id_edit.placeholder_text = "Gestalt (z. B. duester)"
+	_vstate_id_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_vstate_flag_edit = LineEdit.new()
+	_vstate_flag_edit.placeholder_text = "Flag (z. B. wache_wuetend)"
+	_vstate_flag_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r1.add_child(_vstate_id_edit)
+	r1.add_child(_vstate_flag_edit)
+	_vstate_box.add_child(r1)
+
+	var r2 := HBoxContainer.new()
+	_vstate_img_edit = LineEdit.new()
+	_vstate_img_edit.placeholder_text = "Bild-Pfad (BMP/PNG/GIF)"
+	_vstate_img_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var pick_b := Button.new()
+	pick_b.text = "Bild…"
+	pick_b.pressed.connect(func() -> void: _vstate_img_dialog.popup_centered(Vector2i(720, 480)))
+	var add_b := Button.new()
+	add_b.text = "+ Speichern"
+	add_b.pressed.connect(_on_save_visual_state)
+	r2.add_child(_vstate_img_edit)
+	r2.add_child(pick_b)
+	r2.add_child(add_b)
+	_vstate_box.add_child(r2)
+	host_vbox.add_child(_vstate_box)
+
+	_vstate_img_dialog = FileDialog.new()
+	_vstate_img_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	_vstate_img_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_vstate_img_dialog.filters = PackedStringArray(["*.png, *.bmp, *.gif ; Bilder"])
+	_vstate_img_dialog.file_selected.connect(_on_visual_state_image_selected)
+	add_child(_vstate_img_dialog)
+
+
+func _refresh_hero_start_room_dropdown() -> void:
+	if _hero_start_room_option == null or not ProjectManager.is_project_open:
+		return
+	_hero_start_room_option.clear()
+	var rooms: Dictionary = ProjectManager.current_bundle.get("rooms", {})
+	var keys := rooms.keys()
+	keys.sort()
+	for rk in keys:
+		var rid := str(rk)
+		_hero_start_room_option.add_item("%s (%s)" % [str(rooms[rid].get("name", rid)), rid])
+		_hero_start_room_option.set_item_metadata(_hero_start_room_option.item_count - 1, rid)
+
+
+func _sync_v206_character_sections(ch: Dictionary) -> void:
+	var is_hero := CharacterDocument.is_main_hero(ch)
+	if _hero_start_room_row != null:
+		_hero_start_room_row.visible = is_hero
+		if is_hero:
+			var cur_sr := CharacterDocument.get_hero_start_room_id(ProjectManager.current_bundle)
+			for i in range(_hero_start_room_option.item_count):
+				if str(_hero_start_room_option.get_item_metadata(i)) == cur_sr:
+					_hero_start_room_option.select(i)
+					break
+	if _vstate_box != null:
+		_vstate_box.visible = not is_hero
+		if not is_hero:
+			_vstate_list.clear()
+			var vstates: Dictionary = ch.get("visual_states", {})
+			var vrules: Array = ch.get("visual_state_rules", [])
+			for vk in vstates.keys():
+				var flag_hint := ""
+				for r in vrules:
+					if typeof(r) == TYPE_DICTIONARY and str(r.get("state_id", "")) == str(vk):
+						flag_hint = " [Flag: %s]" % str(r.get("flag", ""))
+						break
+				var img_hint := str((vstates[vk] as Dictionary).get("image", "")).get_file()
+				_vstate_list.add_item("%s – %s%s" % [str(vk), img_hint if not img_hint.is_empty() else "Standard", flag_hint])
+
+
+func _on_hero_start_room_selected(idx: int) -> void:
+	if _updating_ui or idx < 0 or not ProjectManager.is_project_open:
+		return
+	var rid := str(_hero_start_room_option.get_item_metadata(idx))
+	CharacterDocument.set_hero_start_room_id(ProjectManager.current_bundle, rid)
+	ProjectManager.mark_dirty()
+	_set_feedback("Startraum der Hauptfigur gesetzt: %s" % rid)
+
+
+func _on_visual_state_image_selected(file_path: String) -> void:
+	var pdir := ProjectManager.get_project_dir()
+	var rel := file_path
+	if not pdir.is_empty():
+		var imp := ImageAssetLoader.import_into_project(file_path, pdir, "assets/characters")
+		if bool(imp.get("ok", false)):
+			rel = str(imp["relative_path"])
+	_vstate_img_edit.text = rel
+
+
+func _on_save_visual_state() -> void:
+	var ch := _get_active_character()
+	if ch.is_empty():
+		return
+	var sid := _vstate_id_edit.text.strip_edges().to_lower()
+	if sid.is_empty():
+		sid = "duester"
+	var img_rel := _vstate_img_edit.text.strip_edges()
+	CharacterDocument.set_visual_state(ch, sid, sid.capitalize(), img_rel)
+	var fl := _vstate_flag_edit.text.strip_edges()
+	if not fl.is_empty():
+		CharacterDocument.add_visual_state_rule(ch, fl, true, sid)
+	ProjectManager.mark_dirty()
+	_sync_v206_character_sections(ch)
+	_set_feedback("NPC-Gestalt „%s“ gespeichert." % sid)

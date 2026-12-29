@@ -21,6 +21,7 @@ signal zoom_changed(zoom_factor: float)
 signal navigation_feedback(message: String)
 signal npc_place_requested(stage_pos: Vector2)
 signal item_place_requested(stage_pos: Vector2)
+signal object_npc_place_requested(stage_pos: Vector2)
 signal object_created(obj_id: String)
 
 enum EditMode {
@@ -37,6 +38,7 @@ enum EditMode {
 	DRAW_NPC_BOUNDS,
 	DRAW_OBSTACLE_CIRCLE,
 	PLACE_ITEM,
+	PLACE_OBJECT_NPC,
 }
 
 var room_data: Dictionary = {}
@@ -47,7 +49,7 @@ var active_state_key: String = "A"
 var edit_mode: int = EditMode.SELECT_MOVE
 var active_exit_template_id: String = "tuer"
 var selected_object_id: String = ""
-var selected_kind: String = "" # "", "object", "exit", "npc", "start_point"
+var selected_kind: String = "" # "", "object", "exit", "npc", "object_npc", "start_point"
 var selected_id: String = ""
 var show_hotspots: bool = true
 var show_navigation: bool = true
@@ -63,6 +65,8 @@ var _is_dragging_obj: bool = false
 var _is_dragging_exit: bool = false
 var _is_dragging_exit_walk: bool = false
 var _is_dragging_npc: bool = false
+var _is_dragging_onpc: bool = false
+var _is_dragging_onpc_target: bool = false
 var _is_dragging_start: bool = false
 var _is_scaling_obj: bool = false
 var _resize_corner: String = "br" # "tl", "tr", "bl", "br"
@@ -141,7 +145,7 @@ func set_selection(kind: String, item_id: String) -> void:
 
 func delete_selected_element() -> bool:
 	## Strikter Lösch-Schutz: löscht AUSSCHLIESSLICH das markierte Feld / den markierten Ausgang /
-	## NPC oder den letzten aktiven Wegpunkt – NIEMALS den Raum!
+	## NPC / ObjektNPC oder den letzten aktiven Wegpunkt – NIEMALS den Raum!
 	if not _active_polygon.is_empty():
 		return undo_last_polygon_point()
 	if room_data.is_empty() or selected_kind.is_empty():
@@ -167,6 +171,13 @@ func delete_selected_element() -> bool:
 				set_selection("", "")
 				room_modified.emit()
 				navigation_feedback.emit("Markierten NPC entfernt (Raum bleibt erhalten).")
+				return true
+		"object_npc":
+			about_to_modify.emit()
+			if RoomDocument.remove_object_npc(room_data, selected_id):
+				set_selection("", "")
+				room_modified.emit()
+				navigation_feedback.emit("Markierten ObjektNPC entfernt (Raum bleibt erhalten).")
 				return true
 	return false
 
@@ -489,20 +500,50 @@ func _gui_input(event: InputEvent) -> void:
 			room_modified.emit()
 			queue_redraw()
 		elif _is_dragging_exit and selected_kind == "exit":
-			RoomDocument.move_exit(room_data, selected_id, sp - _drag_offset)
+			var ex_d := RoomDocument.find_exit(room_data, selected_id)
+			var new_ep := sp - _drag_offset
+			RoomDocument.move_exit(room_data, selected_id, new_ep)
+			if not ex_d.is_empty():
+				var er_d: Array = ex_d.get("rect", [new_ep.x, new_ep.y, 80, 80])
+				RoomDocument.set_entry_transform_for_state(ex_d, active_state_key, Vector2(float(er_d[0]), float(er_d[1])), Vector2(float(er_d[2]), float(er_d[3])))
 			room_modified.emit()
 			queue_redraw()
 		elif _is_dragging_npc and selected_kind == "npc":
 			RoomDocument.move_npc(room_data, selected_id, clamped)
+			var npc_d := RoomDocument.find_npc(room_data, selected_id)
+			if not npc_d.is_empty():
+				RoomDocument.set_entry_transform_for_state(npc_d, active_state_key, clamped)
 			room_modified.emit()
 			queue_redraw()
+		elif _is_dragging_onpc_target and selected_kind == "object_npc":
+			var onpc_t := RoomDocument.find_object_npc(room_data, selected_id)
+			if not onpc_t.is_empty():
+				onpc_t["target_pos"] = [roundf(clamped.x), roundf(clamped.y)]
+				if not onpc_t.has("state_transforms") or typeof(onpc_t["state_transforms"]) != TYPE_DICTIONARY:
+					onpc_t["state_transforms"] = {}
+				var sk := RoomDocument.normalize_state_key(active_state_key)
+				if not (onpc_t["state_transforms"] as Dictionary).has(sk):
+					onpc_t["state_transforms"][sk] = {"position": onpc_t.get("start_pos", [360.0, 220.0])}
+				onpc_t["state_transforms"][sk]["target_pos"] = [roundf(clamped.x), roundf(clamped.y)]
+				room_modified.emit()
+				queue_redraw()
+		elif _is_dragging_onpc and selected_kind == "object_npc":
+			var onpc_d := RoomDocument.find_object_npc(room_data, selected_id)
+			if not onpc_d.is_empty():
+				onpc_d["start_pos"] = [roundf(clamped.x), roundf(clamped.y)]
+				RoomDocument.set_entry_transform_for_state(onpc_d, active_state_key, clamped)
+				room_modified.emit()
+				queue_redraw()
 		elif _is_dragging_obj and selected_kind == "object":
 			RoomDocument.move_object(room_data, selected_id, sp - _drag_offset)
 			var o := RoomDocument.find_object(room_data, selected_id)
 			var hr: Array = o.get("hotspot_rect", [])
+			var p := RoomDocument.get_object_position(o)
 			if hr.size() == 4:
-				var p := RoomDocument.get_object_position(o)
 				o["hotspot_rect"] = [p.x, p.y, float(hr[2]), float(hr[3])]
+				RoomDocument.set_entry_transform_for_state(o, active_state_key, p, Vector2(float(hr[2]), float(hr[3])))
+			else:
+				RoomDocument.set_entry_transform_for_state(o, active_state_key, p)
 			room_modified.emit()
 			queue_redraw()
 		elif _is_scaling_obj and selected_kind == "object":
@@ -529,6 +570,7 @@ func _gui_input(event: InputEvent) -> void:
 					selected_id,
 					Vector2(maxf(0.1, new_rect.size.x / _scale_origin_size.x), maxf(0.1, new_rect.size.y / _scale_origin_size.y))
 				)
+			RoomDocument.set_entry_transform_for_state(obj, active_state_key, new_rect.position, new_rect.size)
 			room_modified.emit()
 			queue_redraw()
 		elif _is_drawing_rect:
@@ -567,6 +609,10 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 
 	if edit_mode == EditMode.PLACE_ITEM:
 		item_place_requested.emit(clamped)
+		return
+
+	if edit_mode == EditMode.PLACE_OBJECT_NPC:
+		object_npc_place_requested.emit(clamped)
 		return
 
 	if edit_mode in [EditMode.DRAW_HOTSPOT, EditMode.DRAW_GRAY_FIELD, EditMode.DRAW_EXIT, EditMode.DRAW_OBSTACLE_RECT, EditMode.DRAW_OBSTACLE_CIRCLE, EditMode.DRAW_NPC_BOUNDS]:
@@ -608,7 +654,7 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 		return
 
 	# --- SELECT_MOVE Modus ---
-	# 1. Zuerst Zielpunkt-Pin eines gewählten Ausgangs prüfen
+	# 1. Zuerst Zielpunkt-Pin eines gewählten Ausgangs oder ObjektNPCs prüfen
 	if selected_kind == "exit":
 		var sel_ex := RoomDocument.find_exit(room_data, selected_id)
 		if not sel_ex.is_empty():
@@ -617,6 +663,15 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 				about_to_modify.emit()
 				_is_dragging_exit_walk = true
 				navigation_feedback.emit("Zielpunkt (wo die Figur zuerst hinläuft) wird verschoben.")
+				return
+	elif selected_kind == "object_npc":
+		var sel_onpc := RoomDocument.find_object_npc(room_data, selected_id)
+		if not sel_onpc.is_empty() and str(sel_onpc.get("behavior", "animate_in_place")) == "move_to_target":
+			var otp: Array = sel_onpc.get("target_pos", [620.0, 140.0])
+			if otp.size() >= 2 and screen_pos.distance_to(stage_to_screen(Vector2(float(otp[0]), float(otp[1])))) <= 14.0:
+				about_to_modify.emit()
+				_is_dragging_onpc_target = true
+				navigation_feedback.emit("Zielpunkt des ObjektNPCs (auch in der Luft!) wird verschoben.")
 				return
 
 	# 2. Alle 4 Größen-Anfasser eines gewählten Objekts/Objekt-Felds prüfen
@@ -687,13 +742,29 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 		set_selection("start_point", "player_start")
 		return
 
+	# 4b. ObjektNPCs prüfen (frei im Raum & in der Luft!)
+	var onpcs := RoomDocument.get_object_npcs(room_data)
+	for i in range(onpcs.size() - 1, -1, -1):
+		var onpc: Dictionary = onpcs[i]
+		if not RoomDocument.is_active_in_room_state(onpc, active_state_key):
+			continue
+		var otf := RoomDocument.get_entry_transform_for_state(onpc, active_state_key)
+		var osp: Array = otf.get("position", onpc.get("start_pos", [360.0, 220.0]))
+		var op := Vector2(float(osp[0]), float(osp[1]))
+		if stage_pos.distance_to(op) <= 32.0:
+			about_to_modify.emit()
+			_is_dragging_onpc = true
+			set_selection("object_npc", str(onpc["id"]))
+			return
+
 	# 5. NPC-Figur prüfen
 	var npcs := RoomDocument.get_npcs(room_data)
 	for i in range(npcs.size() - 1, -1, -1):
 		var npc: Dictionary = npcs[i]
 		if not RoomDocument.is_active_in_room_state(npc, active_state_key):
 			continue
-		var np: Array = npc.get("position", [300, 560])
+		var ntf := RoomDocument.get_entry_transform_for_state(npc, active_state_key)
+		var np: Array = ntf.get("position", npc.get("position", [300, 560]))
 		var nrect := Rect2(float(np[0]) - 28.0, float(np[1]) - 90.0, 56.0, 96.0)
 		if nrect.has_point(stage_pos):
 			about_to_modify.emit()
@@ -707,8 +778,10 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 		var ex: Dictionary = exits[i]
 		if not RoomDocument.is_active_in_room_state(ex, active_state_key):
 			continue
-		var er: Array = ex.get("rect", [0, 0, 80, 80])
-		var rect := Rect2(float(er[0]), float(er[1]), float(er[2]), float(er[3]))
+		var etf := RoomDocument.get_entry_transform_for_state(ex, active_state_key)
+		var ep: Array = etf.get("position", [0, 0])
+		var es: Array = etf.get("size", [80, 80])
+		var rect := Rect2(float(ep[0]), float(ep[1]), float(es[0]), float(es[1]))
 		if rect.has_point(stage_pos):
 			about_to_modify.emit()
 			_is_dragging_exit = true
@@ -728,7 +801,7 @@ func _on_left_down(stage_pos: Vector2, screen_pos: Vector2, is_double_click: boo
 		if rect.has_point(stage_pos):
 			about_to_modify.emit()
 			_is_dragging_obj = true
-			_drag_offset = stage_pos - RoomDocument.get_object_position(obj)
+			_drag_offset = stage_pos - rect.position
 			set_selection("object", str(obj["id"]))
 			return
 
@@ -789,16 +862,16 @@ func _on_left_up(stage_pos: Vector2) -> void:
 				about_to_modify.emit()
 				match edit_mode:
 					EditMode.DRAW_GRAY_FIELD, EditMode.DRAW_HOTSPOT:
-						var created := RoomDocument.add_gray_field(room_data, "Objekt-Feld", r, "")
+						var created := RoomDocument.add_gray_field(room_data, "Objekt-Feld", r, active_state_key)
 						set_selection("object", str(created["id"]))
 						room_modified.emit()
 						object_created.emit(str(created["id"]))
-						navigation_feedback.emit("Objekt-Feld angelegt – verschiebbar, an allen 4 Ecken skalierbar & rechts Ebene wählbar.")
+						navigation_feedback.emit("Objekt-Feld für Zustand %s angelegt – rechts Zustände A–H & Ebene wählbar." % active_state_key)
 					EditMode.DRAW_EXIT:
-						var created_ex := RoomDocument.add_exit_from_template(room_data, active_exit_template_id, r, "")
+						var created_ex := RoomDocument.add_exit_from_template(room_data, active_exit_template_id, r, "", active_state_key)
 						set_selection("exit", str(created_ex["id"]))
 						room_modified.emit()
-						navigation_feedback.emit("Ausgang „%s“ angelegt – rechts Zielraum wählen." % str(created_ex["name"]))
+						navigation_feedback.emit("Ausgang „%s“ für Zustand %s angelegt – rechts Zielraum wählen." % [str(created_ex["name"]), active_state_key])
 					EditMode.DRAW_OBSTACLE_RECT:
 						RoomDocument.add_state_obstacle_rect(room_data, active_state_key, r, "Sperr-Insel")
 						rebuild_navigation()
@@ -816,6 +889,8 @@ func _on_left_up(stage_pos: Vector2) -> void:
 	_is_dragging_exit = false
 	_is_dragging_exit_walk = false
 	_is_dragging_npc = false
+	_is_dragging_onpc = false
+	_is_dragging_onpc_target = false
 	_is_dragging_start = false
 	_is_scaling_obj = false
 
@@ -865,6 +940,14 @@ func _get_object_base_size(obj: Dictionary) -> Vector2:
 
 
 func _get_object_stage_rect(obj: Dictionary) -> Rect2:
+	var st_map: Variant = obj.get("state_transforms", {})
+	var sk := RoomDocument.normalize_state_key(active_state_key)
+	if typeof(st_map) == TYPE_DICTIONARY and (st_map as Dictionary).has(sk):
+		var td: Dictionary = (st_map as Dictionary)[sk]
+		var sp: Array = td.get("position", [0, 0])
+		var ss: Array = td.get("size", [120, 90])
+		if sp.size() >= 2 and ss.size() >= 2:
+			return Rect2(Vector2(float(sp[0]), float(sp[1])), Vector2(maxf(24.0, float(ss[0])), maxf(24.0, float(ss[1]))))
 	var pos := RoomDocument.get_object_position(obj)
 	var sc := RoomDocument.get_object_scale(obj)
 	var base := _get_object_base_size(obj)
@@ -911,7 +994,7 @@ func _draw() -> void:
 			Color(0.68, 0.75, 0.86)
 		)
 
-	# Laufbereiche (Grün) & Sperr-Inseln (Rot) für aktiven Raum-Zustand
+	# Laufbereiche (Grün) & Sperr-Inseln (Rot) für aktiven Raum-Zustand A–H
 	if show_navigation:
 		var poly_c := _state_poly_container()
 		_draw_polygon_list(poly_c.get("walkable_polygons", []), Color(0.13, 0.77, 0.37, 0.22), Color("#22C55E"))
@@ -925,7 +1008,7 @@ func _draw() -> void:
 			continue
 		_draw_room_object(obj, font)
 
-	# 11 Ausgangs-Felder + Zielpunkt-Pin zeichnen
+	# Ausgangs-Felder + Zielpunkt-Pin zeichnen
 	for ex in RoomDocument.get_exits(room_data):
 		if typeof(ex) == TYPE_DICTIONARY and RoomDocument.is_active_in_room_state(ex, active_state_key):
 			_draw_exit(ex, font)
@@ -934,6 +1017,11 @@ func _draw() -> void:
 	for npc in RoomDocument.get_npcs(room_data):
 		if typeof(npc) == TYPE_DICTIONARY and RoomDocument.is_active_in_room_state(npc, active_state_key):
 			_draw_npc(npc, font)
+
+	# ObjektNPCs (Tiere & bewegliche Objekte) zeichnen
+	for onpc in RoomDocument.get_object_npcs(room_data):
+		if typeof(onpc) == TYPE_DICTIONARY and RoomDocument.is_active_in_room_state(onpc, active_state_key):
+			_draw_object_npc_editor(onpc, font)
 
 	# Kleiner Startpunkt-Marker der Spielfigur (KEIN festes Heldenbild in der Kulisse!)
 	_draw_player_start_marker(font)
@@ -1004,6 +1092,8 @@ func _draw_room_object(obj: Dictionary, font: Font) -> void:
 		var label_txt := "%s [E%d]" % [str(obj.get("name", "Objekt-Feld")), lvl]
 		if bool(obj.get("blocks_objects_below", false)):
 			label_txt += " [Block]"
+		if bool(obj.get("block_enabled", false)):
+			label_txt += " [⛔]"
 		var ty := screen_rect.position.y + screen_rect.size.y * 0.5 + 5.0
 		draw_string(font, Vector2(screen_rect.position.x + 4.0, ty), label_txt, HORIZONTAL_ALIGNMENT_CENTER, maxf(24.0, screen_rect.size.x - 8.0), 13, Color("#FFFFFF"))
 
@@ -1022,22 +1112,52 @@ func _draw_room_object(obj: Dictionary, font: Font) -> void:
 
 
 func _draw_exit(ex: Dictionary, font: Font) -> void:
-	var er: Array = ex.get("rect", [0, 0, 80, 80])
-	var screen_rect := Rect2(stage_to_screen(Vector2(float(er[0]), float(er[1]))), Vector2(float(er[2]), float(er[3])) * zoom)
+	var etf := RoomDocument.get_entry_transform_for_state(ex, active_state_key)
+	var ep: Array = etf.get("position", [0, 0])
+	var es: Array = etf.get("size", [80, 80])
+	var screen_rect := Rect2(stage_to_screen(Vector2(float(ep[0]), float(ep[1]))), Vector2(float(es[0]), float(es[1])) * zoom)
 	var is_sel := (selected_kind == "exit" and str(ex.get("id", "")) == selected_id)
 	draw_rect(screen_rect, Color(0.96, 0.62, 0.04, 0.30 if is_sel else 0.22), true)
 	draw_rect(screen_rect, Color("#FBBF24") if is_sel else Color("#F59E0B"), false, 2.5 if is_sel else 1.8)
 	var tmpl := RoomDocument.get_exit_template(str(ex.get("template_id", "tuer")))
 	var title := "%s %s" % [str(tmpl.get("icon", "🚪")), str(ex.get("name", "Ausgang"))]
+	if bool(ex.get("block_enabled", false)):
+		title += " [⛔]"
 	var ty := screen_rect.position.y + screen_rect.size.y * 0.5 + 5.0
 	draw_string(font, Vector2(screen_rect.position.x + 4.0, ty), title, HORIZONTAL_ALIGNMENT_CENTER, maxf(30.0, screen_rect.size.x - 8.0), 13, Color("#FEF3C7"))
 
 	# Zielpunkt-Pin (wo die Figur zuerst hinläuft)
-	var wt: Array = ex.get("walk_target", [float(er[0]) + float(er[2]) * 0.5, float(er[1]) + float(er[3])])
+	var wt: Array = ex.get("walk_target", [float(ep[0]) + float(es[0]) * 0.5, float(ep[1]) + float(es[1])])
 	var wt_screen := stage_to_screen(Vector2(float(wt[0]), float(wt[1])))
 	draw_line(screen_rect.get_center(), wt_screen, Color(0.98, 0.75, 0.14, 0.7), 1.5)
 	draw_circle(wt_screen, 7.0 if is_sel else 5.5, Color("#F59E0B"))
 	draw_circle(wt_screen, 3.0, Color("#111827"))
+
+
+func _draw_object_npc_editor(onpc: Dictionary, font: Font) -> void:
+	var is_sel := (selected_kind == "object_npc" and str(onpc.get("id", "")) == selected_id)
+	var otf := RoomDocument.get_entry_transform_for_state(onpc, active_state_key)
+	var sp: Array = otf.get("position", onpc.get("start_pos", [360.0, 220.0]))
+	var spos := stage_to_screen(Vector2(float(sp[0]), float(sp[1])))
+	var frames: Array = onpc.get("frames", [])
+	var tex := _get_texture(str(frames[0])) if not frames.is_empty() else null
+	var sc := clampf(float(onpc.get("scale", 1.0)), 0.1, 4.0)
+	if tex != null:
+		var sw := float(tex.get_width()) * sc * zoom
+		var sh := float(tex.get_height()) * sc * zoom
+		var r := Rect2(spos.x - sw * 0.5, spos.y - sh * 0.5, sw, sh)
+		draw_texture_rect(tex, r, false)
+		draw_rect(r, Color("#FBBF24") if is_sel else Color("#2DD4BF"), false, 2.2 if is_sel else 1.4)
+	else:
+		draw_circle(spos, 16.0, Color("#14B8A6"))
+		draw_arc(spos, 16.0, 0.0, TAU, 24, Color("#FBBF24") if is_sel else Color("#CCFBF1"), 2.2 if is_sel else 1.5)
+	draw_string(font, spos + Vector2(-75.0, -22.0), "🐦 %s" % str(onpc.get("name", "ObjektNPC")), HORIZONTAL_ALIGNMENT_CENTER, 150.0, 12, Color("#5EEAD4"))
+	if str(onpc.get("behavior", "animate_in_place")) == "move_to_target":
+		var tp: Array = onpc.get("target_pos", [620.0, 140.0])
+		var tpos := stage_to_screen(Vector2(float(tp[0]), float(tp[1])))
+		draw_dashed_line(spos, tpos, Color("#FBBF24") if is_sel else Color("#2DD4BF"), 2.2, 6.0)
+		draw_circle(tpos, 8.0 if is_sel else 6.0, Color("#2DD4BF"))
+		draw_circle(tpos, 3.0, Color("#0F172A"))
 
 
 func _draw_npc(npc: Dictionary, font: Font) -> void:
@@ -1058,7 +1178,8 @@ func _draw_npc(npc: Dictionary, font: Font) -> void:
 				draw_circle(sp, 5.5 if is_sel else 4.0, Color("#FBBF24") if is_sel else Color("#2DD4BF"))
 				draw_circle(sp, 2.5, Color("#111827"))
 
-	var np: Array = npc.get("position", [300, 560])
+	var ntf := RoomDocument.get_entry_transform_for_state(npc, active_state_key)
+	var np: Array = ntf.get("position", npc.get("position", [300, 560]))
 	var foot := stage_to_screen(Vector2(float(np[0]), float(np[1])))
 	var cid := str(npc.get("character_id", ""))
 	var pm := get_node_or_null("/root/ProjectManager")
@@ -1085,7 +1206,8 @@ func _draw_npc(npc: Dictionary, font: Font) -> void:
 	draw_circle(foot, 4.5, Color("#111827"))
 	var off_x := float(ch.get("name_offset_x", 0.0)) * zoom if not ch.is_empty() else 0.0
 	var off_y := float(ch.get("name_offset_y", -8.0)) * zoom if not ch.is_empty() else -8.0
-	draw_string(font, Vector2(foot.x - 90.0 + off_x, top_y + off_y), "NPC: %s" % str(npc.get("name", "NPC")), HORIZONTAL_ALIGNMENT_CENTER, 180.0, 12, Color("#E0F2FE"))
+	var nlabel := "NPC: %s%s" % [str(npc.get("name", "NPC")), " [⛔]" if bool(npc.get("block_enabled", false)) else ""]
+	draw_string(font, Vector2(foot.x - 90.0 + off_x, top_y + off_y), nlabel, HORIZONTAL_ALIGNMENT_CENTER, 180.0, 12, Color("#E0F2FE"))
 
 
 func _draw_player_start_marker(font: Font) -> void:

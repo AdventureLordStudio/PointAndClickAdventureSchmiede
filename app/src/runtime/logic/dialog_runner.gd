@@ -89,6 +89,49 @@ func start_dialog(
 	return {"ok": true, "line": first_line}
 
 
+func start_inline_lines(
+	bundle: Dictionary,
+	save_data: Dictionary,
+	speaker_id: String,
+	lines: Array[String],
+	character_positions: Dictionary = {},
+	lock_manager: Node = null,
+	dialog_id_tag: String = "inline_blockade"
+) -> Dictionary:
+	## Startet eine mehrzeilige Direkt-Ansage (z. B. Weg-Blockade) ohne separaten Dialog-Eintrag.
+	if is_active:
+		abort_dialog()
+	var clean_lines: Array[Dictionary] = []
+	for i in range(lines.size()):
+		var txt := str(lines[i]).strip_edges()
+		if txt.is_empty():
+			continue
+		clean_lines.append({
+			"id": "%s_%d" % [dialog_id_tag, i],
+			"speaker_id": speaker_id,
+			"text": txt,
+			"display_mode": "speech_bubble",
+			"duration_sec": 3.0,
+			"animation": "talk",
+			"actions": [],
+		})
+	if clean_lines.is_empty():
+		return {"ok": false, "error": "Keine Textzeilen vorhanden."}
+	_bundle = bundle
+	_save_data = save_data
+	_character_positions = character_positions
+	_lock_manager = lock_manager
+	_collected_actions.clear()
+	_queue = clean_lines
+	active_dialog_id = dialog_id_tag
+	_queue_index = -1
+	is_active = true
+	if _lock_manager != null:
+		_lock_token = _lock_manager.acquire_lock("dialog:" + dialog_id_tag)
+	var first_line := advance_line()
+	return {"ok": true, "line": first_line}
+
+
 func advance_line() -> Dictionary:
 	if not is_active:
 		return {}

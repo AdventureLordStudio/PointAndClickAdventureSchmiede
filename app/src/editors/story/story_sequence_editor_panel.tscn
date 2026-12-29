@@ -161,7 +161,7 @@ size_flags_vertical = 3
 [node name="TestFromSelectedBtn" type="Button" parent="RootVBox/BodyHBox/LeftStepsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "▶ Ab gewähltem Schritt testen"
+text = "▶ Nur gewählten Abschnitt testen"
 
 [node name="CenterStageVBox" type="VBoxContainer" parent="RootVBox/BodyHBox"]
 layout_mode = 2

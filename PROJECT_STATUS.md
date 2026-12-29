@@ -1,41 +1,50 @@
-# Projektstatus – Point&Click Adventure Schmiede v2.0.5
+# Projektstatus – Point&Click Adventure Schmiede v2.0.6
 
-Letzte Aktualisierung: 2026-12-28  
-Aktuelle Ausbaustufe: **v2.0.5 – Automatische Versionsnummer (`res://version.json`), einheitlicher 1024×768-Baukasten für Prolog, Epilog & Zwischensequenzen (Haupt-/Unterschritte, `Black.bmp`-Blende, freie Textpositionen, Walkmap-freie Figuren, 3 unabhängige Hintergrund-Audiospuren + Sprachausgabe & „Ab gewähltem Schritt testen“) – komplett umgesetzt & getestet ✅**  
+Letzte Aktualisierung: 2026-12-29  
+Aktuelle Ausbaustufe: **v2.0.6 – Startraum-Bugfix („Ohne Prolog testen“), ereignisgesteuerte Kulissen-Zustände A–H mit Kopier-/Verknüpfungs-Buttons, globale Ausgangs-Vorlagen (`user://global_exit_templates.json`), neuer Typ „ObjektNPC“ (Kulisse, Prolog, Epilog, Zwischensequenz), NPC-Gestaltswechsel & allgemeine Weg-Blockade mit Flag-Auslöser sowie Einzel-Abschnitt-Test – komplett umgesetzt & getestet ✅**  
 Archivierte Vorgängerversion: **Branch `archiv/v1.5` & Release `v1.5`**  
 Engine: **Godot 4.8 (stable)**  
 Zielplattform: **Windows 10 / 11+ (64-Bit)** *(Windows 7 wird von Godot 4.8 nicht unterstützt)*
 
 ---
 
-## 1. Was ist fertig? (Stand `v2.0.5` ✅)
-- **A. Automatische Versionsnummer in der Titelleiste (`v2.0.5` ✅):**
-  - Zentraler Fenstertitel **`Point&Click Adventure Schmiede v2.0.5`**, automatisch aus [`app/version.json`](app/version.json) (`major=2, minor=0, patch=5`) über `AppConstants.get_app_title()` gelesen.
-  - Verbindliche Projektregel in [`AGENTS.md`](AGENTS.md) plus Hilfsskript [`scripts/bump_version.py`](scripts/bump_version.py), das `patch` bei jedem weiteren Build um `+1` erhöht (`v2.0.6`, `v2.0.7` …) und `version.json`, `project.godot`, `app_constants.gd` sowie den Windows-Release-Workflow synchron hält.
-- **B. Gemeinsamer 1024×768-Baukasten für Prolog, Epilog & Zwischensequenzen (`v2.0.5` ✅):**
-  - **Hauptschritte & Unterschritte:** Hauptschritt = `1024×768`-Szenenbild (BMP/PNG) inkl. **`+ Hauptschritt`**, hoch, runter, löschen sowie Checkbox **„Vor nächstem Szenenbild mit Black.bmp ausblenden“** (nutzt `Black.bmp` aus dem Projekt oder automatisch eine schwarze 1024×768-Fläche). Unterschritte = beliebig viele Ereignisse auf demselben Szenenbild (`+ Unterschritt`, hoch, runter, löschen).
-  - **Freie Textplatzierung auf 1024×768:** Jeder Unterschritt kann per Maus direkt im `1024×768`-Vorschaufenster (`StoryStagePreview`) frei positioniert werden – unabhängig von allen anderen Texten, inkl. eigener Schriftart, Schriftgröße, Textfarbe, Umrandungsfarbe, Umrandungsstärke und optionalem Hintergrundbalken.
-  - **Charaktere & NPCs ohne Walkmap:** Figuren einfach per Klick (`X/Y`) + Start-Blickrichtung in die Szene setzen (keine Walkmap erforderlich). Pro Unterschritt wählbar: **„Stehen & blicken“** (4 Richtungen + optionaler Text) oder **„Gehen bis Zielpunkt“** (Ziel `X/Y` per Klick + Gehgeschwindigkeit + optionaler gesprochener Text während des Gehens).
-  - **3 unabhängige Hintergrund-Audiospuren + Sprachausgabe (MP3/OGG/WAV):** `StoryAudioMixer` mit 3 parallelen Spuren + Lautstärkeregler (`volume_db`, Standard: **Musik 65 %**, **Umgebung 45 %**, **Tier/Natur 45 %**) und den 3 simplen Zuständen (*Unverändert weiterlaufen lassen*, *Neue Datei starten (Endlosschleife / 1x)*, *Spur stoppen*) sowie **Sprachausgabe (100 % Vordergrund)** pro Unterschritt – identisch im Testmodus und im `AdventurePlayer.exe`.
-  - **Testen ab gewähltem Schritt:** Bestehender Button **„▶ Prolog testen“** (sowie Epilog/Zwischensequenz) oben bleibt unverändert; direkt unterhalb von *Schritte-Reihenfolge* sitzt in allen drei Editoren der neue Button **„▶ Ab gewähltem Schritt testen“**, der automatisch die Figuren-Positionen und alle bis dahin aktiven Audio-Spuren (Musik, Umgebung, Tier/Natur) aus den vorherigen Schritten übernimmt.
-- **Alle vorherigen v2.0.1–v2.0.4-Funktionen vollständig erhalten ✅:**
-  - Kompakte 3-Spalten-Hauptansicht, FullHD/2K/4K-Lesbarkeit, Undo/Redo, Batch-Import, 4 Raum-Zustände (`A–D`), Walkmap + Kreis-Sperr-Insel, `Objekt-Feld` & `Gegenstand-Feld` (3–10 Ebenen), Kapitel-Sperre (`🔒`/`🔓`), Figuren-Schutz + Figuren-Bibliothek + 6 Untätigkeiten, 99 Speicherplätze + Vorschaubilder, NPC-Bewegungspolygon, Raum-Dropdown, Grafik-Editor, Inventar-Schablonen, Rätsel-Profile und eigenständiger `AdventurePlayer.exe`.
+## 1. Was ist fertig? (Stand `v2.0.6` ✅)
+- **Versionierung (`v2.0.6` ✅):**
+  - Automatisch über `scripts/bump_version.py` hochgezählt (`app/version.json`: `major=2, minor=0, patch=6`). Fenstertitel ergibt exakt **`Point&Click Adventure Schmiede v2.0.6`**.
+- **1. Bugfix: Startraum bei „Ohne Prolog testen“ (`v2.0.6` ✅):**
+  - „Ohne Prolog testen“ startet jetzt IMMER im Startraum der Hauptfigur (inkl. dessen Startpunkt) – unabhängig davon, welcher Raum gerade im Editor angezeigt wird. Im Figuren-Editor lässt sich der Startraum der Hauptfigur direkt auswählen (und bleibt synchron mit „Diesen Raum als Startraum festlegen“).
+- **2. Kulissen-Zustände A bis H (ereignisgesteuert wie VB6-Variablen) (`v2.0.6` ✅):**
+  - Alle 8 Zustände `A, B, C, D, E, F, G, H` mit Flag-Bedingung (`Flag`, `Wert`, `Priorität`; Standard-Prüfreihenfolge `H → B`, sonst `A`).
+  - Player lädt beim Betreten/Neuladen AUSSCHLIESSLICH die Elemente des aktiven Zustands. Jedes Ausgangs-, Objekt-, Gegenstands-Feld, jeder NPC und jeder ObjektNPC speichert Position/Größe pro Zustand und bietet die Checkboxen **`Aktiv in Zustand: [A] [B] [C] [D] [E] [F] [G] [H]`** (Standard: nur im aktuellen Zustand angehakt).
+  - Übernahme-Buttons in Zuständen `B–H` (Quelle `A–H` wählbar, Kopie oder verknüpft): **„Laufbereich aus Zustand X übernehmen“** & **„Sperr-Inseln aus Zustand X übernehmen“**.
+- **3. Globale, erweiterbare Ausgangs-Vorlagen (`v2.0.6` ✅):**
+  - Button **`+ Eigene Ausgangs-Vorlage`** (Name, Standard-Hover-Cursor, Standard-Text) speichert projektübergreifend in `user://global_exit_templates.json` (`GlobalExitTemplates`).
+- **4. Neuer Typ „ObjektNPC“ (`v2.0.6` ✅):**
+  - Kinderleichter Typ für Tiere & bewegliche Objekte (fliegende Krähen, flatternde Vögel, weglaufende Hasen) – nutzbar in normalen Kulissen (inkl. `[A..H]`) sowie in Haupt- & Unterschritten von Prolog, Epilog und Zwischensequenzen.
+  - Unterstützt 1+ Bilder (BMP/PNG + automatisches Zerlegen animierter GIFs in transparente PNG-Frames), Bildwechsel-Tempo, **„Auf der Stelle animieren“** ODER **„Von Startpunkt zu Zielpunkt bewegen/fliegen/weglaufen“** (frei im Raum & in der Luft ohne Walkmap), Folgezustand (`Danach ausblenden` / `Am Ziel stehen bleiben`) sowie Raum-Auslöser (`Sofort beim Betreten`, `Wenn Spieler zu nahe kommt`, `Bei Klick/Aktion`, `Wenn bestimmter Gegenstand benutzt wird`) inkl. optionalem Flag.
+- **5. NPC-Gestaltswechsel & allgemeine Weg-Blockade (`v2.0.6` ✅):**
+  - Normale NPCs unterstützen mehrere Bild-Gestalten (z. B. `normal` und `duester`), umschaltbar über Flags.
+  - Jeder beliebige NPC, jedes Objekt-Feld und jedes Ausgangs-Feld kann einen Weg/Ausgang blockieren (inkl. optionaler Flag-Regeln und Freigabe-Flag). Bei „Gehe“ spricht die Hauptfigur den (auch mehrzeiligen) Weigerungstext, setzt das optionale Flag (z. B. `exit_door_tried = true`) und läuft automatisch zum Startpunkt der Kulisse zurück.
+- **6. Einzel-Abschnitt testen in Prolog, Epilog & Zwischensequenzen (`v2.0.6` ✅):**
+  - Zwei klar benannte Test-Buttons in allen drei Editoren:
+    1. **„▶ Ganzen Prolog testen“** / **„▶ Ganzen Epilog testen“** / **„▶ Ganze Zwischensequenz testen“**
+    2. **„▶ Nur gewählten Abschnitt testen“** (spielt ausschließlich den aktuell markierten Haupt- oder Unterschritt ab und kehrt sofort sauber in den Editor zurück).
+- **Alle vorherigen v2.0.1–v2.0.5-Funktionen vollständig erhalten ✅.**
 
 ---
 
 ## 2. Was wurde getestet?
-Automatisierter Gesamttest in **Godot 4.8.stable** (`godot --headless --path app --script res://tests/run_tests.gd`):
-- **687 von 687 Prüfungen bestanden (0 Fehler, 0 Skriptfehler, 0 Speicherlecks):**
-  - `[1]–[43]`: Alle bisherigen Stufen- und v2.0.1–v2.0.4-Prüfungen bestanden.
-  - `[44]` (**`v2.0.5`**): Dynamischer Fenstertitel aus `res://version.json` (`v2.0.5` + Test auf `+1` → `v2.0.6`), `AGENTS.md` & `scripts/bump_version.py`, Haupt- & Unterschritte, `Black.bmp`-Erkennung + Fallback + weiche Aus-/Einblendung, unabhängige freie 1024×768-Textpositionen, Walkmap-freies Stehen/Blicken & Gehen bis Zielpunkt, `StoryAudioMixer` mit 3 unabhängigen Spuren (`65 % / 45 % / 45 %`) + Sprachausgabe (`100 %`), einheitlicher Editor für Prolog/Epilog/Zwischensequenzen, Erhalt von „Prolog testen“ oben sowie „Ab gewähltem Schritt testen“ inkl. Übernahme aller Figuren- und Audio-Zustände.
+- **Eigenständiges v2.0.6 Headless-Testscript (`godot --headless --path app -s res://tests/test_v2_0_6.gd`):** **47 von 47 Prüfungen bestanden (0 Fehler, 0 Skriptfehler)**.
+- **Komplette Regressions-Suite (`godot --headless --path app --script res://tests/run_tests.gd`):** **734 von 734 Prüfungen bestanden (0 Fehler, 0 Skriptfehler)** über alle Stufen `[1]–[45]`.
+- **Copyright-Check:** 100 % sauber (`COPYRIGHT_CLEAN`).
 
 ---
 
 ## 3. Bekannte Fehler / Einschränkungen
-- Keine offenen Fehler in **`v2.0.5`**.
+- Keine offenen Fehler in **`v2.0.6`**.
 - **Ehrlicher Plattform-Hinweis:** Windows 10 und Windows 11+ (64-Bit) sind vollständig unterstützt. Windows 7 wird von Godot 4.8 nicht unterstützt.
 
 ---
 
 ## 4. Nächster Schritt
-GitHub Release **`v2.0.5`** veröffentlichen und die automatischen Windows-64-Bit-Builds (`PointAndClickAdventureSchmiede.exe`, reiner `AdventurePlayer.exe` & `PointAndClickAdventureSchmiede_v2.0.5_Windows64.zip`) verifizieren.
+GitHub Release **`v2.0.6`** veröffentlichen und die automatischen Windows-64-Bit-Builds (`PointAndClickAdventureSchmiede.exe`, reiner `AdventurePlayer.exe` & `PointAndClickAdventureSchmiede_v2.0.6_Windows64.zip`) verifizieren.

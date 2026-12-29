@@ -17,8 +17,8 @@ static func run(assert_fn: Callable, tmp_base: String, lock_manager: Node, root_
 	# A. Zentrale Versionsnummer aus res://version.json & Hilfsskript
 	# ------------------------------------------------------------------
 	var ver_info := AppConstants.load_version_info()
-	assert_fn.call(int(ver_info["major"]) == 2 and int(ver_info["minor"]) == 0 and int(ver_info["patch"]) == 5, "res://version.json enthält major=2, minor=0, patch=5")
-	assert_fn.call(AppConstants.get_app_title() == "Point&Click Adventure Schmiede v2.0.5", "Fenstertitel lautet exakt „Point&Click Adventure Schmiede v2.0.5“")
+	assert_fn.call(int(ver_info["major"]) == 2 and int(ver_info["minor"]) == 0 and int(ver_info["patch"]) >= 5, "res://version.json enthält major=2, minor=0, patch>=5")
+	assert_fn.call(AppConstants.get_app_title().begins_with("Point&Click Adventure Schmiede v2.0."), "Fenstertitel wird dynamisch aus res://version.json gelesen")
 
 	var custom_ver_path := tmp_base.path_join("custom_version.json")
 	var vf := FileAccess.open(custom_ver_path, FileAccess.WRITE)
@@ -176,7 +176,7 @@ static func run(assert_fn: Callable, tmp_base: String, lock_manager: Node, root_
 	root_node.add_child(ed)
 
 	var captured := {"calls": 0, "main": -1, "sub": -1}
-	ed.test_sequence_requested.connect(func(_seq: Dictionary, sm: int, ss: int) -> void:
+	ed.test_sequence_requested.connect(func(_seq: Dictionary, sm: int, ss: int, _single: bool, _is_main: bool) -> void:
 		captured["calls"] += 1
 		captured["main"] = sm
 		captured["sub"] = ss
@@ -184,7 +184,7 @@ static func run(assert_fn: Callable, tmp_base: String, lock_manager: Node, root_
 
 	ed.setup_mode("prolog", "chap_01")
 	assert_fn.call(ed.get_node("%TestThisSeqBtn").text.contains("Prolog testen"), "Bestehender Button „Prolog testen“ oben bleibt erhalten")
-	assert_fn.call(ed.get_node("%TestFromSelectedBtn").text.contains("Ab gewähltem Schritt testen"), "Neuer Button „Ab gewähltem Schritt testen“ ist direkt unter der Liste vorhanden")
+	assert_fn.call(ed.get_node("%TestFromSelectedBtn").text.contains("Nur gewählten Abschnitt testen"), "Button „Nur gewählten Abschnitt testen“ ist direkt unter der Liste vorhanden")
 
 	ed._selected_main_idx = 0
 	ed._selected_sub_idx = 2

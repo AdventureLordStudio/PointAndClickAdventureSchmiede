@@ -100,6 +100,16 @@ static func ensure_character_defaults(character: Dictionary) -> Dictionary:
 		character["outline_size"] = 3
 	if not character.has("voice_profile_id"):
 		character["voice_profile_id"] = "voice_female_neutral"
+	if not character.has("start_room_id"):
+		character["start_room_id"] = ""
+	if not character.has("visual_states") or typeof(character["visual_states"]) != TYPE_DICTIONARY:
+		character["visual_states"] = {
+			"normal": {"label": "Normal (Standard)", "image": ""},
+		}
+	if not character.has("visual_state_rules") or typeof(character["visual_state_rules"]) != TYPE_ARRAY:
+		character["visual_state_rules"] = []
+	if not character.has("active_visual_state"):
+		character["active_visual_state"] = "normal"
 	if not character.has("animations") or typeof(character["animations"]) != TYPE_DICTIONARY:
 		character["animations"] = {}
 	var anims: Dictionary = character["animations"]
@@ -121,6 +131,94 @@ static func ensure_character_defaults(character: Dictionary) -> Dictionary:
 				var f := maxf(0.5, float(anims[aid].get("fps", 8.0)))
 				anims[aid]["frame_duration_ms"] = int(round(1000.0 / f))
 	return character
+
+
+static func get_hero_start_room_id(bundle: Dictionary) -> String:
+	## Liefert den bei der Hauptfigur definierten Startraum (falls vorhanden & gültig im Projekt).
+	var hero := find_main_hero(bundle)
+	var rooms: Dictionary = bundle.get("rooms", {})
+	if not hero.is_empty():
+		var rid := str(hero.get("start_room_id", "")).strip_edges()
+		if not rid.is_empty() and rooms.has(rid):
+			return rid
+	var ch := ChapterDocument.get_start_chapter(bundle)
+	return ChapterDocument.resolve_chapter_start_room(bundle, ch)
+
+
+static func set_hero_start_room_id(bundle: Dictionary, room_id: String) -> bool:
+	var rooms: Dictionary = bundle.get("rooms", {})
+	if room_id.is_empty() or not rooms.has(room_id):
+		return false
+	var hero := find_main_hero(bundle)
+	if not hero.is_empty():
+		hero["start_room_id"] = room_id
+	var ch := ChapterDocument.get_start_chapter(bundle)
+	if not ch.is_empty():
+		ch["start_room_id"] = room_id
+	return true
+
+
+static func set_visual_state(character: Dictionary, state_id: String, label: String, image_path: String) -> void:
+	ensure_character_defaults(character)
+	var clean_id := IdGenerator.slugify(state_id)
+	if clean_id.is_empty():
+		return
+	var vs: Dictionary = character["visual_states"]
+	vs[clean_id] = {
+		"label": label.strip_edges() if not label.strip_edges().is_empty() else clean_id,
+		"image": image_path.strip_edges(),
+	}
+
+
+static func add_visual_state_rule(character: Dictionary, flag_name: String, expected_value: Variant, target_state_id: String) -> void:
+	ensure_character_defaults(character)
+	var clean_flag := flag_name.strip_edges()
+	var clean_state := IdGenerator.slugify(target_state_id)
+	if clean_flag.is_empty() or clean_state.is_empty():
+		return
+	var rules: Array = character["visual_state_rules"]
+	for r in rules:
+		if typeof(r) == TYPE_DICTIONARY and str(r.get("flag", "")) == clean_flag and str(r.get("state_id", "")) == clean_state:
+			r["value"] = expected_value
+			return
+	rules.append({"flag": clean_flag, "value": expected_value, "state_id": clean_state})
+
+
+static func resolve_visual_state_id(character: Dictionary, flags: Dictionary = {}, runtime_override: String = "") -> String:
+	ensure_character_defaults(character)
+	if not runtime_override.strip_edges().is_empty():
+		return runtime_override.strip_edges()
+	var rules: Array = character.get("visual_state_rules", [])
+	for r in rules:
+		if typeof(r) != TYPE_DICTIONARY:
+			continue
+		var fn := str(r.get("flag", "")).strip_edges()
+		if fn.is_empty() or not flags.has(fn):
+			continue
+		var actual: Variant = flags.get(fn)
+		var expected: Variant = r.get("value", true)
+		if actual == expected or str(actual).to_lower() == str(expected).to_lower():
+			var sid := str(r.get("state_id", "")).strip_edges()
+			if not sid.is_empty():
+				return sid
+	return str(character.get("active_visual_state", "normal"))
+
+
+static func get_frame_path_for_visual_state(
+	character: Dictionary,
+	anim_id: String,
+	elapsed_sec: float,
+	flags: Dictionary = {},
+	runtime_override: String = ""
+) -> String:
+	var vs_id := resolve_visual_state_id(character, flags, runtime_override)
+	if vs_id != "normal" and not vs_id.is_empty():
+		var vs_map: Dictionary = character.get("visual_states", {})
+		if vs_map.has(vs_id) and typeof(vs_map[vs_id]) == TYPE_DICTIONARY:
+			var alt_img := str(vs_map[vs_id].get("image", "")).strip_edges()
+			if not alt_img.is_empty():
+				return alt_img
+	return get_frame_path_at_time(character, anim_id, elapsed_sec)
 
 
 static func is_main_hero(character: Dictionary) -> bool:

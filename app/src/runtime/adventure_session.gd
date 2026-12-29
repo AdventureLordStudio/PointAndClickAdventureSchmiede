@@ -13,6 +13,7 @@ signal snapshot_created(info: Dictionary)
 signal log_event(message: String)
 signal game_completed()
 signal epilog_test_finished()
+signal single_section_test_finished()
 signal story_sequence_started(seq_data: Dictionary)
 signal story_sequence_finished(seq_data: Dictionary)
 signal story_step_changed(step_data: Dictionary)
@@ -41,18 +42,25 @@ var skip_epilog_in_test: bool = false
 var event_log: Array[String] = []
 var _last_auto_snapshot_path: String = ""
 var _pending_interaction: Dictionary = {}
+var _pending_return_to_start: bool = false
 var room_fade_alpha: float = 0.0
 var _fade_state: String = "" # "", "out", "in"
 var _fade_target_room_id: String = ""
 var _fade_target_facing: String = ""
 const ROOM_FADE_DURATION_SEC := 0.22
 
-# Aktive Schritt-Sequenz (Prolog, Epilog oder einzelne benannte Zwischensequenz v2.0.5)
+# Lebende ObjektNPCs in normaler Kulisse & in Story-Sequenzen (v2.0.6)
+var room_object_npcs: Array[Dictionary] = []
+var story_object_npcs: Array[Dictionary] = []
+
+# Aktive Schritt-Sequenz (Prolog, Epilog oder einzelne benannte Zwischensequenz v2.0.6)
 var active_story_sequence: Dictionary = {}
 var story_flat_steps: Array[Dictionary] = []
 var story_step_index: int = -1
 var story_step_timer: float = 0.0
-var story_return_mode: String = "" # "", "prolog", "cutscene", "epilog", "epilog_only"
+var story_return_mode: String = "" # "", "prolog", "cutscene", "epilog", "epilog_only", "single_section"
+var story_single_section_only: bool = false
+var story_section_end_flat_idx: int = -1
 var story_characters: Dictionary = {}
 var story_black_fade_state: String = "" # "", "out", "hold", "in"
 var story_black_fade_alpha: float = 0.0
@@ -84,6 +92,7 @@ func start_test_session(
 
 func stop_session() -> void:
 	_pending_interaction.clear()
+	_pending_return_to_start = false
 	_abort_running_actions()
 	_epilog_only_mode = false
 	is_active = false
@@ -125,7 +134,9 @@ func start_story_sequence(
 	seq_data: Dictionary,
 	return_mode: String = "cutscene",
 	start_main_idx: int = 0,
-	start_sub_idx: int = 0
+	start_sub_idx: int = 0,
+	single_section_only: bool = false,
+	section_is_main_step: bool = false
 ) -> Dictionary:
 	var flat := StorySequenceDocument.flatten_playback_steps(seq_data)
 	if flat.is_empty():
@@ -142,7 +153,8 @@ func start_story_sequence(
 
 	active_story_sequence = seq_data.duplicate(true)
 	story_flat_steps = flat
-	story_return_mode = return_mode
+	story_return_mode = "single_section" if single_section_only else return_mode
+	story_single_section_only = single_section_only
 	story_black_fade_state = ""
 	story_black_fade_alpha = 0.0
 	_story_pending_next_idx = -1
@@ -158,15 +170,40 @@ func start_story_sequence(
 		phase_changed.emit(phase, chap_id)
 
 	var start_flat := StorySequenceDocument.find_flat_index(story_flat_steps, start_main_idx, start_sub_idx)
+	if single_section_only:
+		if section_is_main_step:
+			var end_idx := start_flat
+			for fi in range(start_flat, story_flat_steps.size()):
+				if int(story_flat_steps[fi]["main_idx"]) == start_main_idx:
+					end_idx = fi
+				else:
+					break
+			story_section_end_flat_idx = end_idx
+		else:
+			story_section_end_flat_idx = start_flat
+	else:
+		story_section_end_flat_idx = story_flat_steps.size() - 1
+
 	var pre_state := StorySequenceDocument.compute_state_before_flat_index(active_story_sequence, story_flat_steps, start_flat)
 	story_characters = pre_state.get("characters", {})
 
-	_log("Sequenz gestartet: „%s“ (Schritt %d/%d)" % [str(seq_data.get("name", "Sequenz")), start_flat + 1, story_flat_steps.size()])
+	_log("Sequenz gestartet: „%s“ (Schritt %d/%d%s)" % [
+		str(seq_data.get("name", "Sequenz")),
+		start_flat + 1,
+		story_flat_steps.size(),
+		" · Nur gewählter Abschnitt" if single_section_only else "",
+	])
 	story_sequence_started.emit(active_story_sequence)
 	story_audio_state_initialized.emit(pre_state.get("audio_tracks", {}))
 	_enter_story_step(start_flat, true)
 	state_changed.emit()
-	return {"ok": true, "steps": story_flat_steps.size(), "start_flat_index": start_flat}
+	return {
+		"ok": true,
+		"steps": story_flat_steps.size(),
+		"start_flat_index": start_flat,
+		"end_flat_index": story_section_end_flat_idx,
+		"single_section_only": single_section_only,
+	}
 
 
 func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false) -> void:
@@ -196,6 +233,24 @@ func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false) -> void
 				"walk_target": Vector2.ZERO,
 				"walk_speed": 180.0,
 			}
+
+	# ObjektNPCs dieses Haupt-/Unterschritts initialisieren (starten in Story-Sequenzen automatisch!)
+	if bool(step.get("is_first_in_main", false)) or preserve_preloaded_chars:
+		story_object_npcs.clear()
+		for mo in step.get("main_object_npcs", []):
+			if typeof(mo) == TYPE_DICTIONARY:
+				story_object_npcs.append(ObjectNpcDocument.create_runtime_state(mo, "A", true))
+	for so in step.get("sub_object_npcs", []):
+		if typeof(so) == TYPE_DICTIONARY:
+			var sid := str(so.get("id", ""))
+			var replaced := false
+			for i in range(story_object_npcs.size()):
+				if str(story_object_npcs[i].get("id", "")) == sid:
+					story_object_npcs[i] = ObjectNpcDocument.create_runtime_state(so, "A", true)
+					replaced = true
+					break
+			if not replaced:
+				story_object_npcs.append(ObjectNpcDocument.create_runtime_state(so, "A", true))
 
 	for cid_k in story_characters.keys():
 		var cd: Dictionary = story_characters[cid_k]
@@ -247,7 +302,8 @@ func advance_story_sequence() -> bool:
 
 	var cur_step := get_current_story_step()
 	var next_idx := story_step_index + 1
-	if next_idx < story_flat_steps.size():
+	var stop_now := story_single_section_only and (story_step_index >= story_section_end_flat_idx)
+	if not stop_now and next_idx < story_flat_steps.size():
 		if bool(cur_step.get("fade_after_this_step", false)):
 			_story_pending_next_idx = next_idx
 			story_black_fade_state = "out"
@@ -262,12 +318,16 @@ func advance_story_sequence() -> bool:
 	# Sequenz sauber beenden und Aktionssperre freigeben!
 	var finished_seq := active_story_sequence.duplicate(true)
 	var ret_mode := story_return_mode
+	var was_single := story_single_section_only
 	active_story_sequence = {}
 	story_flat_steps.clear()
 	story_characters.clear()
+	story_object_npcs.clear()
 	story_step_index = -1
 	story_step_timer = 0.0
 	story_return_mode = ""
+	story_single_section_only = false
+	story_section_end_flat_idx = -1
 	story_black_fade_state = ""
 	story_black_fade_alpha = 0.0
 	_story_pending_next_idx = -1
@@ -277,7 +337,10 @@ func advance_story_sequence() -> bool:
 	story_sequence_finished.emit(finished_seq)
 
 	var chap_id := str(save_data.get("current_chapter_id", ""))
-	if ret_mode == "prolog":
+	if was_single or ret_mode == "single_section":
+		_log("Einzel-Abschnitt-Test abgeschlossen – Rückkehr in den Editor.")
+		single_section_test_finished.emit()
+	elif ret_mode == "prolog":
 		var target_room := str(save_data.get("current_room_id", ""))
 		phase = "gameplay"
 		phase_changed.emit(phase, chap_id)
@@ -337,7 +400,16 @@ func _start_session(
 
 	var chap_id := str(chapter["id"])
 	var req_room := str(options.get("room_id", "")).strip_edges()
-	var target_room := req_room if (not req_room.is_empty() and bundle.get("rooms", {}).has(req_room)) else ChapterDocument.resolve_chapter_start_room(bundle, chapter)
+	var use_hero_start := bool(options.get("use_hero_start_room", false))
+	var target_room := ""
+	if use_hero_start:
+		target_room = CharacterDocument.get_hero_start_room_id(bundle)
+	elif not req_room.is_empty() and bundle.get("rooms", {}).has(req_room):
+		target_room = req_room
+	else:
+		target_room = CharacterDocument.get_hero_start_room_id(bundle)
+	if target_room.is_empty() or not bundle.get("rooms", {}).has(target_room):
+		target_room = ChapterDocument.resolve_chapter_start_room(bundle, chapter)
 	if target_room.is_empty():
 		return {"ok": false, "error": "Kein gültiger Startraum im Projekt vorhanden."}
 
@@ -413,6 +485,7 @@ func enter_room(
 	allow_auto_save: bool = true
 ) -> Dictionary:
 	_pending_interaction.clear()
+	_pending_return_to_start = false
 	var rooms: Dictionary = bundle.get("rooms", {})
 	if not rooms.has(room_id):
 		return {"ok": false, "error": "Raum nicht gefunden: %s" % room_id}
@@ -420,10 +493,12 @@ func enter_room(
 	save_data["current_room_id"] = room_id
 	var rstate := StateSchema.ensure_room_state(save_data, room_id)
 	rstate["visited"] = true
-	if str(rstate.get("active_room_state", "")).is_empty():
-		rstate["active_room_state"] = "A"
-
 	var room_data: Dictionary = rooms[room_id]
+	var flags: Dictionary = save_data.get("global_state", {}).get("flags", {})
+	var manual_prev := str(rstate.get("active_room_state", "A"))
+	var active_sk := RoomDocument.evaluate_active_room_state(room_data, flags, manual_prev if not manual_prev.is_empty() else "A")
+	rstate["active_room_state"] = active_sk
+
 	if not RoomDocument.get_persist_background_state(room_data):
 		rstate["active_background_variant_id"] = "default"
 	elif str(rstate.get("active_background_variant_id", "")).is_empty():
@@ -439,7 +514,10 @@ func enter_room(
 	# Strikte Raum-Isolation: immer nur den Zustand dieses Raumes wiederherstellen
 	active_room_restore = SaveManager.build_isolated_room_restore(save_data, room_id)
 
-	navigation.build_from_room(room_data, 16, str(rstate.get("active_room_state", "A")))
+	navigation.build_from_room(room_data, 16, active_sk)
+
+	# Nur ObjektNPCs laden, die im aktiven Kulissen-Zustand (A–H) aktiv sind!
+	_rebuild_room_object_npcs(room_data, active_sk)
 
 	var spawn := _resolve_spawn_position(room_data, custom_spawn)
 	var ps := RoomDocument.get_player_start(room_data)
@@ -448,7 +526,7 @@ func enter_room(
 	save_data["player"]["position"] = [roundf(spawn.x), roundf(spawn.y)]
 	save_data["player"]["facing"] = facing
 
-	_log("Raum betreten: %s (%s)" % [str(room_data.get("name", room_id)), room_id])
+	_log("Raum betreten: %s (%s, Zustand %s)" % [str(room_data.get("name", room_id)), room_id, active_sk])
 	room_entered.emit(room_id, active_room_restore)
 
 	if is_test_mode and allow_auto_save and auto_save_on_room_change and not save_root_dir.is_empty():
@@ -467,7 +545,46 @@ func enter_room(
 			cutscene_runner.start_cutscene(bundle, save_data, cid, lock_manager, dialog_runner)
 
 	state_changed.emit()
-	return {"ok": true, "room_id": room_id, "restore_payload": active_room_restore}
+	return {"ok": true, "room_id": room_id, "active_room_state": active_sk, "restore_payload": active_room_restore}
+
+
+func _rebuild_room_object_npcs(room_data: Dictionary, state_key: String) -> void:
+	room_object_npcs.clear()
+	for onpc in RoomDocument.get_object_npcs(room_data):
+		if typeof(onpc) == TYPE_DICTIONARY and RoomDocument.is_active_in_room_state(onpc, state_key):
+			room_object_npcs.append(ObjectNpcDocument.create_runtime_state(onpc, state_key, false))
+
+
+func refresh_room_state_from_flags() -> String:
+	var rid := str(save_data.get("current_room_id", ""))
+	if rid.is_empty() or not bundle.get("rooms", {}).has(rid):
+		return "A"
+	var room_data: Dictionary = bundle["rooms"][rid]
+	var rstate := StateSchema.ensure_room_state(save_data, rid)
+	var flags: Dictionary = save_data.get("global_state", {}).get("flags", {})
+	var prev_sk := str(rstate.get("active_room_state", "A"))
+	var next_sk := RoomDocument.evaluate_active_room_state(room_data, flags, prev_sk)
+	if next_sk != prev_sk:
+		rstate["active_room_state"] = next_sk
+		navigation.build_from_room(room_data, 16, next_sk)
+		_rebuild_room_object_npcs(room_data, next_sk)
+		refresh_active_room_restore()
+		state_changed.emit()
+	return next_sk
+
+
+func trigger_room_object_npc(obj_npc_id: String, with_item_id: String = "") -> bool:
+	for rt in room_object_npcs:
+		if str(rt.get("id", "")) != obj_npc_id:
+			continue
+		var trig := str(rt.get("trigger", "on_enter"))
+		if trig == "on_click" and with_item_id.is_empty():
+			return ObjectNpcDocument.trigger_runtime_state(rt)
+		if trig == "on_use_item":
+			var req_item := str(rt.get("required_item_id", "")).strip_edges()
+			if req_item.is_empty() or req_item == with_item_id:
+				return ObjectNpcDocument.trigger_runtime_state(rt)
+	return false
 
 
 func get_active_room_state_key() -> String:
@@ -495,7 +612,9 @@ func set_room_state_key(room_id: String, state_key: String) -> bool:
 
 func walk_to_exit_and_transition(exit_id: String) -> Dictionary:
 	## Klassischer Ausgangs-Übergang: Figur läuft zuerst zum Zielpunkt des Ausgangs,
-	## dann blendet ein schwarzes 1024×768-Bild kurz ein & aus und lädt den Zielraum.
+	## prüft eine eventuelle Weg-Blockade (NPC, Objekt-Feld oder Ausgang selbst),
+	## spricht bei Blockade den Weigerungstext, setzt optional ein Flag und läuft zum Startpunkt zurück;
+	## ansonsten blendet ein schwarzes 1024×768-Bild kurz ein & aus und lädt den Zielraum.
 	if not is_active or phase != "gameplay":
 		return {"ok": false, "error": "Ausgang aktuell nicht aktiv."}
 	if lock_manager != null and lock_manager.is_locked():
@@ -504,6 +623,13 @@ func walk_to_exit_and_transition(exit_id: String) -> Dictionary:
 	var ex := RoomDocument.find_exit(room, exit_id)
 	if ex.is_empty():
 		return {"ok": false, "error": "Ausgang nicht gefunden: %s" % exit_id}
+
+	# Allgemeine Weg-Blockade prüfen (NPC, Objekt-Feld oder Ausgang selbst im aktuellen Zustand A–H!)
+	var flags: Dictionary = save_data.get("global_state", {}).get("flags", {})
+	var block := RoomDocument.evaluate_exit_blockade(room, exit_id, get_active_room_state_key(), flags)
+	if bool(block.get("blocked", false)):
+		return _execute_exit_blockade(room, block)
+
 	var linked_cid := str(ex.get("linked_cutscene_id", "")).strip_edges()
 	if not linked_cid.is_empty():
 		var cseq := StorySequenceDocument.find_named_cutscene(bundle, linked_cid)
@@ -521,6 +647,7 @@ func walk_to_exit_and_transition(exit_id: String) -> Dictionary:
 	if path.size() >= 2 and mover.position.distance_to(path[path.size() - 1]) > 26.0:
 		_pending_interaction = {
 			"kind": "exit_transition",
+			"exit_id": exit_id,
 			"target_room_id": target_room,
 			"target_facing": target_facing,
 		}
@@ -530,6 +657,58 @@ func walk_to_exit_and_transition(exit_id: String) -> Dictionary:
 
 	_begin_room_fade_transition(target_room, target_facing)
 	return {"ok": true, "fading_to_room": true, "target_room_id": target_room}
+
+
+func _execute_exit_blockade(room: Dictionary, block: Dictionary) -> Dictionary:
+	mover.stop()
+	_pending_interaction.clear()
+	var sflag := str(block.get("set_flag", "")).strip_edges()
+	if not sflag.is_empty():
+		save_data["global_state"]["flags"][sflag] = block.get("set_flag_value", true)
+		_log("Weg-Blockade setzt Flag „%s“ = %s." % [sflag, str(block.get("set_flag_value", true))])
+
+	var refusal := str(block.get("refusal_text", "Hier komme ich nicht vorbei.")).strip_edges()
+	var lines: Array[String] = []
+	for raw_ln in refusal.split("\n"):
+		var t := raw_ln.strip_edges()
+		if not t.is_empty():
+			lines.append(t)
+
+	var ret_start := bool(block.get("return_to_start", true))
+	var player_id := str(save_data.get("player", {}).get("character_id", _find_playable_character_id()))
+	if not lines.is_empty():
+		_pending_return_to_start = ret_start
+		dialog_runner.start_inline_lines(bundle, save_data, player_id, lines, _collect_character_positions(), lock_manager, "blockade_" + str(block.get("blocker_id", "exit")))
+	elif ret_start:
+		_start_return_to_room_start()
+
+	refresh_room_state_from_flags()
+	state_changed.emit()
+	return {
+		"ok": true,
+		"blocked": true,
+		"blocker_id": str(block.get("blocker_id", "")),
+		"refusal_text": refusal,
+		"set_flag": sflag,
+		"return_to_start": ret_start,
+	}
+
+
+func _start_return_to_room_start() -> void:
+	var room := get_current_room()
+	if room.is_empty():
+		return
+	var ps := RoomDocument.get_player_start(room)
+	var pa: Array = ps.get("position", [512.0, 580.0])
+	var start_pos := Vector2(float(pa[0]), float(pa[1])) if pa.size() >= 2 else Vector2(512.0, 580.0)
+	var path := navigation.find_path(mover.position, start_pos, true)
+	if path.size() >= 2:
+		mover.start_path(path)
+	else:
+		mover.set_start_position(start_pos, str(ps.get("facing", "front")))
+		save_data["player"]["position"] = [roundf(start_pos.x), roundf(start_pos.y)]
+		save_data["player"]["facing"] = mover.facing
+	state_changed.emit()
 
 
 func _begin_room_fade_transition(target_room_id: String, target_facing: String = "front") -> void:
@@ -679,6 +858,7 @@ func perform_verb(verb: String, target_id: String, with_item_id: String = "") ->
 		if not changed_room.is_empty():
 			enter_room(changed_room)
 		else:
+			refresh_room_state_from_flags()
 			refresh_active_room_restore()
 			if is_test_mode and auto_save_on_major_event and not save_root_dir.is_empty():
 				var snap := SaveManager.save_test_snapshot(
@@ -708,6 +888,7 @@ func advance_dialog() -> Dictionary:
 	var res := dialog_runner.advance_line()
 	if bool(res.get("finished", false)):
 		var pending: Array = res.get("pending_actions", [])
+		var room_changed := false
 		if not pending.is_empty():
 			var room_id := str(save_data.get("current_room_id", ""))
 			var exec := interaction_engine.execute_actions(
@@ -716,8 +897,13 @@ func advance_dialog() -> Dictionary:
 			var next_room := str(exec.get("room_changed_to", ""))
 			if not next_room.is_empty():
 				enter_room(next_room)
+				room_changed = true
 			else:
+				refresh_room_state_from_flags()
 				refresh_active_room_restore()
+		if _pending_return_to_start and not room_changed:
+			_pending_return_to_start = false
+			_start_return_to_room_start()
 	state_changed.emit()
 	return res
 
@@ -800,6 +986,12 @@ func advance(delta: float) -> void:
 					cd["pos"] = cur_p + diff.normalized() * spd * delta
 					cd["facing"] = StorySequenceDocument.compute_facing_from_delta(diff, str(cd.get("facing", "front")))
 
+		# 2b. ObjektNPCs in Prolog/Epilog/Zwischensequenz animieren & frei bewegen (auch in der Luft)
+		var story_flags: Dictionary = save_data.get("global_state", {}).get("flags", {})
+		for srt in story_object_npcs:
+			if typeof(srt) == TYPE_DICTIONARY:
+				ObjectNpcDocument.tick_runtime_state(srt, delta, Vector2(-9999.0, -9999.0), story_flags)
+
 		# 3. Optionaler Auto-Weiter-Timer
 		if story_step_timer > 0.0:
 			story_step_timer -= delta
@@ -850,8 +1042,19 @@ func advance(delta: float) -> void:
 			if not next_room.is_empty():
 				enter_room(next_room)
 		if not execs.is_empty():
+			refresh_room_state_from_flags()
 			refresh_active_room_restore()
 			state_changed.emit()
+
+	# ObjektNPCs in der aktuellen Kulisse animieren & bewegen (ohne Walkmap, auch in der Luft)
+	if phase == "gameplay" and not room_object_npcs.is_empty():
+		var gflags: Dictionary = save_data.get("global_state", {}).get("flags", {})
+		var before_flag_count := gflags.size()
+		for rrt in room_object_npcs:
+			if typeof(rrt) == TYPE_DICTIONARY:
+				ObjectNpcDocument.tick_runtime_state(rrt, delta, mover.position, gflags)
+		if gflags.size() != before_flag_count:
+			refresh_room_state_from_flags()
 
 	if phase == "gameplay" and mover.is_moving and (lock_manager == null or not lock_manager.is_locked()):
 		mover.advance(delta)
@@ -1005,13 +1208,18 @@ func _abort_running_actions() -> void:
 	active_story_sequence = {}
 	story_flat_steps.clear()
 	story_characters.clear()
+	story_object_npcs.clear()
+	room_object_npcs.clear()
 	story_step_index = -1
 	story_step_timer = 0.0
 	story_return_mode = ""
+	story_single_section_only = false
+	story_section_end_flat_idx = -1
 	story_black_fade_state = ""
 	story_black_fade_alpha = 0.0
 	_story_pending_next_idx = -1
 	_story_lock_token = -1
+	_pending_return_to_start = false
 	if dialog_runner.is_active:
 		dialog_runner.abort_dialog()
 	if cutscene_runner.is_running:

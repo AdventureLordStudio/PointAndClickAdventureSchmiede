@@ -23,6 +23,7 @@ const LOGICAL_SIZE := Vector2(1024.0, 768.0)
 var preview_tool: int = PreviewTool.DRAG_ELEMENTS
 var background_image_path: String = ""
 var scene_characters: Array = [] # [{character_id, name, start_pos:[x,y], start_facing}]
+var scene_object_npcs: Array = [] # ObjektNPCs des aktiven Haupt-/Unterschritts
 var simulated_positions: Dictionary = {} # char_id -> {pos: Vector2, facing: String}
 var active_substep: Dictionary = {}
 var show_black_fade_badge: bool = false
@@ -49,10 +50,12 @@ func set_preview_state(
 	p_scene_chars: Array,
 	p_sim_positions: Dictionary,
 	p_substep: Dictionary,
-	p_black_fade: bool = false
+	p_black_fade: bool = false,
+	p_object_npcs: Array = []
 ) -> void:
 	background_image_path = bg_path
 	scene_characters = p_scene_chars
+	scene_object_npcs = p_object_npcs
 	simulated_positions = p_sim_positions
 	active_substep = p_substep
 	show_black_fade_badge = p_black_fade
@@ -203,6 +206,31 @@ func _draw() -> void:
 			lpos = sim.get("pos", lpos)
 			facing = str(sim.get("facing", facing))
 		_draw_preview_character(bundle, cid, str(sc.get("name", "Figur")), lpos, facing, stage_rect, scale_f, font)
+
+	# 2b. Platzierte ObjektNPCs (Tiere / bewegliche Objekte – frei im Raum & in der Luft!)
+	for onpc in scene_object_npcs:
+		if typeof(onpc) != TYPE_DICTIONARY:
+			continue
+		var osp: Array = onpc.get("start_pos", [360.0, 220.0])
+		var start_l := Vector2(float(osp[0]), float(osp[1])) if osp.size() >= 2 else Vector2(360.0, 220.0)
+		var start_s := stage_to_screen(start_l)
+		var frames: Array = onpc.get("frames", [])
+		var tex: Texture2D = _load_tex(str(frames[0])) if not frames.is_empty() else null
+		var sc_f := clampf(float(onpc.get("scale", 1.0)), 0.1, 4.0)
+		if tex != null:
+			var sw := float(tex.get_width()) * sc_f * scale_f
+			var sh := float(tex.get_height()) * sc_f * scale_f
+			draw_texture_rect(tex, Rect2(start_s.x - sw * 0.5, start_s.y - sh * 0.5, sw, sh), false)
+		else:
+			draw_circle(start_s, 14.0, Color("#14B8A6"))
+			draw_arc(start_s, 14.0, 0.0, TAU, 20, Color("#CCFBF1"), 1.6)
+		draw_string(font, Vector2(start_s.x - 65.0, start_s.y - 18.0), "🐦 %s" % str(onpc.get("name", "ObjektNPC")), HORIZONTAL_ALIGNMENT_CENTER, 130.0, 11, Color("#5EEAD4"))
+		if str(onpc.get("behavior", "animate_in_place")) == "move_to_target":
+			var otp: Array = onpc.get("target_pos", [620.0, 140.0])
+			var tgt_l := Vector2(float(otp[0]), float(otp[1])) if otp.size() >= 2 else Vector2(620.0, 140.0)
+			var tgt_s := stage_to_screen(tgt_l)
+			draw_dashed_line(start_s, tgt_s, Color("#2DD4BF"), 2.2, 6.0)
+			draw_circle(tgt_s, 6.5, Color("#2DD4BF"))
 
 	# 3. Geh-Pfeil & Zielpunkt, wenn im aktuellen Unterschritt „Gehen bis Zielpunkt“ aktiv ist
 	if str(active_substep.get("actor_action", "none")) == "walk_to":

@@ -526,14 +526,17 @@ const LAYER_DEPTH_OPTIONS := [
 	{"id": "front", "label": "Vorne (verdeckt Figur / Dahinter)", "z_index": 30},
 ]
 
-const ROOM_STATE_KEYS := ["A", "B", "C", "D"]
+const ROOM_STATE_KEYS := ["A", "B", "C", "D", "E", "F", "G", "H"]
+const ROOM_STATE_DEFAULT_PRIORITIES := {
+	"A": 10, "B": 20, "C": 30, "D": 40, "E": 50, "F": 60, "G": 70, "H": 80,
+}
 
 
-static func get_exit_template(template_id: String) -> Dictionary:
+static func get_exit_template(template_id: String, custom_store_path: String = GlobalExitTemplates.DEFAULT_STORE_PATH) -> Dictionary:
 	for t in EXIT_TEMPLATES:
 		if str(t["id"]) == template_id:
 			return t
-	return EXIT_TEMPLATES[0]
+	return GlobalExitTemplates.find_template(template_id, custom_store_path)
 
 
 static func normalize_state_key(state_key: String) -> String:
@@ -546,6 +549,8 @@ static func ensure_v2_room_fields(room: Dictionary) -> void:
 		room["exits"] = []
 	if not room.has("npcs") or typeof(room["npcs"]) != TYPE_ARRAY:
 		room["npcs"] = []
+	if not room.has("object_npcs") or typeof(room["object_npcs"]) != TYPE_ARRAY:
+		room["object_npcs"] = []
 	if not room.has("max_object_layers"):
 		room["max_object_layers"] = 5
 	room["max_object_layers"] = clampi(int(room.get("max_object_layers", 5)), 3, 10)
@@ -558,8 +563,9 @@ static func ensure_v2_room_fields(room: Dictionary) -> void:
 		room["room_states"] = {}
 	var rs: Dictionary = room["room_states"]
 	if not rs.has("A") or typeof(rs["A"]) != TYPE_DICTIONARY:
-		rs["A"] = {"label": "Zustand A (Standard)"}
-	for sk in ["B", "C", "D"]:
+		rs["A"] = {"label": "Zustand A (Standard)", "priority": 10}
+	for sk in ["B", "C", "D", "E", "F", "G", "H"]:
+		var def_prio := int(ROOM_STATE_DEFAULT_PRIORITIES.get(sk, 20))
 		if not rs.has(sk) or typeof(rs[sk]) != TYPE_DICTIONARY:
 			rs[sk] = {
 				"enabled": false,
@@ -567,7 +573,24 @@ static func ensure_v2_room_fields(room: Dictionary) -> void:
 				"background_image": "",
 				"walkable_polygons": [],
 				"obstacle_polygons": [],
+				"condition_flag": "",
+				"condition_value": true,
+				"priority": def_prio,
+				"walkable_link_source": "",
+				"obstacle_link_source": "",
 			}
+		else:
+			var sd: Dictionary = rs[sk]
+			if not sd.has("condition_flag"):
+				sd["condition_flag"] = ""
+			if not sd.has("condition_value"):
+				sd["condition_value"] = true
+			if not sd.has("priority"):
+				sd["priority"] = def_prio
+			if not sd.has("walkable_link_source"):
+				sd["walkable_link_source"] = ""
+			if not sd.has("obstacle_link_source"):
+				sd["obstacle_link_source"] = ""
 
 
 static func get_max_object_layers(room: Dictionary) -> int:
@@ -635,6 +658,9 @@ static func add_gray_field(room: Dictionary, field_name: String, rect: Rect2, on
 	obj["layer_level"] = mid_lvl
 	obj["blocks_objects_below"] = false
 	obj["only_in_state"] = only_in_state
+	if not only_in_state.strip_edges().is_empty():
+		set_entry_active_states(obj, [only_in_state])
+		set_entry_transform_for_state(obj, only_in_state, norm.position, norm.size)
 	return obj
 
 
@@ -652,6 +678,9 @@ static func add_item_field(room: Dictionary, item_data: Dictionary, rect: Rect2,
 	obj["layer_level"] = mid_lvl
 	obj["blocks_objects_below"] = false
 	obj["only_in_state"] = only_in_state
+	if not only_in_state.strip_edges().is_empty():
+		set_entry_active_states(obj, [only_in_state])
+		set_entry_transform_for_state(obj, only_in_state, norm.position, norm.size)
 	return obj
 
 
@@ -702,7 +731,7 @@ static func add_exit_from_template(room: Dictionary, template_id: String, rect: 
 	var ex := {
 		"id": IdGenerator.generate("exit", str(tmpl["id"])),
 		"template_id": str(tmpl["id"]),
-		"name": str(tmpl["name"]),
+		"name": str(tmpl.get("default_text", tmpl["name"])),
 		"hover_cursor": str(tmpl["hover_cursor"]),
 		"rect": [roundf(norm.position.x), roundf(norm.position.y), roundf(norm.size.x), roundf(norm.size.y)],
 		"walk_target": [roundf(walk_pt.x), roundf(walk_pt.y)],
@@ -710,6 +739,9 @@ static func add_exit_from_template(room: Dictionary, template_id: String, rect: 
 		"target_facing": str(tmpl.get("default_facing", "front")),
 		"only_in_state": only_in_state,
 	}
+	if not only_in_state.strip_edges().is_empty():
+		set_entry_active_states(ex, [only_in_state])
+		set_entry_transform_for_state(ex, only_in_state, norm.position, norm.size)
 	room["exits"].append(ex)
 	return ex
 
@@ -756,7 +788,7 @@ static func find_npc(room: Dictionary, npc_id: String) -> Dictionary:
 	return {}
 
 
-static func add_npc_to_room(room: Dictionary, npc_name: String, character_id: String, pos: Vector2, facing: String = "front") -> Dictionary:
+static func add_npc_to_room(room: Dictionary, npc_name: String, character_id: String, pos: Vector2, facing: String = "front", only_in_state: String = "") -> Dictionary:
 	ensure_v2_room_fields(room)
 	var clean := npc_name.strip_edges() if not npc_name.strip_edges().is_empty() else "NPC %d" % (room["npcs"].size() + 1)
 	var npc := {
@@ -768,8 +800,11 @@ static func add_npc_to_room(room: Dictionary, npc_name: String, character_id: St
 		"scale": 1.0,
 		"movement_bounds": [roundf(maxf(20.0, pos.x - 90.0)), roundf(maxf(20.0, pos.y - 45.0)), 180.0, 90.0],
 		"visible_condition": {"mode": "always", "flag_name": ""},
-		"only_in_state": "",
+		"only_in_state": only_in_state,
 	}
+	if not only_in_state.strip_edges().is_empty():
+		set_entry_active_states(npc, [only_in_state])
+		set_entry_transform_for_state(npc, only_in_state, pos)
 	room["npcs"].append(npc)
 	return npc
 
@@ -934,17 +969,30 @@ static func get_state_polygon_container(room: Dictionary, state_key: String = "A
 	return room
 
 
-static func get_state_walkable_polygons(room: Dictionary, state_key: String = "A") -> Array:
+static func get_state_walkable_polygons(room: Dictionary, state_key: String = "A", _depth: int = 0) -> Array:
+	if _depth > 8:
+		return room.get("walkable_polygons", [])
 	var sk := normalize_state_key(state_key)
 	var c := get_state_polygon_container(room, sk)
+	if sk != "A":
+		var link_src := str(c.get("walkable_link_source", "")).strip_edges().to_upper()
+		if not link_src.is_empty() and link_src != sk and ROOM_STATE_KEYS.has(link_src):
+			return get_state_walkable_polygons(room, link_src, _depth + 1)
 	var list: Variant = c.get("walkable_polygons", [])
 	if sk != "A" and (typeof(list) != TYPE_ARRAY or (list as Array).is_empty()):
 		return room.get("walkable_polygons", [])
 	return list if typeof(list) == TYPE_ARRAY else []
 
 
-static func get_state_obstacle_polygons(room: Dictionary, state_key: String = "A") -> Array:
-	var c := get_state_polygon_container(room, state_key)
+static func get_state_obstacle_polygons(room: Dictionary, state_key: String = "A", _depth: int = 0) -> Array:
+	if _depth > 8:
+		return []
+	var sk := normalize_state_key(state_key)
+	var c := get_state_polygon_container(room, sk)
+	if sk != "A":
+		var link_src := str(c.get("obstacle_link_source", "")).strip_edges().to_upper()
+		if not link_src.is_empty() and link_src != sk and ROOM_STATE_KEYS.has(link_src):
+			return get_state_obstacle_polygons(room, link_src, _depth + 1)
 	var list: Variant = c.get("obstacle_polygons", [])
 	return list if typeof(list) == TYPE_ARRAY else []
 
@@ -954,6 +1002,7 @@ static func add_state_walkable_polygon(room: Dictionary, state_key: String, poin
 	var c := get_state_polygon_container(room, sk)
 	if sk != "A":
 		c["enabled"] = true
+		c["walkable_link_source"] = ""
 	return _add_polygon_to_key(c, "walkable_polygons", points, label)
 
 
@@ -962,6 +1011,7 @@ static func add_state_obstacle_polygon(room: Dictionary, state_key: String, poin
 	var c := get_state_polygon_container(room, sk)
 	if sk != "A":
 		c["enabled"] = true
+		c["obstacle_link_source"] = ""
 	return _add_polygon_to_key(c, "obstacle_polygons", points, label)
 
 
@@ -993,6 +1043,107 @@ static func add_state_obstacle_circle(
 	return add_state_obstacle_polygon(room, state_key, pts, label)
 
 
+static func copy_or_link_walkable(room: Dictionary, target_state: String, source_state: String = "A", as_link: bool = false) -> bool:
+	## Übernimmt den Laufbereich aus source_state in target_state – als unabhängige Kopie (Standard) oder verknüpft!
+	ensure_v2_room_fields(room)
+	var tgt := normalize_state_key(target_state)
+	var src := normalize_state_key(source_state)
+	if tgt == "A" or tgt == src:
+		return false
+	var tc: Dictionary = room["room_states"][tgt]
+	tc["enabled"] = true
+	if as_link:
+		tc["walkable_link_source"] = src
+		tc["walkable_polygons"] = []
+	else:
+		tc["walkable_link_source"] = ""
+		tc["walkable_polygons"] = get_state_walkable_polygons(room, src).duplicate(true)
+	return true
+
+
+static func copy_or_link_obstacles(room: Dictionary, target_state: String, source_state: String = "A", as_link: bool = false) -> bool:
+	## Übernimmt alle Sperr-Inseln aus source_state in target_state – als unabhängige Kopie oder verknüpft!
+	ensure_v2_room_fields(room)
+	var tgt := normalize_state_key(target_state)
+	var src := normalize_state_key(source_state)
+	if tgt == "A" or tgt == src:
+		return false
+	var tc: Dictionary = room["room_states"][tgt]
+	tc["enabled"] = true
+	if as_link:
+		tc["obstacle_link_source"] = src
+		tc["obstacle_polygons"] = []
+	else:
+		tc["obstacle_link_source"] = ""
+		tc["obstacle_polygons"] = get_state_obstacle_polygons(room, src).duplicate(true)
+	return true
+
+
+static func set_state_condition(
+	room: Dictionary,
+	state_key: String,
+	flag_name: String,
+	expected_value: Variant = true,
+	priority: int = -1
+) -> bool:
+	ensure_v2_room_fields(room)
+	var sk := normalize_state_key(state_key)
+	if sk == "A":
+		return false
+	var sd: Dictionary = room["room_states"][sk]
+	sd["condition_flag"] = flag_name.strip_edges()
+	sd["condition_value"] = expected_value
+	if priority >= 0:
+		sd["priority"] = priority
+	if not str(sd["condition_flag"]).is_empty():
+		sd["enabled"] = true
+	return true
+
+
+static func _flag_matches_value(actual: Variant, expected: Variant) -> bool:
+	if actual == expected:
+		return true
+	var sa := str(actual).strip_edges().to_lower()
+	var se := str(expected).strip_edges().to_lower()
+	if (sa == "true" or sa == "1" or sa == "ja") and (se == "true" or se == "1" or se == "ja"):
+		return true
+	if (sa == "false" or sa == "0" or sa == "nein" or sa.is_empty()) and (se == "false" or se == "0" or se == "nein"):
+		return true
+	return sa == se
+
+
+static func evaluate_active_room_state(room: Dictionary, flags: Dictionary, fallback_state: String = "A") -> String:
+	## Prüft Nebenzustände B bis H in Reihenfolge H -> B (bzw. nach Priorität absteigend).
+	## Der erste passende Zustand gewinnt; sonst fallback_state bzw. Zustand A.
+	ensure_v2_room_fields(room)
+	var rs: Dictionary = room["room_states"]
+	var candidates: Array[Dictionary] = []
+	var order_desc := ["H", "G", "F", "E", "D", "C", "B"]
+	for i in range(order_desc.size()):
+		var sk: String = order_desc[i]
+		var sd: Dictionary = rs.get(sk, {})
+		var cflag := str(sd.get("condition_flag", "")).strip_edges()
+		if cflag.is_empty():
+			continue
+		candidates.append({
+			"key": sk,
+			"priority": int(sd.get("priority", ROOM_STATE_DEFAULT_PRIORITIES.get(sk, 20))),
+			"order": i,
+			"flag": cflag,
+			"expected": sd.get("condition_value", true),
+		})
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if int(a["priority"]) != int(b["priority"]):
+			return int(a["priority"]) > int(b["priority"])
+		return int(a["order"]) < int(b["order"])
+	)
+	for cand in candidates:
+		var fn := str(cand["flag"])
+		if flags.has(fn) and _flag_matches_value(flags.get(fn), cand["expected"]):
+			return str(cand["key"])
+	return normalize_state_key(fallback_state)
+
+
 static func translate_polygon(
 	container: Dictionary,
 	key: String,
@@ -1016,11 +1167,223 @@ static func translate_polygon(
 	return true
 
 
+static func get_entry_active_states(entry: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if entry.has("active_in_states") and typeof(entry["active_in_states"]) == TYPE_ARRAY:
+		for s in entry["active_in_states"]:
+			var k := normalize_state_key(str(s))
+			if not out.has(k):
+				out.append(k)
+		return out
+	var only := str(entry.get("only_in_state", "")).strip_edges().to_upper()
+	if not only.is_empty() and ROOM_STATE_KEYS.has(only):
+		out.append(only)
+		return out
+	for k in ROOM_STATE_KEYS:
+		out.append(k)
+	return out
+
+
+static func set_entry_active_states(entry: Dictionary, state_keys: Array) -> void:
+	var cleaned: Array[String] = []
+	for s in state_keys:
+		var k := normalize_state_key(str(s))
+		if not cleaned.has(k):
+			cleaned.append(k)
+	entry["active_in_states"] = cleaned
+	entry["only_in_state"] = cleaned[0] if cleaned.size() == 1 else ""
+
+
+static func set_entry_active_in_state(entry: Dictionary, state_key: String, active: bool) -> void:
+	var sk := normalize_state_key(state_key)
+	var cur := get_entry_active_states(entry)
+	if active and not cur.has(sk):
+		cur.append(sk)
+	elif not active and cur.has(sk):
+		cur.erase(sk)
+	set_entry_active_states(entry, cur)
+
+
 static func is_active_in_room_state(entry: Dictionary, state_key: String) -> bool:
+	var sk := normalize_state_key(state_key)
+	if entry.has("active_in_states") and typeof(entry["active_in_states"]) == TYPE_ARRAY:
+		for s in entry["active_in_states"]:
+			if normalize_state_key(str(s)) == sk:
+				return true
+		return false
 	var only := str(entry.get("only_in_state", "")).strip_edges().to_upper()
 	if only.is_empty():
 		return true
-	return only == normalize_state_key(state_key)
+	return only == sk
+
+
+static func get_entry_transform_for_state(entry: Dictionary, state_key: String) -> Dictionary:
+	## Liest Position & Größe eines Felds/NPCs spezifisch für Zustand A–H (mit Fallback auf Basis-Position).
+	var sk := normalize_state_key(state_key)
+	var st_map: Variant = entry.get("state_transforms", {})
+	if typeof(st_map) == TYPE_DICTIONARY and (st_map as Dictionary).has(sk):
+		var td: Variant = (st_map as Dictionary)[sk]
+		if typeof(td) == TYPE_DICTIONARY:
+			return td
+	if entry.has("rect") and typeof(entry["rect"]) == TYPE_ARRAY and (entry["rect"] as Array).size() == 4:
+		var r: Array = entry["rect"]
+		return {"position": [float(r[0]), float(r[1])], "size": [float(r[2]), float(r[3])]}
+	var pos: Array = entry.get("position", entry.get("start_pos", [300.0, 400.0]))
+	var sz: Array = entry.get("size", [100.0, 80.0])
+	return {
+		"position": [float(pos[0]), float(pos[1])] if pos.size() >= 2 else [300.0, 400.0],
+		"size": [float(sz[0]), float(sz[1])] if sz.size() >= 2 else [100.0, 80.0],
+	}
+
+
+static func set_entry_transform_for_state(entry: Dictionary, state_key: String, pos: Vector2, sz: Vector2 = Vector2(-1, -1)) -> void:
+	var sk := normalize_state_key(state_key)
+	if not entry.has("state_transforms") or typeof(entry["state_transforms"]) != TYPE_DICTIONARY:
+		entry["state_transforms"] = {}
+	var existing := get_entry_transform_for_state(entry, sk)
+	var cur_sz: Array = existing.get("size", [100.0, 80.0])
+	var final_sz := [roundf(sz.x), roundf(sz.y)] if (sz.x > 0.0 and sz.y > 0.0) else cur_sz
+	entry["state_transforms"][sk] = {
+		"position": [roundf(pos.x), roundf(pos.y)],
+		"size": final_sz,
+	}
+	if entry.has("rect"):
+		entry["rect"] = [roundf(pos.x), roundf(pos.y), float(final_sz[0]), float(final_sz[1])]
+	elif entry.has("position"):
+		entry["position"] = [roundf(pos.x), roundf(pos.y)]
+		if entry.has("size") and sz.x > 0.0 and sz.y > 0.0:
+			entry["size"] = final_sz
+			entry["hotspot_rect"] = [roundf(pos.x), roundf(pos.y), float(final_sz[0]), float(final_sz[1])]
+	elif entry.has("start_pos"):
+		entry["start_pos"] = [roundf(pos.x), roundf(pos.y)]
+
+
+# --- ObjektNPCs in der Kulisse (v2.0.6) ---
+static func get_object_npcs(room: Dictionary) -> Array:
+	ensure_v2_room_fields(room)
+	return room["object_npcs"]
+
+
+static func find_object_npc(room: Dictionary, obj_npc_id: String) -> Dictionary:
+	for onpc in get_object_npcs(room):
+		if typeof(onpc) == TYPE_DICTIONARY and str(onpc.get("id", "")) == obj_npc_id:
+			return onpc
+	return {}
+
+
+static func add_object_npc(room: Dictionary, obj_npc: Dictionary) -> Dictionary:
+	ensure_v2_room_fields(room)
+	ObjectNpcDocument.ensure_defaults(obj_npc)
+	room["object_npcs"].append(obj_npc)
+	return obj_npc
+
+
+static func remove_object_npc(room: Dictionary, obj_npc_id: String) -> bool:
+	var list := get_object_npcs(room)
+	for i in range(list.size()):
+		if typeof(list[i]) == TYPE_DICTIONARY and str(list[i].get("id", "")) == obj_npc_id:
+			list.remove_at(i)
+			return true
+	return false
+
+
+# --- Allgemeine Weg- & Ausgangs-Blockade für beliebige NPCs, Objekt-Felder & Ausgänge (v2.0.6) ---
+static func set_entry_blockade(
+	entry: Dictionary,
+	enabled: bool,
+	exit_id_to_block: String = "",
+	refusal_text: String = "",
+	set_flag_name: String = "",
+	set_flag_value: Variant = true,
+	return_to_start: bool = true,
+	disable_flag: String = "",
+	disable_value: Variant = true
+) -> void:
+	entry["block_enabled"] = enabled
+	entry["block_exit_id"] = exit_id_to_block.strip_edges()
+	entry["block_refusal_text"] = refusal_text
+	entry["block_set_flag"] = set_flag_name.strip_edges()
+	entry["block_set_flag_value"] = set_flag_value
+	entry["block_return_to_start"] = return_to_start
+	entry["block_disable_flag"] = disable_flag.strip_edges()
+	entry["block_disable_value"] = disable_value
+
+
+static func add_entry_blockade_rule(
+	entry: Dictionary,
+	flag_name: String,
+	expected_value: Variant,
+	refusal_text: String,
+	set_flag_name: String = "",
+	set_flag_value: Variant = true
+) -> void:
+	if not entry.has("block_rules") or typeof(entry["block_rules"]) != TYPE_ARRAY:
+		entry["block_rules"] = []
+	entry["block_rules"].append({
+		"flag": flag_name.strip_edges(),
+		"value": expected_value,
+		"refusal_text": refusal_text,
+		"set_flag": set_flag_name.strip_edges(),
+		"set_flag_value": set_flag_value,
+	})
+
+
+static func _check_single_blocker(entry: Dictionary, exit_id: String, flags: Dictionary, is_exit_itself: bool) -> Dictionary:
+	if not bool(entry.get("block_enabled", false)):
+		return {}
+	var dis_flag := str(entry.get("block_disable_flag", "")).strip_edges()
+	if not dis_flag.is_empty() and flags.has(dis_flag) and _flag_matches_value(flags.get(dis_flag), entry.get("block_disable_value", true)):
+		return {}
+	if not is_exit_itself:
+		var target_ex := str(entry.get("block_exit_id", "")).strip_edges()
+		if not target_ex.is_empty() and target_ex != exit_id:
+			return {}
+	var text := str(entry.get("block_refusal_text", "Hier komme ich nicht vorbei.")).strip_edges()
+	var sflag := str(entry.get("block_set_flag", "")).strip_edges()
+	var sval: Variant = entry.get("block_set_flag_value", true)
+	var rules: Array = entry.get("block_rules", [])
+	for r in rules:
+		if typeof(r) != TYPE_DICTIONARY:
+			continue
+		var rf := str(r.get("flag", "")).strip_edges()
+		if not rf.is_empty() and flags.has(rf) and _flag_matches_value(flags.get(rf), r.get("value", true)):
+			var rt := str(r.get("refusal_text", "")).strip_edges()
+			if not rt.is_empty():
+				text = rt
+			var rsf := str(r.get("set_flag", "")).strip_edges()
+			if not rsf.is_empty():
+				sflag = rsf
+				sval = r.get("set_flag_value", true)
+	return {
+		"blocked": true,
+		"blocker_id": str(entry.get("id", "")),
+		"blocker_name": str(entry.get("name", "")),
+		"refusal_text": text,
+		"set_flag": sflag,
+		"set_flag_value": sval,
+		"return_to_start": bool(entry.get("block_return_to_start", true)),
+	}
+
+
+static func evaluate_exit_blockade(room: Dictionary, exit_id: String, state_key: String, flags: Dictionary) -> Dictionary:
+	## Prüft Ausgang selbst, aktive NPCs und aktive Objekt-Felder im aktuellen Zustand auf eine Weg-Blockade!
+	ensure_v2_room_fields(room)
+	var ex := find_exit(room, exit_id)
+	if not ex.is_empty() and is_active_in_room_state(ex, state_key):
+		var ex_res := _check_single_blocker(ex, exit_id, flags, true)
+		if bool(ex_res.get("blocked", false)):
+			return ex_res
+	for npc in get_npcs(room):
+		if typeof(npc) == TYPE_DICTIONARY and is_active_in_room_state(npc, state_key):
+			var n_res := _check_single_blocker(npc, exit_id, flags, false)
+			if bool(n_res.get("blocked", false)):
+				return n_res
+	for obj in room.get("objects", []):
+		if typeof(obj) == TYPE_DICTIONARY and is_active_in_room_state(obj, state_key):
+			var o_res := _check_single_blocker(obj, exit_id, flags, false)
+			if bool(o_res.get("blocked", false)):
+				return o_res
+	return {"blocked": false}
 
 
 

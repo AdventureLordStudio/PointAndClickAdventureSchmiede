@@ -53,6 +53,7 @@ extends Control
 @onready var log_label: RichTextLabel = %EventLogLabel
 
 signal epilog_test_closed()
+signal single_section_test_closed()
 
 var session: AdventureSession = AdventureSession.new()
 var _active_verb: String = "walk"
@@ -122,6 +123,7 @@ func _ready() -> void:
 		story_audio_mixer.stop_all()
 	)
 	session.epilog_test_finished.connect(func() -> void: epilog_test_closed.emit())
+	session.single_section_test_finished.connect(func() -> void: single_section_test_closed.emit())
 	session.snapshot_created.connect(func(_info: Dictionary) -> void: _refresh_snapshots_and_slots())
 	session.log_event.connect(func(_msg: String) -> void: _refresh_log())
 
@@ -413,12 +415,21 @@ func _on_load_player_slot() -> void:
 
 func launch_quick_test_mode(chap_id: String, room_id: String, mode: String = "without_prolog") -> void:
 	## Direktstart aus der Kopfzeile: "with_prolog", "without_prolog", "epilog_only"
+	## Bugfix v2.0.6: "Ohne Prolog testen" startet IMMER im Startraum der Hauptfigur (inkl. Startpunkt),
+	## unabhängig davon, welcher Raum gerade im Editor angezeigt wird!
 	if not ProjectManager.is_project_open:
 		return
 	refresh_from_project()
+	var effective_room := room_id
+	var use_hero_start := (mode == "without_prolog")
+	if use_hero_start:
+		var hero_start := CharacterDocument.get_hero_start_room_id(ProjectManager.current_bundle)
+		if not hero_start.is_empty():
+			effective_room = hero_start
 	var opts := {
 		"chapter_id": chap_id,
-		"room_id": room_id,
+		"room_id": effective_room,
+		"use_hero_start_room": use_hero_start,
 		"skip_prolog": (mode != "with_prolog"),
 		"skip_epilog": false,
 		"epilog_only": (mode == "epilog_only"),
@@ -437,10 +448,12 @@ func launch_single_cutscene(
 	chap_id: String = "",
 	room_id: String = "",
 	start_main_idx: int = 0,
-	start_sub_idx: int = 0
+	start_sub_idx: int = 0,
+	single_section_only: bool = false,
+	section_is_main_step: bool = false
 ) -> Dictionary:
-	## Spielt exakt eine einzelne Zwischensequenz (oder Prolog/Epilog) ab dem gewählten Schritt ab –
-	## mit gesperrten 7 Aktions-Buttons, aktivem "Weiter"-Button, Figuren-Zuständen & 3 Audio-Spuren!
+	## Spielt entweder die gesamte Sequenz oder ausschließlich den aktuell markierten Abschnitt
+	## (Haupt- oder Unterschritt) mit Figuren, ObjektNPCs, Texten & 3 Audio-Spuren ab!
 	if not ProjectManager.is_project_open:
 		return {"ok": false, "error": "Kein Projekt geöffnet."}
 	refresh_from_project()
@@ -455,7 +468,10 @@ func launch_single_cutscene(
 	var start_res := session.start_test_session(ProjectManager.current_bundle, opts, ActionLockManager)
 	if not start_res["ok"]:
 		return start_res
-	var seq_res := session.start_story_sequence(seq_data, "cutscene", start_main_idx, start_sub_idx)
+	var rmode := "single_section" if single_section_only else "cutscene"
+	var seq_res := session.start_story_sequence(
+		seq_data, rmode, start_main_idx, start_sub_idx, single_section_only, section_is_main_step
+	)
 	_apply_active_ui_style(ProjectManager.current_bundle)
 	_refresh_live_ui()
 	return seq_res
@@ -473,6 +489,11 @@ func _on_stage_clicked(logical_pos: Vector2, hit_target_id: String, hit_kind: St
 		session.walk_to_exit_and_transition(hit_target_id)
 		_refresh_live_ui()
 		return
+	if hit_kind == "object_npc":
+		var onpc_item := _selected_inventory_item_id if (_active_verb == "use" and not _selected_inventory_item_id.is_empty()) else ""
+		if session.trigger_room_object_npc(hit_target_id, onpc_item):
+			_refresh_live_ui()
+			return
 	var walk_pos := session.get_target_walk_position(hit_target_id, hit_kind, logical_pos)
 	if _active_verb == "walk":
 		if session.has_rule_for_target("walk", hit_target_id):

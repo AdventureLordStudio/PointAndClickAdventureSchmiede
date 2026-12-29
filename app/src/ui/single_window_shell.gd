@@ -141,6 +141,50 @@ var _exit_template_buttons: Dictionary = {}
 var _popup_windows: Dictionary = {} # key -> Window
 var last_notice_message: String = ""
 
+# v2.0.6 UI-Erweiterungen (Zustände E–H, Übernahme-Buttons, ObjektNPC, globale Ausgangs-Vorlagen, Weg-Blockade, [A..H] Checkboxen)
+var _state_extra_btns: Dictionary = {} # "E".."H" -> Button
+var _mode_object_npc_btn: Button
+var _add_custom_exit_btn: Button
+var _custom_exit_dialog: ConfirmationDialog
+var _custom_exit_name_edit: LineEdit
+var _custom_exit_cursor_edit: LineEdit
+var _custom_exit_text_edit: LineEdit
+
+var _room_state_cond_box: VBoxContainer
+var _room_state_flag_edit: LineEdit
+var _room_state_val_edit: LineEdit
+var _room_state_prio_spin: SpinBox
+var _room_copy_src_option: OptionButton
+var _room_copy_linked_check: CheckBox
+var _room_copy_walk_btn: Button
+var _room_copy_obst_btn: Button
+
+var _active_states_box: VBoxContainer
+var _active_state_checks: Dictionary = {} # "A".."H" -> CheckBox
+
+var _blockade_box: VBoxContainer
+var _block_enabled_check: CheckBox
+var _block_exit_option: OptionButton
+var _block_refusal_edit: TextEdit
+var _block_set_flag_edit: LineEdit
+var _block_return_check: CheckBox
+var _block_disable_flag_edit: LineEdit
+
+var _object_npc_section: VBoxContainer
+var _onpc_name_edit: LineEdit
+var _onpc_frames_lbl: Label
+var _onpc_interval_spin: SpinBox
+var _onpc_behavior_opt: OptionButton
+var _onpc_sx_spin: SpinBox
+var _onpc_sy_spin: SpinBox
+var _onpc_tx_spin: SpinBox
+var _onpc_ty_spin: SpinBox
+var _onpc_speed_spin: SpinBox
+var _onpc_after_opt: OptionButton
+var _onpc_trigger_opt: OptionButton
+var _onpc_flag_edit: LineEdit
+var _onpc_img_dialog: FileDialog
+
 const TOOLS_MENU_ITEMS := [
 	{"id": 0, "label": "Grafik-Editor"},
 	{"id": 1, "label": "Prolog"},
@@ -162,6 +206,7 @@ func _ready() -> void:
 	AppTheme.style_primary_button(save_project_btn)
 	AppTheme.style_primary_button(test_without_prolog_btn)
 
+	_build_v206_ui_controls()
 	_populate_static_options()
 	_setup_tools_menu()
 	_build_exit_template_buttons()
@@ -205,15 +250,11 @@ func _populate_static_options() -> void:
 	_rebuild_obj_depth_options(5)
 
 	obj_state_option.clear()
-	obj_state_option.add_item("Alle Zustände (A–D)")
-	obj_state_option.add_item("Nur Zustand A")
-	obj_state_option.add_item("Nur Zustand B")
-	obj_state_option.add_item("Nur Zustand C")
-	obj_state_option.add_item("Nur Zustand D")
+	obj_state_option.add_item("Alle Zustände (A–H)")
+	for sk in RoomDocument.ROOM_STATE_KEYS:
+		obj_state_option.add_item("Nur Zustand %s" % sk)
 
-	exit_template_option.clear()
-	for tmpl in RoomDocument.EXIT_TEMPLATES:
-		exit_template_option.add_item("%s %s" % [str(tmpl["icon"]), str(tmpl["name"])])
+	_rebuild_exit_template_option()
 
 	start_facing_option.clear()
 	for f in [["front", "Vorne (zum Spieler)"], ["back", "Hinten (in den Raum)"], ["left", "Links"], ["right", "Rechts"]]:
@@ -224,6 +265,14 @@ func _populate_static_options() -> void:
 	npc_cond_mode_option.add_item("Immer in diesem Raum sichtbar")
 	npc_cond_mode_option.add_item("Nur sichtbar wenn Ereignis-Schalter AN ist")
 	npc_cond_mode_option.add_item("Ausblenden sobald Ereignis-Schalter AN ist")
+
+
+func _rebuild_exit_template_option() -> void:
+	exit_template_option.clear()
+	for tmpl in GlobalExitTemplates.get_all_templates():
+		var idx := exit_template_option.item_count
+		exit_template_option.add_item("%s %s" % [str(tmpl.get("icon", "🚪")), str(tmpl.get("name", ""))])
+		exit_template_option.set_item_metadata(idx, str(tmpl.get("id", "tuer")))
 
 
 func _rebuild_obj_depth_options(max_layers: int) -> void:
@@ -240,19 +289,23 @@ func _rebuild_obj_depth_options(max_layers: int) -> void:
 
 
 func _build_exit_template_buttons() -> void:
-	for tmpl in RoomDocument.EXIT_TEMPLATES:
+	for c in exit_templates_bar.get_children():
+		exit_templates_bar.remove_child(c)
+		c.queue_free()
+	_exit_template_buttons.clear()
+	for tmpl in GlobalExitTemplates.get_all_templates():
 		var tid := str(tmpl["id"])
 		var btn := Button.new()
 		btn.toggle_mode = true
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.clip_text = true
-		btn.text = "%s %s" % [str(tmpl["icon"]), str(tmpl["name"])]
-		btn.tooltip_text = "Ausgangs-Vorlage „%s“ (Mauszeiger: %s) – auf der Kulisse aufziehen" % [str(tmpl["name"]), str(tmpl["hover_cursor"])]
+		btn.text = "%s %s" % [str(tmpl.get("icon", "🚪")), str(tmpl.get("name", tid))]
+		btn.tooltip_text = "Ausgangs-Vorlage „%s“ (Mauszeiger: %s) – auf der Kulisse aufziehen" % [str(tmpl.get("name", tid)), str(tmpl.get("hover_cursor", "exit_door"))]
 		btn.pressed.connect(func() -> void:
 			room_viewport.active_exit_template_id = tid
 			_select_edit_mode(RoomViewport.EditMode.DRAW_EXIT)
 			_update_exit_template_button_states()
-			_set_status("Ausgang „%s“ gewählt – ziehe jetzt das Ausgangs-Feld auf der Kulisse auf." % str(tmpl["name"]))
+			_set_status("Ausgang „%s“ gewählt – ziehe jetzt das Ausgangs-Feld auf der Kulisse auf." % str(tmpl.get("name", tid)))
 		)
 		exit_templates_bar.add_child(btn)
 		_exit_template_buttons[tid] = btn
@@ -326,6 +379,7 @@ func _connect_signals() -> void:
 	room_viewport.navigation_feedback.connect(_set_status)
 	room_viewport.npc_place_requested.connect(_on_npc_place_requested)
 	room_viewport.item_place_requested.connect(_on_item_place_requested)
+	room_viewport.object_npc_place_requested.connect(_on_object_npc_place_requested)
 	room_viewport.object_created.connect(func(_oid: String) -> void: _select_edit_mode(RoomViewport.EditMode.SELECT_MOVE))
 
 	# Rechte Werkzeug-Ablage
@@ -619,12 +673,16 @@ func _select_edit_mode(mode_id: int) -> void:
 	mode_item_btn.button_pressed = (mode_id == RoomViewport.EditMode.PLACE_ITEM)
 	mode_start_btn.button_pressed = (mode_id == RoomViewport.EditMode.PLACE_START_POINT)
 	mode_npc_btn.button_pressed = (mode_id == RoomViewport.EditMode.PLACE_NPC)
+	if _mode_object_npc_btn != null:
+		_mode_object_npc_btn.button_pressed = (mode_id == RoomViewport.EditMode.PLACE_OBJECT_NPC)
 	mode_exit_btn.button_pressed = (mode_id == RoomViewport.EditMode.DRAW_EXIT)
 	mode_walk_green_btn.button_pressed = (mode_id == RoomViewport.EditMode.DRAW_WALKABLE)
 	mode_obst_rect_btn.button_pressed = (mode_id == RoomViewport.EditMode.DRAW_OBSTACLE_RECT)
 	mode_obst_poly_btn.button_pressed = (mode_id == RoomViewport.EditMode.DRAW_OBSTACLE)
 	mode_obst_circle_btn.button_pressed = (mode_id == RoomViewport.EditMode.DRAW_OBSTACLE_CIRCLE)
 	exit_templates_bar.visible = (mode_id == RoomViewport.EditMode.DRAW_EXIT)
+	if _add_custom_exit_btn != null:
+		_add_custom_exit_btn.visible = (mode_id == RoomViewport.EditMode.DRAW_EXIT)
 
 
 func _set_room_state_key(key: String) -> void:
@@ -633,6 +691,8 @@ func _set_room_state_key(key: String) -> void:
 	state_b_btn.button_pressed = (_active_state_key == "B")
 	state_c_btn.button_pressed = (_active_state_key == "C")
 	state_d_btn.button_pressed = (_active_state_key == "D")
+	for sk in _state_extra_btns.keys():
+		(_state_extra_btns[sk] as Button).button_pressed = (_active_state_key == str(sk))
 	room_viewport.set_active_state_key(_active_state_key)
 	_refresh_inspector()
 	_update_project_info_bar()
@@ -778,6 +838,12 @@ func _refresh_inspector() -> void:
 	exit_section.visible = false
 	start_point_section.visible = false
 	npc_section.visible = false
+	if _object_npc_section != null:
+		_object_npc_section.visible = false
+	if _active_states_box != null:
+		_active_states_box.visible = false
+	if _blockade_box != null:
+		_blockade_box.visible = false
 
 	var kind := room_viewport.selected_kind
 	var sid := room_viewport.selected_id
@@ -797,11 +863,16 @@ func _refresh_inspector() -> void:
 			obj_depth_option.select(clampi(cur_lvl - 1, 0, max_lvls - 1))
 			obj_blocks_below_check.button_pressed = bool(obj.get("blocks_objects_below", false))
 			var ostate := str(obj.get("only_in_state", "")).to_upper()
-			var state_idx := ["", "A", "B", "C", "D"].find(ostate)
+			var all_state_vals: Array[String] = [""]
+			for sk in RoomDocument.ROOM_STATE_KEYS:
+				all_state_vals.append(sk)
+			var state_idx := all_state_vals.find(ostate)
 			obj_state_option.select(maxi(0, state_idx))
 			_fill_cutscene_option(obj_cutscene_option, str(obj.get("linked_cutscene_id", "")))
 			obj_test_cutscene_btn.disabled = str(obj.get("linked_cutscene_id", "")).strip_edges().is_empty()
 			_fill_puzzle_profile_option(obj_puzzle_profile_option, str(obj.get("linked_puzzle_profile_id", "")))
+			_sync_active_states_checkboxes(obj)
+			_sync_blockade_ui(obj, false)
 			_syncing_ui = false
 			return
 
@@ -810,9 +881,10 @@ func _refresh_inspector() -> void:
 		if not ex.is_empty():
 			inspector_title.text = "Ausgang bearbeiten"
 			exit_section.visible = true
+			_rebuild_exit_template_option()
 			var tid := str(ex.get("template_id", "tuer"))
-			for i in range(RoomDocument.EXIT_TEMPLATES.size()):
-				if str(RoomDocument.EXIT_TEMPLATES[i]["id"]) == tid:
+			for i in range(exit_template_option.item_count):
+				if str(exit_template_option.get_item_metadata(i)) == tid:
 					exit_template_option.select(i)
 					break
 			exit_name_edit.text = str(ex.get("name", ""))
@@ -836,6 +908,8 @@ func _refresh_inspector() -> void:
 			exit_target_room_option.select(sel_r)
 			_fill_cutscene_option(exit_cutscene_option, str(ex.get("linked_cutscene_id", "")))
 			exit_test_cutscene_btn.disabled = str(ex.get("linked_cutscene_id", "")).strip_edges().is_empty()
+			_sync_active_states_checkboxes(ex)
+			_sync_blockade_ui(ex, true)
 			_syncing_ui = false
 			return
 
@@ -883,6 +957,32 @@ func _refresh_inspector() -> void:
 			npc_cond_mode_option.select(1 if mode == "flag_true" else (2 if mode == "flag_false" else 0))
 			npc_cond_flag_edit.text = str(vc.get("flag_name", ""))
 			npc_cond_flag_edit.visible = (mode != "always")
+			_sync_active_states_checkboxes(npc)
+			_sync_blockade_ui(npc, false)
+			_syncing_ui = false
+			return
+
+	if kind == "object_npc" and not sid.is_empty():
+		var onpc := RoomDocument.find_object_npc(room, sid)
+		if not onpc.is_empty() and _object_npc_section != null:
+			ObjectNpcDocument.ensure_defaults(onpc)
+			inspector_title.text = "ObjektNPC (Tier / beweglich)"
+			_object_npc_section.visible = true
+			_onpc_name_edit.text = str(onpc.get("name", "ObjektNPC"))
+			_onpc_frames_lbl.text = "%d Bild(er) geladen" % (onpc.get("frames", []) as Array).size()
+			_onpc_interval_spin.value = float(onpc.get("frame_interval_sec", 0.25))
+			_select_opt_meta(_onpc_behavior_opt, str(onpc.get("behavior", "animate_in_place")))
+			var osp: Array = onpc.get("start_pos", [360.0, 220.0])
+			var otp: Array = onpc.get("target_pos", [620.0, 140.0])
+			_onpc_sx_spin.value = float(osp[0]) if osp.size() >= 2 else 360.0
+			_onpc_sy_spin.value = float(osp[1]) if osp.size() >= 2 else 220.0
+			_onpc_tx_spin.value = float(otp[0]) if otp.size() >= 2 else 620.0
+			_onpc_ty_spin.value = float(otp[1]) if otp.size() >= 2 else 140.0
+			_onpc_speed_spin.value = float(onpc.get("move_speed", 180.0))
+			_select_opt_meta(_onpc_after_opt, str(onpc.get("after_reach", "hide")))
+			_select_opt_meta(_onpc_trigger_opt, str(onpc.get("trigger", "on_enter")))
+			_onpc_flag_edit.text = str(onpc.get("set_flag_name", ""))
+			_sync_active_states_checkboxes(onpc)
 			_syncing_ui = false
 			return
 
@@ -891,7 +991,9 @@ func _refresh_inspector() -> void:
 	room_section.visible = true
 	room_name_edit.text = str(room.get("name", ""))
 	var active_ch := ChapterDocument.find_chapter(ProjectManager.current_bundle, _active_chapter_id)
-	var start_rid := str(active_ch.get("start_room_id", "room_start"))
+	var start_rid := CharacterDocument.get_hero_start_room_id(ProjectManager.current_bundle)
+	if start_rid.is_empty():
+		start_rid = str(active_ch.get("start_room_id", "room_start"))
 	var is_start := (start_rid == _active_room_id)
 	set_start_room_btn.disabled = is_start
 	if is_start:
@@ -899,13 +1001,21 @@ func _refresh_inspector() -> void:
 	else:
 		var sr: Dictionary = ProjectManager.current_bundle.get("rooms", {}).get(start_rid, {})
 		start_room_badge_label.text = "Aktueller Startraum: %s" % str(sr.get("name", start_rid))
-	room_state_hint.text = "Du bearbeitest gerade Zustand %s (%s)." % [_active_state_key, "Standardbild" if _active_state_key == "A" else "Alternativbild"]
+	room_state_hint.text = "Du bearbeitest gerade Zustand %s (%s)." % [_active_state_key, "Hauptzustand" if _active_state_key == "A" else "Nebenzustand"]
 	var bg := RoomDocument.get_state_background(room, _active_state_key)
 	room_bg_path_label.text = ("Datei: %s\n(%s)" % [bg.get_file(), bg]) if not bg.is_empty() else "Noch kein Hintergrundbild für Zustand %s gewählt." % _active_state_key
 	room_state_b_check.visible = (_active_state_key != "A")
+	if _room_state_cond_box != null:
+		_room_state_cond_box.visible = (_active_state_key != "A")
 	if _active_state_key != "A":
+		var st_dict: Dictionary = room.get("room_states", {}).get(_active_state_key, {})
 		room_state_b_check.text = "Zustand %s aktivieren (Alternativbild)" % _active_state_key
-		room_state_b_check.button_pressed = bool(room.get("room_states", {}).get(_active_state_key, {}).get("enabled", false))
+		room_state_b_check.button_pressed = bool(st_dict.get("enabled", false))
+		if _room_state_cond_box != null:
+			_room_state_flag_edit.text = str(st_dict.get("condition_flag", ""))
+			_room_state_val_edit.text = str(st_dict.get("condition_value", "true"))
+			_room_state_prio_spin.value = float(st_dict.get("priority", RoomDocument.ROOM_STATE_DEFAULT_PRIORITIES.get(_active_state_key, 20)))
+			_update_copy_buttons_label()
 	max_chapters_spin.value = float(ChapterDocument.get_max_chapters(ProjectManager.current_bundle))
 	max_obj_layers_spin.value = float(RoomDocument.get_max_object_layers(room))
 	save_slots_spin.value = float(SaveManager.get_slot_count(ProjectManager.current_bundle))
@@ -982,7 +1092,7 @@ func _on_item_place_requested(stage_pos: Vector2) -> void:
 	var first_item: Dictionary = items[0]
 	_push_undo_snapshot()
 	var rect := Rect2(stage_pos - Vector2(40, 40), Vector2(80, 80))
-	var created := RoomDocument.add_item_field(r, first_item, rect, "")
+	var created := RoomDocument.add_item_field(r, first_item, rect, _active_state_key)
 	first_item["initial_room_id"] = _active_room_id
 	first_item["initial_position"] = [roundf(stage_pos.x), roundf(stage_pos.y)]
 	room_viewport.set_selection("object", str(created["id"]))
@@ -1070,28 +1180,29 @@ func _on_npc_place_requested(stage_pos: Vector2) -> void:
 		str(first_npc.get("name", "NPC")),
 		str(first_npc.get("id", "")),
 		stage_pos,
-		"front"
+		"front",
+		_active_state_key
 	)
 	room_viewport.set_selection("npc", str(created_npc["id"]))
 	_select_edit_mode(RoomViewport.EditMode.SELECT_MOVE)
 	ProjectManager.mark_dirty()
 	_refresh_inspector()
 	room_viewport.queue_redraw()
-	_set_status("NPC „%s“ im Raum platziert – rechts kannst du Figur, Textfarbe & Bedingung wählen." % str(created_npc["name"]))
+	_set_status("NPC „%s“ für Zustand %s platziert – rechts Figur, Zustände A–H & Weg-Blockade wählbar." % [str(created_npc["name"]), _active_state_key])
 
 
 func _on_set_current_as_start_room() -> void:
 	if _active_room_id.is_empty():
 		return
 	var ch := ChapterDocument.find_chapter(ProjectManager.current_bundle, _active_chapter_id)
-	if ch.is_empty():
-		return
-	ch["start_room_id"] = _active_room_id
+	if not ch.is_empty():
+		ch["start_room_id"] = _active_room_id
+	CharacterDocument.set_hero_start_room_id(ProjectManager.current_bundle, _active_room_id)
 	ProjectManager.mark_dirty()
 	_refresh_inspector()
 	_update_project_info_bar()
 	var r := _get_active_room()
-	_set_status("★ „%s“ ist jetzt der Startraum (hier erscheint die Spielfigur beim Start)." % str(r.get("name", _active_room_id)))
+	_set_status("★ „%s“ ist jetzt der Startraum der Hauptfigur (hier startet „Ohne Prolog testen“)." % str(r.get("name", _active_room_id)))
 
 
 func _fill_cutscene_option(opt: OptionButton, selected_id: String) -> void:
@@ -1178,14 +1289,21 @@ func _on_obj_props_changed(_unused: String) -> void:
 	var chosen_lvl := obj_depth_option.selected + 1
 	RoomDocument.set_object_layer_level(r, room_viewport.selected_id, chosen_lvl)
 	RoomDocument.set_object_blocks_below(r, room_viewport.selected_id, obj_blocks_below_check.button_pressed)
-	var state_vals := ["", "A", "B", "C", "D"]
-	obj["only_in_state"] = state_vals[clampi(obj_state_option.selected, 0, state_vals.size() - 1)]
+	var state_vals: Array[String] = [""]
+	for sk in RoomDocument.ROOM_STATE_KEYS:
+		state_vals.append(sk)
+	var chosen_state: String = state_vals[clampi(obj_state_option.selected, 0, state_vals.size() - 1)]
+	if chosen_state.is_empty():
+		RoomDocument.set_entry_active_states(obj, RoomDocument.ROOM_STATE_KEYS)
+	else:
+		RoomDocument.set_entry_active_states(obj, [chosen_state])
 	var lcid := str(obj_cutscene_option.get_item_metadata(obj_cutscene_option.selected)) if obj_cutscene_option.selected >= 0 else ""
 	obj["linked_cutscene_id"] = lcid
 	obj_test_cutscene_btn.disabled = lcid.is_empty()
 	if obj_puzzle_profile_option.selected >= 0:
 		obj["linked_puzzle_profile_id"] = str(obj_puzzle_profile_option.get_item_metadata(obj_puzzle_profile_option.selected))
 	ProjectManager.mark_dirty()
+	_sync_active_states_checkboxes(obj)
 	room_viewport.queue_redraw()
 
 
@@ -1216,14 +1334,15 @@ func _on_exit_template_changed(idx: int) -> void:
 		return
 	var r := _get_active_room()
 	var ex := RoomDocument.find_exit(r, room_viewport.selected_id)
-	if ex.is_empty() or idx < 0 or idx >= RoomDocument.EXIT_TEMPLATES.size():
+	if ex.is_empty() or idx < 0 or idx >= exit_template_option.item_count:
 		return
 	_push_undo_snapshot()
-	var tmpl: Dictionary = RoomDocument.EXIT_TEMPLATES[idx]
-	ex["template_id"] = str(tmpl["id"])
-	ex["name"] = str(tmpl["name"])
-	ex["hover_cursor"] = str(tmpl["hover_cursor"])
-	ex["target_facing"] = str(tmpl["default_facing"])
+	var tid := str(exit_template_option.get_item_metadata(idx))
+	var tmpl := GlobalExitTemplates.find_template(tid)
+	ex["template_id"] = str(tmpl.get("id", tid))
+	ex["name"] = str(tmpl.get("default_text", tmpl.get("name", "Ausgang")))
+	ex["hover_cursor"] = str(tmpl.get("hover_cursor", "exit_door"))
+	ex["target_facing"] = str(tmpl.get("default_facing", "front"))
 	ProjectManager.mark_dirty()
 	_refresh_inspector()
 	room_viewport.queue_redraw()
@@ -1582,18 +1701,33 @@ func _run_test_mode(mode_str: String) -> void:
 	var panel := win.get_child(0)
 	if panel.has_signal("epilog_test_closed") and not panel.epilog_test_closed.is_connected(_on_epilog_test_finished):
 		panel.epilog_test_closed.connect(_on_epilog_test_finished)
+	if panel.has_signal("single_section_test_closed") and not panel.single_section_test_closed.is_connected(_on_single_section_test_finished):
+		panel.single_section_test_closed.connect(_on_single_section_test_finished)
 	if panel.has_method("launch_quick_test_mode"):
-		panel.launch_quick_test_mode(_active_chapter_id, _active_room_id, mode_str)
+		var target_room := _active_room_id
+		if mode_str == "without_prolog":
+			var hero_start := CharacterDocument.get_hero_start_room_id(ProjectManager.current_bundle)
+			if not hero_start.is_empty():
+				target_room = hero_start
+		panel.launch_quick_test_mode(_active_chapter_id, target_room, mode_str)
 
 
-func _run_single_sequence_test(seq_data: Dictionary, start_main_idx: int = 0, start_sub_idx: int = 0) -> void:
-	var title_txt := "Sequenz testen – %s" % str(seq_data.get("name", "Sequenz"))
+func _run_single_sequence_test(
+	seq_data: Dictionary,
+	start_main_idx: int = 0,
+	start_sub_idx: int = 0,
+	single_section_only: bool = false,
+	section_is_main_step: bool = false
+) -> void:
+	var title_txt := ("Einzel-Abschnitt testen – %s" if single_section_only else "Sequenz testen – %s") % str(seq_data.get("name", "Sequenz"))
 	var win := open_popup("testing", title_txt, "res://src/editors/testing/test_mode_panel.tscn", Vector2i(1240, 820))
 	if win == null or win.get_child_count() == 0:
 		return
 	var panel := win.get_child(0)
+	if panel.has_signal("single_section_test_closed") and not panel.single_section_test_closed.is_connected(_on_single_section_test_finished):
+		panel.single_section_test_closed.connect(_on_single_section_test_finished)
 	if panel.has_method("launch_single_cutscene"):
-		panel.launch_single_cutscene(seq_data, _active_chapter_id, _active_room_id, start_main_idx, start_sub_idx)
+		panel.launch_single_cutscene(seq_data, _active_chapter_id, _active_room_id, start_main_idx, start_sub_idx, single_section_only, section_is_main_step)
 
 
 func _on_epilog_test_finished() -> void:
@@ -1601,6 +1735,13 @@ func _on_epilog_test_finished() -> void:
 	if _popup_windows.has("testing") and is_instance_valid(_popup_windows["testing"]):
 		(_popup_windows["testing"] as Window).hide()
 	_set_status("Epilog-Test abgeschlossen – willkommen zurück im Editor!")
+
+
+func _on_single_section_test_finished() -> void:
+	## Nach "Nur gewählten Abschnitt testen" sofort zurück in den Editor kehren!
+	if _popup_windows.has("testing") and is_instance_valid(_popup_windows["testing"]):
+		(_popup_windows["testing"] as Window).hide()
+	_set_status("Einzel-Abschnitt-Test abgeschlossen – zurück im Editor.")
 
 
 func _compute_safe_popup_size(requested: Vector2i) -> Vector2i:
@@ -1653,3 +1794,557 @@ func open_popup(key: String, title_text: String, scene_path: String, win_size: V
 func _set_status(msg: String) -> void:
 	if status_hint_label != null:
 		status_hint_label.text = msg
+
+
+# ------------------------------------------------------------------------------
+# v2.0.6 UI-Baukasten: Zustände E–H, Übernahme-Buttons, globale Ausgangs-Vorlagen,
+# ObjektNPC-Werkzeug, Aktiv-in-Zustand-[A..H]-Checkboxen & allgemeine Weg-Blockade
+# ------------------------------------------------------------------------------
+func _build_v206_ui_controls() -> void:
+	# 1. Links: Button „ObjektNPC (Tier/Objekt)“ direkt nach „NPC setzen“
+	var tools_parent := mode_npc_btn.get_parent()
+	if tools_parent != null:
+		_mode_object_npc_btn = Button.new()
+		_mode_object_npc_btn.toggle_mode = true
+		_mode_object_npc_btn.text = "🐦 ObjektNPC"
+		_mode_object_npc_btn.tooltip_text = "Einfacher ObjektNPC (z. B. fliegende Krähe, flatternder Vogel, weglaufender Hase) – frei im Raum & in der Luft!"
+		_mode_object_npc_btn.pressed.connect(func() -> void:
+			_select_edit_mode(RoomViewport.EditMode.PLACE_OBJECT_NPC)
+			_set_status("Klicke auf die Kulisse (auch in der Luft!), um einen neuen ObjektNPC zu platzieren.")
+		)
+		tools_parent.add_child(_mode_object_npc_btn)
+		tools_parent.move_child(_mode_object_npc_btn, mode_npc_btn.get_index() + 1)
+
+	# 2. Links: Button „+ Eigene Ausgangs-Vorlage“ direkt unter exit_templates_bar
+	var exit_bar_parent := exit_templates_bar.get_parent()
+	if exit_bar_parent != null:
+		_add_custom_exit_btn = Button.new()
+		_add_custom_exit_btn.text = "+ Eigene Ausgangs-Vorlage"
+		_add_custom_exit_btn.visible = false
+		_add_custom_exit_btn.pressed.connect(_open_custom_exit_template_dialog)
+		exit_bar_parent.add_child(_add_custom_exit_btn)
+		exit_bar_parent.move_child(_add_custom_exit_btn, exit_templates_bar.get_index() + 1)
+
+	# 3. Links: Zustände E, F, G, H direkt unter der A–D-Reihe
+	var state_row_parent := state_d_btn.get_parent()
+	if state_row_parent != null and state_row_parent.get_parent() != null:
+		var extra_row := HBoxContainer.new()
+		extra_row.add_theme_constant_override("separation", 4)
+		for sk in ["E", "F", "G", "H"]:
+			var sb := Button.new()
+			sb.toggle_mode = true
+			sb.text = sk
+			sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			sb.tooltip_text = "Kulissen-Zustand %s bearbeiten" % sk
+			var key_copy: String = sk
+			sb.pressed.connect(func() -> void: _set_room_state_key(key_copy))
+			extra_row.add_child(sb)
+			_state_extra_btns[sk] = sb
+		state_row_parent.get_parent().add_child(extra_row)
+		state_row_parent.get_parent().move_child(extra_row, state_row_parent.get_index() + 1)
+
+	# 4. Rechts im RoomSection: Bedingung & Übernahme-Buttons für Zustände B–H
+	_room_state_cond_box = VBoxContainer.new()
+	_room_state_cond_box.add_theme_constant_override("separation", 4)
+	_room_state_cond_box.visible = false
+	var cond_hdr := Label.new()
+	cond_hdr.text = "Ereignis-Bedingung für diesen Zustand:"
+	cond_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_room_state_cond_box.add_child(cond_hdr)
+	var cf_row := HBoxContainer.new()
+	_room_state_flag_edit = LineEdit.new()
+	_room_state_flag_edit.placeholder_text = "Flag (z. B. hebel_umgelegt)"
+	_room_state_flag_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_room_state_flag_edit.text_changed.connect(func(_t: String) -> void: _apply_room_state_condition())
+	_room_state_val_edit = LineEdit.new()
+	_room_state_val_edit.placeholder_text = "true"
+	_room_state_val_edit.custom_minimum_size = Vector2(58, 0)
+	_room_state_val_edit.text_changed.connect(func(_t: String) -> void: _apply_room_state_condition())
+	cf_row.add_child(_room_state_flag_edit)
+	cf_row.add_child(_room_state_val_edit)
+	_room_state_cond_box.add_child(cf_row)
+
+	var pr_row := HBoxContainer.new()
+	var pr_lbl := Label.new()
+	pr_lbl.text = "Priorität:"
+	_room_state_prio_spin = SpinBox.new()
+	_room_state_prio_spin.min_value = 1
+	_room_state_prio_spin.max_value = 999
+	_room_state_prio_spin.value = 20
+	_room_state_prio_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_room_state_prio_spin.value_changed.connect(func(_v: float) -> void: _apply_room_state_condition())
+	pr_row.add_child(pr_lbl)
+	pr_row.add_child(_room_state_prio_spin)
+	_room_state_cond_box.add_child(pr_row)
+
+	var copy_src_row := HBoxContainer.new()
+	var src_lbl := Label.new()
+	src_lbl.text = "Quelle:"
+	_room_copy_src_option = OptionButton.new()
+	_room_copy_src_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for sk in RoomDocument.ROOM_STATE_KEYS:
+		_room_copy_src_option.add_item("Zustand %s" % sk)
+		_room_copy_src_option.set_item_metadata(_room_copy_src_option.item_count - 1, sk)
+	_room_copy_src_option.item_selected.connect(func(_i: int) -> void: _update_copy_buttons_label())
+	_room_copy_linked_check = CheckBox.new()
+	_room_copy_linked_check.text = "Verknüpft"
+	copy_src_row.add_child(src_lbl)
+	copy_src_row.add_child(_room_copy_src_option)
+	copy_src_row.add_child(_room_copy_linked_check)
+	_room_state_cond_box.add_child(copy_src_row)
+
+	_room_copy_walk_btn = Button.new()
+	_room_copy_walk_btn.text = "Laufbereich aus Zustand A übernehmen"
+	_room_copy_walk_btn.pressed.connect(_on_copy_walkable_from_source)
+	_room_copy_obst_btn = Button.new()
+	_room_copy_obst_btn.text = "Sperr-Inseln aus Zustand A übernehmen"
+	_room_copy_obst_btn.pressed.connect(_on_copy_obstacles_from_source)
+	_room_state_cond_box.add_child(_room_copy_walk_btn)
+	_room_state_cond_box.add_child(_room_copy_obst_btn)
+	room_section.add_child(_room_state_cond_box)
+	room_section.move_child(_room_state_cond_box, room_state_b_check.get_index() + 1)
+
+	# 5. Rechts im Inspector-Haupt-VBox: Gemeinsame Sektion für ObjektNPC, [A..H]-Checkboxen & Weg-Blockade
+	var insp_parent := room_section.get_parent()
+	if insp_parent != null:
+		_build_object_npc_inspector(insp_parent)
+		_build_active_states_box(insp_parent)
+		_build_blockade_box(insp_parent)
+
+	# 6. Popup für „+ Eigene Ausgangs-Vorlage“
+	_custom_exit_dialog = ConfirmationDialog.new()
+	_custom_exit_dialog.title = "Eigene Ausgangs-Vorlage anlegen (projektübergreifend)"
+	var dl_v := VBoxContainer.new()
+	dl_v.add_theme_constant_override("separation", 6)
+	_custom_exit_name_edit = LineEdit.new()
+	_custom_exit_name_edit.placeholder_text = "Name der Vorlage (z. B. Geheimgang)"
+	_custom_exit_cursor_edit = LineEdit.new()
+	_custom_exit_cursor_edit.placeholder_text = "Standard-Hover-Cursor (z. B. exit_passage)"
+	_custom_exit_cursor_edit.text = "exit_door"
+	_custom_exit_text_edit = LineEdit.new()
+	_custom_exit_text_edit.placeholder_text = "Standard-Text beim Überfahren (z. B. Geheimgang)"
+	for pair in [["Vorlagen-Name:", _custom_exit_name_edit], ["Hover-Cursor:", _custom_exit_cursor_edit], ["Standard-Text:", _custom_exit_text_edit]]:
+		var l := Label.new()
+		l.text = str(pair[0])
+		dl_v.add_child(l)
+		dl_v.add_child(pair[1])
+	_custom_exit_dialog.add_child(dl_v)
+	_custom_exit_dialog.confirmed.connect(_on_confirm_custom_exit_template)
+	add_child(_custom_exit_dialog)
+
+	_onpc_img_dialog = FileDialog.new()
+	_onpc_img_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES
+	_onpc_img_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_onpc_img_dialog.filters = PackedStringArray(["*.png, *.bmp, *.gif ; Bilder & GIF-Animationen"])
+	_onpc_img_dialog.files_selected.connect(_on_room_object_npc_files_selected)
+	add_child(_onpc_img_dialog)
+
+
+func _build_active_states_box(insp_parent: Node) -> void:
+	_active_states_box = VBoxContainer.new()
+	_active_states_box.visible = false
+	_active_states_box.add_theme_constant_override("separation", 4)
+	_active_states_box.add_child(HSeparator.new())
+	var lbl := Label.new()
+	lbl.text = "Aktiv in Zustand:"
+	_active_states_box.add_child(lbl)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 2)
+	for sk in RoomDocument.ROOM_STATE_KEYS:
+		var cb := CheckBox.new()
+		cb.text = sk
+		var k_copy: String = sk
+		cb.toggled.connect(func(v: bool) -> void: _on_active_state_checkbox_toggled(k_copy, v))
+		grid.add_child(cb)
+		_active_state_checks[sk] = cb
+	_active_states_box.add_child(grid)
+	insp_parent.add_child(_active_states_box)
+
+
+func _build_blockade_box(insp_parent: Node) -> void:
+	_blockade_box = VBoxContainer.new()
+	_blockade_box.visible = false
+	_blockade_box.add_theme_constant_override("separation", 4)
+	_blockade_box.add_child(HSeparator.new())
+	var hdr := Label.new()
+	hdr.text = "Weg- / Ausgangs-Blockade:"
+	_blockade_box.add_child(hdr)
+	_block_enabled_check = CheckBox.new()
+	_block_enabled_check.text = "Weg / Ausgang blockieren"
+	_block_enabled_check.toggled.connect(func(_v: bool) -> void: _apply_blockade_changes())
+	_blockade_box.add_child(_block_enabled_check)
+	_block_exit_option = OptionButton.new()
+	_block_exit_option.item_selected.connect(func(_i: int) -> void: _apply_blockade_changes())
+	_blockade_box.add_child(_block_exit_option)
+	var rl := Label.new()
+	rl.text = "Weigerungstext (mehrzeilig möglich):"
+	_blockade_box.add_child(rl)
+	_block_refusal_edit = TextEdit.new()
+	_block_refusal_edit.custom_minimum_size = Vector2(0, 62)
+	_block_refusal_edit.text_changed.connect(_apply_blockade_changes)
+	_blockade_box.add_child(_block_refusal_edit)
+	_block_set_flag_edit = LineEdit.new()
+	_block_set_flag_edit.placeholder_text = "Flag setzen (z. B. exit_door_tried)"
+	_block_set_flag_edit.text_changed.connect(func(_t: String) -> void: _apply_blockade_changes())
+	_blockade_box.add_child(_block_set_flag_edit)
+	_block_disable_flag_edit = LineEdit.new()
+	_block_disable_flag_edit.placeholder_text = "Freigabe-Flag (Blockade aus wenn true)"
+	_block_disable_flag_edit.text_changed.connect(func(_t: String) -> void: _apply_blockade_changes())
+	_blockade_box.add_child(_block_disable_flag_edit)
+	_block_return_check = CheckBox.new()
+	_block_return_check.text = "Hauptfigur zum Startpunkt zurückschicken"
+	_block_return_check.button_pressed = true
+	_block_return_check.toggled.connect(func(_v: bool) -> void: _apply_blockade_changes())
+	_blockade_box.add_child(_block_return_check)
+	insp_parent.add_child(_blockade_box)
+
+
+func _build_object_npc_inspector(insp_parent: Node) -> void:
+	_object_npc_section = VBoxContainer.new()
+	_object_npc_section.visible = false
+	_object_npc_section.add_theme_constant_override("separation", 5)
+
+	var nl := Label.new()
+	nl.text = "Name (z. B. Krähe, Vogel, Hase):"
+	_onpc_name_edit = LineEdit.new()
+	_onpc_name_edit.text_changed.connect(func(_t: String) -> void: _apply_room_object_npc_changes())
+	_object_npc_section.add_child(nl)
+	_object_npc_section.add_child(_onpc_name_edit)
+
+	var img_row := HBoxContainer.new()
+	_onpc_frames_lbl = Label.new()
+	_onpc_frames_lbl.text = "0 Bilder"
+	_onpc_frames_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var add_img_b := Button.new()
+	add_img_b.text = "+ Bilder…"
+	add_img_b.pressed.connect(func() -> void: _onpc_img_dialog.popup_centered(Vector2i(760, 500)))
+	img_row.add_child(_onpc_frames_lbl)
+	img_row.add_child(add_img_b)
+	_object_npc_section.add_child(img_row)
+
+	var int_row := HBoxContainer.new()
+	var il := Label.new()
+	il.text = "Bildwechsel (Sek.):"
+	_onpc_interval_spin = SpinBox.new()
+	_onpc_interval_spin.min_value = 0.05
+	_onpc_interval_spin.max_value = 5.0
+	_onpc_interval_spin.step = 0.05
+	_onpc_interval_spin.value = 0.25
+	_onpc_interval_spin.value_changed.connect(func(_v: float) -> void: _apply_room_object_npc_changes())
+	int_row.add_child(il)
+	int_row.add_child(_onpc_interval_spin)
+	_object_npc_section.add_child(int_row)
+
+	_onpc_behavior_opt = OptionButton.new()
+	for bo in ObjectNpcDocument.BEHAVIORS:
+		_onpc_behavior_opt.add_item(str(bo["label"]))
+		_onpc_behavior_opt.set_item_metadata(_onpc_behavior_opt.item_count - 1, str(bo["id"]))
+	_onpc_behavior_opt.item_selected.connect(func(_i: int) -> void: _apply_room_object_npc_changes())
+	_object_npc_section.add_child(_onpc_behavior_opt)
+
+	var s_row := HBoxContainer.new()
+	var sl := Label.new()
+	sl.text = "Start X/Y:"
+	_onpc_sx_spin = _make_onpc_spin(1024.0, 360.0)
+	_onpc_sy_spin = _make_onpc_spin(768.0, 220.0)
+	s_row.add_child(sl)
+	s_row.add_child(_onpc_sx_spin)
+	s_row.add_child(_onpc_sy_spin)
+	_object_npc_section.add_child(s_row)
+
+	var t_row := HBoxContainer.new()
+	var tl := Label.new()
+	tl.text = "Ziel X/Y:"
+	_onpc_tx_spin = _make_onpc_spin(1024.0, 620.0)
+	_onpc_ty_spin = _make_onpc_spin(768.0, 140.0)
+	t_row.add_child(tl)
+	t_row.add_child(_onpc_tx_spin)
+	t_row.add_child(_onpc_ty_spin)
+	_object_npc_section.add_child(t_row)
+
+	var spd_row := HBoxContainer.new()
+	var spl := Label.new()
+	spl.text = "Tempo:"
+	_onpc_speed_spin = SpinBox.new()
+	_onpc_speed_spin.min_value = 20.0
+	_onpc_speed_spin.max_value = 1200.0
+	_onpc_speed_spin.step = 10.0
+	_onpc_speed_spin.value = 180.0
+	_onpc_speed_spin.value_changed.connect(func(_v: float) -> void: _apply_room_object_npc_changes())
+	spd_row.add_child(spl)
+	spd_row.add_child(_onpc_speed_spin)
+	_object_npc_section.add_child(spd_row)
+
+	_onpc_after_opt = OptionButton.new()
+	for ao in ObjectNpcDocument.AFTER_REACH_MODES:
+		_onpc_after_opt.add_item(str(ao["label"]))
+		_onpc_after_opt.set_item_metadata(_onpc_after_opt.item_count - 1, str(ao["id"]))
+	_onpc_after_opt.item_selected.connect(func(_i: int) -> void: _apply_room_object_npc_changes())
+	_object_npc_section.add_child(_onpc_after_opt)
+
+	_onpc_trigger_opt = OptionButton.new()
+	for to in ObjectNpcDocument.ROOM_TRIGGERS:
+		_onpc_trigger_opt.add_item(str(to["label"]))
+		_onpc_trigger_opt.set_item_metadata(_onpc_trigger_opt.item_count - 1, str(to["id"]))
+	_onpc_trigger_opt.item_selected.connect(func(_i: int) -> void: _apply_room_object_npc_changes())
+	_object_npc_section.add_child(_onpc_trigger_opt)
+
+	_onpc_flag_edit = LineEdit.new()
+	_onpc_flag_edit.placeholder_text = "Optionales Flag setzen (z. B. kraehe_weg)"
+	_onpc_flag_edit.text_changed.connect(func(_t: String) -> void: _apply_room_object_npc_changes())
+	_object_npc_section.add_child(_onpc_flag_edit)
+
+	var del_b := Button.new()
+	del_b.text = "ObjektNPC löschen"
+	del_b.pressed.connect(func() -> void: room_viewport.delete_selected_element())
+	_object_npc_section.add_child(del_b)
+
+	insp_parent.add_child(_object_npc_section)
+
+
+func _make_onpc_spin(max_v: float, init_v: float) -> SpinBox:
+	var sp := SpinBox.new()
+	sp.min_value = 0.0
+	sp.max_value = max_v
+	sp.step = 2.0
+	sp.value = init_v
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sp.value_changed.connect(func(_v: float) -> void: _apply_room_object_npc_changes())
+	return sp
+
+
+func _select_opt_meta(opt: OptionButton, target_meta: String) -> void:
+	if opt == null or opt.item_count == 0:
+		return
+	opt.select(0)
+	for i in range(opt.item_count):
+		if str(opt.get_item_metadata(i)) == target_meta:
+			opt.select(i)
+			return
+
+
+func _update_copy_buttons_label() -> void:
+	if _room_copy_src_option == null:
+		return
+	var src := str(_room_copy_src_option.get_item_metadata(maxi(0, _room_copy_src_option.selected)))
+	_room_copy_walk_btn.text = "Laufbereich aus Zustand %s übernehmen" % src
+	_room_copy_obst_btn.text = "Sperr-Inseln aus Zustand %s übernehmen" % src
+
+
+func _apply_room_state_condition() -> void:
+	if _syncing_ui or _active_state_key == "A":
+		return
+	var r := _get_active_room()
+	if r.is_empty():
+		return
+	RoomDocument.ensure_v2_room_fields(r)
+	var sd: Dictionary = r["room_states"][_active_state_key]
+	sd["condition_flag"] = _room_state_flag_edit.text.strip_edges()
+	var raw_val := _room_state_val_edit.text.strip_edges()
+	if raw_val.to_lower() == "true" or raw_val.is_empty():
+		sd["condition_value"] = true
+	elif raw_val.to_lower() == "false":
+		sd["condition_value"] = false
+	else:
+		sd["condition_value"] = raw_val
+	sd["priority"] = int(_room_state_prio_spin.value)
+	ProjectManager.mark_dirty()
+
+
+func _on_copy_walkable_from_source() -> void:
+	var r := _get_active_room()
+	if r.is_empty() or _active_state_key == "A":
+		return
+	var src := str(_room_copy_src_option.get_item_metadata(maxi(0, _room_copy_src_option.selected)))
+	var linked := _room_copy_linked_check.button_pressed
+	_push_undo_snapshot()
+	RoomDocument.copy_or_link_walkable(r, _active_state_key, src, linked)
+	room_viewport.rebuild_navigation()
+	room_viewport.queue_redraw()
+	ProjectManager.mark_dirty()
+	_set_status("Laufbereich von Zustand %s nach %s übernommen (%s)." % [src, _active_state_key, "verknüpft" if linked else "Kopie"])
+
+
+func _on_copy_obstacles_from_source() -> void:
+	var r := _get_active_room()
+	if r.is_empty() or _active_state_key == "A":
+		return
+	var src := str(_room_copy_src_option.get_item_metadata(maxi(0, _room_copy_src_option.selected)))
+	var linked := _room_copy_linked_check.button_pressed
+	_push_undo_snapshot()
+	RoomDocument.copy_or_link_obstacles(r, _active_state_key, src, linked)
+	room_viewport.rebuild_navigation()
+	room_viewport.queue_redraw()
+	ProjectManager.mark_dirty()
+	_set_status("Sperr-Inseln von Zustand %s nach %s übernommen (%s)." % [src, _active_state_key, "verknüpft" if linked else "Kopie"])
+
+
+func _open_custom_exit_template_dialog() -> void:
+	_custom_exit_name_edit.text = ""
+	_custom_exit_cursor_edit.text = "exit_door"
+	_custom_exit_text_edit.text = ""
+	if DisplayServer.get_name() != "headless":
+		_custom_exit_dialog.popup_centered(Vector2i(440, 240))
+
+
+func _on_confirm_custom_exit_template() -> void:
+	var tname := _custom_exit_name_edit.text.strip_edges()
+	if tname.is_empty():
+		return
+	var tcur := _custom_exit_cursor_edit.text.strip_edges()
+	var ttxt := _custom_exit_text_edit.text.strip_edges()
+	var created := GlobalExitTemplates.add_custom_template(tname, tcur if not tcur.is_empty() else "exit_door", ttxt if not ttxt.is_empty() else tname)
+	_build_exit_template_buttons()
+	_rebuild_exit_template_option()
+	if bool(created.get("ok", false)) and created.has("template"):
+		room_viewport.active_exit_template_id = str((created["template"] as Dictionary).get("id", "tuer"))
+	_update_exit_template_button_states()
+	_set_status("Eigene Ausgangs-Vorlage „%s“ global gespeichert (in allen Projekten verfügbar)." % tname)
+
+
+func _on_object_npc_place_requested(stage_pos: Vector2) -> void:
+	var r := _get_active_room()
+	if r.is_empty():
+		return
+	_push_undo_snapshot()
+	var count := RoomDocument.get_object_npcs(r).size() + 1
+	var created := ObjectNpcDocument.create_object_npc("ObjektNPC %d" % count, stage_pos, _active_state_key)
+	RoomDocument.add_object_npc(r, created)
+	room_viewport.set_selection("object_npc", str(created["id"]))
+	_select_edit_mode(RoomViewport.EditMode.SELECT_MOVE)
+	ProjectManager.mark_dirty()
+	_refresh_inspector()
+	room_viewport.queue_redraw()
+	_set_status("ObjektNPC „%s“ platziert – rechts Bilder (BMP/PNG/GIF), Verhalten & Auslöser wählen." % str(created["name"]))
+
+
+func _apply_room_object_npc_changes() -> void:
+	if _syncing_ui or room_viewport.selected_kind != "object_npc":
+		return
+	var r := _get_active_room()
+	var onpc := RoomDocument.find_object_npc(r, room_viewport.selected_id)
+	if onpc.is_empty():
+		return
+	onpc["name"] = _onpc_name_edit.text.strip_edges() if not _onpc_name_edit.text.strip_edges().is_empty() else "ObjektNPC"
+	onpc["frame_interval_sec"] = float(_onpc_interval_spin.value)
+	if _onpc_behavior_opt.selected >= 0:
+		onpc["behavior"] = str(_onpc_behavior_opt.get_item_metadata(_onpc_behavior_opt.selected))
+	onpc["start_pos"] = [float(_onpc_sx_spin.value), float(_onpc_sy_spin.value)]
+	onpc["target_pos"] = [float(_onpc_tx_spin.value), float(_onpc_ty_spin.value)]
+	RoomDocument.set_entry_transform_for_state(onpc, _active_state_key, Vector2(float(_onpc_sx_spin.value), float(_onpc_sy_spin.value)))
+	onpc["move_speed"] = float(_onpc_speed_spin.value)
+	if _onpc_after_opt.selected >= 0:
+		onpc["after_reach"] = str(_onpc_after_opt.get_item_metadata(_onpc_after_opt.selected))
+	if _onpc_trigger_opt.selected >= 0:
+		onpc["trigger"] = str(_onpc_trigger_opt.get_item_metadata(_onpc_trigger_opt.selected))
+	onpc["set_flag_name"] = _onpc_flag_edit.text.strip_edges()
+	ProjectManager.mark_dirty()
+	room_viewport.queue_redraw()
+
+
+func _on_room_object_npc_files_selected(paths: PackedStringArray) -> void:
+	if room_viewport.selected_kind != "object_npc":
+		return
+	var r := _get_active_room()
+	var onpc := RoomDocument.find_object_npc(r, room_viewport.selected_id)
+	if onpc.is_empty():
+		return
+	var pdir := ProjectManager.get_project_dir()
+	var added := 0
+	for p in paths:
+		var imp := ObjectNpcDocument.import_media_as_frames(p, pdir)
+		if bool(imp.get("ok", false)):
+			for rel in imp.get("paths", []):
+				(onpc["frames"] as Array).append(str(rel))
+				added += 1
+	if added > 0:
+		ProjectManager.mark_dirty()
+		room_viewport.invalidate_textures()
+		_refresh_inspector()
+		_set_status("%d Bild(er) zum ObjektNPC hinzugefügt." % added)
+
+
+func _get_selected_entry_for_state_or_blockade() -> Dictionary:
+	var r := _get_active_room()
+	if r.is_empty():
+		return {}
+	match room_viewport.selected_kind:
+		"object": return RoomDocument.find_object(r, room_viewport.selected_id)
+		"exit": return RoomDocument.find_exit(r, room_viewport.selected_id)
+		"npc": return RoomDocument.find_npc(r, room_viewport.selected_id)
+		"object_npc": return RoomDocument.find_object_npc(r, room_viewport.selected_id)
+	return {}
+
+
+func _sync_active_states_checkboxes(entry: Dictionary) -> void:
+	if _active_states_box == null:
+		return
+	_active_states_box.visible = true
+	var active := RoomDocument.get_entry_active_states(entry)
+	for sk in RoomDocument.ROOM_STATE_KEYS:
+		if _active_state_checks.has(sk):
+			(_active_state_checks[sk] as CheckBox).set_pressed_no_signal(active.has(sk))
+
+
+func _on_active_state_checkbox_toggled(state_key: String, checked: bool) -> void:
+	if _syncing_ui:
+		return
+	var entry := _get_selected_entry_for_state_or_blockade()
+	if entry.is_empty():
+		return
+	RoomDocument.set_entry_active_in_state(entry, state_key, checked)
+	ProjectManager.mark_dirty()
+	room_viewport.queue_redraw()
+
+
+func _sync_blockade_ui(entry: Dictionary, is_exit_itself: bool) -> void:
+	if _blockade_box == null:
+		return
+	_blockade_box.visible = true
+	_block_enabled_check.set_pressed_no_signal(bool(entry.get("block_enabled", false)))
+	_block_exit_option.visible = not is_exit_itself
+	if not is_exit_itself:
+		_block_exit_option.clear()
+		_block_exit_option.add_item("(Alle Ausgänge dieses Raums)")
+		_block_exit_option.set_item_metadata(0, "")
+		var cur_ex := str(entry.get("block_exit_id", ""))
+		var sel := 0
+		for ex in RoomDocument.get_exits(_get_active_room()):
+			if typeof(ex) == TYPE_DICTIONARY:
+				var eid := str(ex.get("id", ""))
+				var idx := _block_exit_option.item_count
+				_block_exit_option.add_item("Ausgang: %s" % str(ex.get("name", eid)))
+				_block_exit_option.set_item_metadata(idx, eid)
+				if eid == cur_ex:
+					sel = idx
+		_block_exit_option.select(sel)
+	_block_refusal_edit.text = str(entry.get("block_refusal_text", ""))
+	_block_set_flag_edit.text = str(entry.get("block_set_flag", ""))
+	_block_disable_flag_edit.text = str(entry.get("block_disable_flag", ""))
+	_block_return_check.set_pressed_no_signal(bool(entry.get("block_return_to_start", true)))
+
+
+func _apply_blockade_changes() -> void:
+	if _syncing_ui:
+		return
+	var entry := _get_selected_entry_for_state_or_blockade()
+	if entry.is_empty():
+		return
+	var ex_id := ""
+	if _block_exit_option.visible and _block_exit_option.selected >= 0:
+		ex_id = str(_block_exit_option.get_item_metadata(_block_exit_option.selected))
+	RoomDocument.set_entry_blockade(
+		entry,
+		_block_enabled_check.button_pressed,
+		ex_id,
+		_block_refusal_edit.text,
+		_block_set_flag_edit.text.strip_edges(),
+		true,
+		_block_return_check.button_pressed,
+		_block_disable_flag_edit.text.strip_edges(),
+		true
+	)
+	ProjectManager.mark_dirty()
+	room_viewport.queue_redraw()

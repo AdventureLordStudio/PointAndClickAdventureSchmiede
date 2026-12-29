@@ -95,6 +95,7 @@ static func create_default_main_step(title: String = "Szene 1", image_path: Stri
 		"change_room_id": "",
 		"audio_tracks": create_default_audio_tracks(),
 		"scene_characters": [], # [{character_id, name, start_pos: [x,y], start_facing}]
+		"object_npcs": [], # Bewegliche ObjektNPCs (Tiere, fliegende Vögel, Hasen …)
 		"substeps": [create_default_substep("Hier steht dein Text …")],
 	}
 
@@ -117,6 +118,7 @@ static func create_default_substep(text: String = "Hier steht dein Text …") ->
 		"actor_facing": "front",
 		"actor_target_pos": [640.0, 580.0],
 		"actor_walk_speed": 180.0,
+		"object_npcs": [], # ObjektNPCs, die exakt bei diesem Unterschritt starten
 		"voice_file": "",
 		"voice_volume_pct": 100,
 		"audio_tracks": create_default_audio_tracks(),
@@ -181,6 +183,8 @@ static func ensure_substep_defaults(sub: Dictionary) -> Dictionary:
 		sub["actor_target_pos"] = [640.0, 580.0]
 	if not sub.has("actor_walk_speed"):
 		sub["actor_walk_speed"] = 180.0
+	if not sub.has("object_npcs") or typeof(sub["object_npcs"]) != TYPE_ARRAY:
+		sub["object_npcs"] = []
 	if not sub.has("voice_file"):
 		sub["voice_file"] = str(sub.get("audio_file", ""))
 	if not sub.has("voice_volume_pct"):
@@ -207,6 +211,8 @@ static func ensure_main_step_defaults(ms: Dictionary, index_fallback: int = 0) -
 	ensure_audio_tracks(ms)
 	if not ms.has("scene_characters") or typeof(ms["scene_characters"]) != TYPE_ARRAY:
 		ms["scene_characters"] = []
+	if not ms.has("object_npcs") or typeof(ms["object_npcs"]) != TYPE_ARRAY:
+		ms["object_npcs"] = []
 	if not ms.has("substeps") or typeof(ms["substeps"]) != TYPE_ARRAY:
 		ms["substeps"] = []
 	for s in ms["substeps"]:
@@ -478,6 +484,33 @@ static func remove_scene_character(main_step: Dictionary, char_id: String) -> bo
 	return false
 
 
+static func add_object_npc_to_main_step(main_step: Dictionary, obj_npc: Dictionary) -> Dictionary:
+	if not main_step.has("object_npcs") or typeof(main_step["object_npcs"]) != TYPE_ARRAY:
+		main_step["object_npcs"] = []
+	ObjectNpcDocument.ensure_defaults(obj_npc)
+	(main_step["object_npcs"] as Array).append(obj_npc)
+	return obj_npc
+
+
+static func add_object_npc_to_substep(substep: Dictionary, obj_npc: Dictionary) -> Dictionary:
+	if not substep.has("object_npcs") or typeof(substep["object_npcs"]) != TYPE_ARRAY:
+		substep["object_npcs"] = []
+	ObjectNpcDocument.ensure_defaults(obj_npc)
+	(substep["object_npcs"] as Array).append(obj_npc)
+	return obj_npc
+
+
+static func remove_object_npc_from_step(step_dict: Dictionary, obj_npc_id: String) -> bool:
+	var arr: Variant = step_dict.get("object_npcs", [])
+	if typeof(arr) != TYPE_ARRAY:
+		return false
+	for i in range((arr as Array).size()):
+		if typeof(arr[i]) == TYPE_DICTIONARY and str(arr[i].get("id", "")) == obj_npc_id:
+			(arr as Array).remove_at(i)
+			return true
+	return false
+
+
 # ------------------------------------------------------------------------------
 # Legacy API (erhält Kompatibilität mit allen bestehenden Tests [40]–[43]!)
 # ------------------------------------------------------------------------------
@@ -514,7 +547,7 @@ static func remove_step(seq: Dictionary, idx: int) -> bool:
 
 
 # ------------------------------------------------------------------------------
-# Abspiel-Aufbereitung & Zustands-Berechnung für „Ab gewähltem Schritt testen“
+# Abspiel-Aufbereitung & Zustands-Berechnung für „Nur gewählten Abschnitt testen“
 # ------------------------------------------------------------------------------
 static func flatten_playback_steps(seq: Dictionary) -> Array[Dictionary]:
 	## Wandelt alle Haupt- und Unterschritte in eine flache Abspielliste um.
@@ -554,6 +587,8 @@ static func _make_flat_entry(
 		"image": str(ms.get("image", "")),
 		"change_room_id": str(ms.get("change_room_id", "")) if is_first_in_main else "",
 		"scene_characters": (ms.get("scene_characters", []) as Array).duplicate(true),
+		"main_object_npcs": (ms.get("object_npcs", []) as Array).duplicate(true),
+		"sub_object_npcs": (sub.get("object_npcs", []) as Array).duplicate(true),
 		"is_first_in_main": is_first_in_main,
 		"fade_after_this_step": fade_after,
 		"main_audio_tracks": (ms.get("audio_tracks", create_default_audio_tracks()) as Dictionary).duplicate(true),

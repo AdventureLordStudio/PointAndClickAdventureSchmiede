@@ -135,6 +135,10 @@ func get_tooltip_at_logical_pos(lpos: Vector2) -> String:
 			var obj := RoomDocument.find_object(session.get_current_room(), hid)
 			var tt := str(obj.get("tooltip_text", "")).strip_edges()
 			return tt if not tt.is_empty() else str(obj.get("name", ""))
+		"object_npc":
+			for rt in session.room_object_npcs:
+				if typeof(rt) == TYPE_DICTIONARY and str(rt.get("id", "")) == hid:
+					return str(rt.get("name", hid))
 	return ""
 
 
@@ -173,7 +177,7 @@ func _draw() -> void:
 	var rect := _compute_stage_rect(lsize)
 	var scale_f := rect.size.x / maxf(1.0, float(lsize.x))
 
-	# Raum-Hintergrund (Zustand A/B + aktive Hintergrund-Variante!)
+	# Raum-Hintergrund (Zustand A–H + aktive Hintergrund-Variante!)
 	draw_rect(rect, Color(0.11, 0.14, 0.19, 1.0), true)
 	var active_variant := session.get_active_background_variant_id()
 	var active_rstate := session.get_active_room_state_key()
@@ -184,12 +188,12 @@ func _draw() -> void:
 	if bg_tex != null:
 		draw_texture_rect(bg_tex, rect, false)
 
-	# Isolierter Raumzustand (streng nur dieser Raum!)
+	# Isolierter Raumzustand (streng nur dieser Raum & aktiver Kulissen-Zustand A–H!)
 	var rstate: Dictionary = session.active_room_restore.get("room_state", {})
 	var obj_states: Dictionary = rstate.get("object_states", {})
 	var drawables: Array[Dictionary] = []
 
-	# 1. Raumobjekte (gefiltert nach aktiver Variante & Zustand A/B!)
+	# 1. Raumobjekte (gefiltert nach aktiver Variante & Zustand A–H!)
 	for obj in room.get("objects", []):
 		if typeof(obj) != TYPE_DICTIONARY:
 			continue
@@ -207,13 +211,15 @@ func _draw() -> void:
 				cur_state = int(obj_states[oid]["state"])
 		if not vis:
 			continue
-		var pos_arr: Array = obj.get("position", [0, 0])
+		var st_tf := RoomDocument.get_entry_transform_for_state(obj, active_rstate)
+		var pos_arr: Array = st_tf.get("position", obj.get("position", [0, 0]))
 		var baseline := float(obj.get("baseline_y", float(pos_arr[1]) + 80.0))
 		drawables.append({
 			"kind": "object",
 			"z": int(obj.get("z_index", 10)),
 			"baseline": baseline,
 			"state": cur_state,
+			"state_key": active_rstate,
 			"data": obj,
 		})
 
@@ -230,7 +236,7 @@ func _draw() -> void:
 			"data": {"item": raw_item, "position": item_pos},
 		})
 
-	# 3. NPCs in diesem Raum (v1.x placed_characters + v2.0 npcs mit Sichtbarkeits-Bedingung)
+	# 3. NPCs in diesem Raum (v1.x placed_characters + v2.0 npcs mit Sichtbarkeits-Bedingung & Zustand A–H)
 	var npc_states: Dictionary = session.save_data.get("global_state", {}).get("npc_states", {})
 	for pc in room.get("placed_characters", []):
 		if typeof(pc) != TYPE_DICTIONARY:
@@ -254,7 +260,8 @@ func _draw() -> void:
 			continue
 		if not RoomDocument.is_active_in_room_state(npc, active_rstate) or not _is_room_npc_visible(npc):
 			continue
-		var p_arr2: Array = npc.get("position", [420, 540])
+		var n_tf := RoomDocument.get_entry_transform_for_state(npc, active_rstate)
+		var p_arr2: Array = n_tf.get("position", npc.get("position", [420, 540]))
 		var p_vec2 := Vector2(float(p_arr2[0]), float(p_arr2[1]))
 		drawables.append({
 			"kind": "npc",
@@ -266,6 +273,18 @@ func _draw() -> void:
 				"position": p_vec2,
 				"facing": str(npc.get("facing", "front")),
 			},
+		})
+
+	# 3b. ObjektNPCs in der Kulisse (fliegende Krähen, flatternde Vögel, weglaufende Hasen …)
+	for rt_onpc in session.room_object_npcs:
+		if typeof(rt_onpc) != TYPE_DICTIONARY or not bool(rt_onpc.get("visible", true)):
+			continue
+		var opos: Vector2 = rt_onpc.get("pos", Vector2(360.0, 220.0))
+		drawables.append({
+			"kind": "object_npc",
+			"z": int(rt_onpc.get("layer_level", 4)) * 10,
+			"baseline": opos.y,
+			"data": rt_onpc,
 		})
 
 	# 4. Spielfigur
@@ -290,9 +309,11 @@ func _draw() -> void:
 	for d in drawables:
 		match str(d["kind"]):
 			"object":
-				_draw_room_object(d["data"], int(d.get("state", 0)), rect, scale_f, font)
+				_draw_room_object(d["data"], int(d.get("state", 0)), rect, scale_f, font, str(d.get("state_key", "A")))
 			"item":
 				_draw_room_item(d["data"], rect, scale_f, font)
+			"object_npc":
+				_draw_object_npc(d["data"], rect, scale_f, font)
 			"npc", "player":
 				_draw_character(d["data"], str(d["kind"]) == "player", rect, scale_f, font)
 
@@ -354,8 +375,9 @@ func _draw() -> void:
 	draw_rect(rect, Color(0.28, 0.35, 0.45, 0.9), false, 2.0)
 
 
-func _draw_room_object(obj: Dictionary, current_state: int, stage_rect: Rect2, scale_f: float, font: Font) -> void:
-	var pos_arr: Array = obj.get("position", [0, 0])
+func _draw_room_object(obj: Dictionary, current_state: int, stage_rect: Rect2, scale_f: float, font: Font, state_key: String = "A") -> void:
+	var st_tf := RoomDocument.get_entry_transform_for_state(obj, state_key)
+	var pos_arr: Array = st_tf.get("position", obj.get("position", [0, 0]))
 	var sc_arr: Array = obj.get("scale", [1.0, 1.0])
 	var pos := stage_rect.position + Vector2(float(pos_arr[0]), float(pos_arr[1])) * scale_f
 	var opacity := clampf(float(obj.get("opacity", 1.0)), 0.0, 1.0)
@@ -366,11 +388,30 @@ func _draw_room_object(obj: Dictionary, current_state: int, stage_rect: Rect2, s
 		draw_texture_rect(tex, Rect2(pos, draw_size), false, Color(1, 1, 1, opacity))
 	elif show_debug_hotspots:
 		# Nur im explizit eingeschalteten Testmodus-Debug sichtbar – im Spiel & Player IMMER unsichtbar!
-		var lrect := _get_object_hit_rect(obj)
+		var lrect := _get_object_hit_rect(obj, state_key)
 		var box := Rect2(stage_rect.position + lrect.position * scale_f, lrect.size * scale_f)
 		draw_rect(box, Color(0.24, 0.52, 0.85, 0.22), true)
 		draw_rect(box, Color(0.55, 0.78, 1.0, 0.75), false, 1.5)
 		draw_string(font, box.position + Vector2(6, 18), str(obj.get("name", obj.get("id", ""))), HORIZONTAL_ALIGNMENT_LEFT, maxf(20.0, box.size.x - 10), 12, Color(0.92, 0.95, 1.0, 0.9))
+
+
+func _draw_object_npc(rt: Dictionary, stage_rect: Rect2, scale_f: float, font: Font) -> void:
+	if not bool(rt.get("visible", true)):
+		return
+	var lpos: Vector2 = rt.get("pos", Vector2(360.0, 220.0))
+	var spos := stage_rect.position + lpos * scale_f
+	var fpath := ObjectNpcDocument.get_current_frame_path(rt)
+	var tex: ImageTexture = _load_tex(fpath) if not fpath.is_empty() else null
+	var sc := clampf(float(rt.get("scale", 1.0)), 0.1, 5.0)
+	if tex != null:
+		var sw := float(tex.get_width()) * sc * scale_f
+		var sh := float(tex.get_height()) * sc * scale_f
+		draw_texture_rect(tex, Rect2(spos.x - sw * 0.5, spos.y - sh * 0.5, sw, sh), false)
+	else:
+		var r := maxf(12.0, 20.0 * sc * scale_f)
+		draw_circle(spos, r, Color(0.24, 0.78, 0.68, 0.88))
+		draw_arc(spos, r, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.9), 1.6)
+		draw_string(font, spos + Vector2(-45, -r - 6), str(rt.get("name", "ObjektNPC")), HORIZONTAL_ALIGNMENT_CENTER, 90.0, 11, Color(0.88, 1.0, 0.95))
 
 
 func _draw_room_item(entry: Dictionary, stage_rect: Rect2, scale_f: float, font: Font) -> void:
@@ -450,11 +491,11 @@ func _draw_character(info: Dictionary, is_player: bool, stage_rect: Rect2, scale
 	if label.is_empty():
 		label = str(ch.get("name", cid))
 
-	# Passende Animation inkl. Richtungs-Sprechen, Untätigkeit (1–6) & sicherem Fallback auflösen
+	# Passende Animation inkl. Richtungs-Sprechen, Untätigkeit (1–6), Gestaltswechsel & sicherem Fallback auflösen
 	var facing := str(info.get("facing", ch.get("default_facing", "front")))
-	var anim_name := session.mover.current_animation if is_player else ("idle_" + facing)
-	var is_busy := (is_player and session.mover.is_moving) or session.dialog_runner.is_active
-	if session.dialog_runner.is_active and str(session.dialog_runner.current_line_info.get("speaker_id", "")) == str(ch.get("id", cid)):
+	var anim_name := session.mover.current_animation if is_player else ("walk_" + facing if bool(info.get("is_moving", false)) else "idle_" + facing)
+	var is_busy := (is_player and session.mover.is_moving) or session.dialog_runner.is_active or bool(info.get("is_moving", false))
+	if bool(info.get("is_talking", false)) or (session.dialog_runner.is_active and str(session.dialog_runner.current_line_info.get("speaker_id", "")) == str(ch.get("id", cid))):
 		anim_name = CharacterDocument.get_talk_animation_id(ch, facing)
 	else:
 		var idle_state: Dictionary = _idle_runtime.get(str(ch.get("id", cid)), {})
@@ -466,7 +507,8 @@ func _draw_character(info: Dictionary, is_player: bool, stage_rect: Rect2, scale
 	if _idle_runtime.has(str(ch.get("id", cid))) and anim_name.begins_with("idle_action_"):
 		anim_elapsed = float(_idle_runtime[str(ch.get("id", cid))].get("active_elapsed", 0.0))
 
-	var frame_path := CharacterDocument.get_frame_path_at_time(ch, anim_name, anim_elapsed) if not ch.is_empty() else ""
+	var gflags: Dictionary = session.save_data.get("global_state", {}).get("flags", {})
+	var frame_path := CharacterDocument.get_frame_path_for_visual_state(ch, anim_name, anim_elapsed, gflags) if not ch.is_empty() else ""
 	var sprite_tex: ImageTexture = _load_tex(frame_path) if not frame_path.is_empty() else null
 
 	var char_scale := clampf(float(ch.get("scale", 1.0)), 0.1, 5.0)
@@ -562,6 +604,11 @@ func _draw_story_sequence_overlay(stage_rect: Rect2, scale_f: float, fallback_fo
 			"is_moving": is_walk,
 			"is_talking": is_talk,
 		}, false, stage_rect, scale_f, fallback_font)
+
+	# Bewegliche ObjektNPCs in Prolog / Epilog / Zwischensequenz (z. B. fliegende Krähen, Vögel, Hasen)
+	for srt in session.story_object_npcs:
+		if typeof(srt) == TYPE_DICTIONARY and bool(srt.get("visible", true)):
+			_draw_object_npc(srt, stage_rect, scale_f, fallback_font)
 
 	# Frei auf 1024×768 positionierter Text dieses Unterschritts
 	var text := str(step.get("text", "")).strip_edges()
@@ -736,7 +783,15 @@ func _screen_to_logical(screen_pos: Vector2) -> Vector2:
 	return Vector2(rel.x * float(lsize.x), rel.y * float(lsize.y))
 
 
-func _get_object_hit_rect(obj: Dictionary) -> Rect2:
+func _get_object_hit_rect(obj: Dictionary, state_key: String = "A") -> Rect2:
+	var st_map: Variant = obj.get("state_transforms", {})
+	var sk := RoomDocument.normalize_state_key(state_key)
+	if typeof(st_map) == TYPE_DICTIONARY and (st_map as Dictionary).has(sk):
+		var td: Dictionary = (st_map as Dictionary)[sk]
+		var sp: Array = td.get("position", [0, 0])
+		var ss: Array = td.get("size", [110, 80])
+		if sp.size() >= 2 and ss.size() >= 2:
+			return Rect2(float(sp[0]), float(sp[1]), float(ss[0]), float(ss[1]))
 	var hr: Array = obj.get("hotspot_rect", [])
 	if hr.size() == 4:
 		return Rect2(float(hr[0]), float(hr[1]), float(hr[2]), float(hr[3]))
@@ -762,7 +817,7 @@ func _get_object_hit_rect(obj: Dictionary) -> Rect2:
 	return Rect2(float(pos_arr[0]), float(pos_arr[1]), 110.0, 80.0)
 
 
-func _point_hits_object(obj: Dictionary, lpos: Vector2) -> bool:
+func _point_hits_object(obj: Dictionary, lpos: Vector2, state_key: String = "A") -> bool:
 	var poly: Array = obj.get("interaction_polygon", [])
 	if poly.size() >= 3:
 		var pvec := PackedVector2Array()
@@ -771,7 +826,7 @@ func _point_hits_object(obj: Dictionary, lpos: Vector2) -> bool:
 				pvec.append(Vector2(float(pt[0]), float(pt[1])))
 		if pvec.size() >= 3 and Geometry2D.is_point_in_polygon(lpos, pvec):
 			return true
-	return _get_object_hit_rect(obj).has_point(lpos)
+	return _get_object_hit_rect(obj, state_key).has_point(lpos)
 
 
 func _hit_test(lpos: Vector2) -> Dictionary:
@@ -798,8 +853,16 @@ func _hit_test(lpos: Vector2) -> Dictionary:
 				vis = bool(obj_states[oid]["visible"])
 			if obj_states[oid].has("state"):
 				cur_st = int(obj_states[oid]["state"])
-		if vis and cur_st == 0 and _point_hits_object(obj, lpos):
+		if vis and cur_st == 0 and _point_hits_object(obj, lpos, active_rstate):
 			return {"id": oid, "kind": "object"}
+
+	# 0b. Sichtbare ObjektNPCs im aktuellen Raum (z. B. flatternde Vögel, Krähen, Hasen)
+	for rt_onpc in session.room_object_npcs:
+		if typeof(rt_onpc) != TYPE_DICTIONARY or not bool(rt_onpc.get("visible", true)):
+			continue
+		var opos: Vector2 = rt_onpc.get("pos", Vector2(360.0, 220.0))
+		if lpos.distance_to(opos) <= 38.0:
+			return {"id": str(rt_onpc.get("id", "")), "kind": "object_npc"}
 
 	# 1. Sichtbare Gegenstände im Raum
 	for raw_item in InventoryService.get_visible_items_in_room(session.bundle, session.save_data, room):
@@ -810,7 +873,7 @@ func _hit_test(lpos: Vector2) -> Dictionary:
 		if lpos.distance_to(ipos) <= 32.0:
 			return {"id": iid, "kind": "item"}
 
-	# 2. NPCs im Raum (v1.x placed_characters + v2.0 npcs mit Bedingung)
+	# 2. NPCs im Raum (v1.x placed_characters + v2.0 npcs mit Bedingung & Zustand A–H)
 	var npc_states: Dictionary = session.save_data.get("global_state", {}).get("npc_states", {})
 	for pc in room.get("placed_characters", []):
 		if typeof(pc) != TYPE_DICTIONARY:
@@ -830,20 +893,23 @@ func _hit_test(lpos: Vector2) -> Dictionary:
 			continue
 		if not RoomDocument.is_active_in_room_state(npc, active_rstate) or not _is_room_npc_visible(npc):
 			continue
-		var pa2: Array = npc.get("position", [420, 540])
+		var n_tf := RoomDocument.get_entry_transform_for_state(npc, active_rstate)
+		var pa2: Array = n_tf.get("position", npc.get("position", [420, 540]))
 		var p2 := Vector2(float(pa2[0]), float(pa2[1]))
 		if Rect2(p2.x - 28, p2.y - 84, 56, 88).has_point(lpos):
 			return {"id": str(npc.get("id", "")), "kind": "npc"}
 
-	# 3. 11 Ausgangs-Felder (Exits)
+	# 3. Ausgangs-Felder (Exits, per Zustand A–H gefiltert & positioniert)
 	for ex in RoomDocument.get_exits(room):
 		if typeof(ex) != TYPE_DICTIONARY or not RoomDocument.is_active_in_room_state(ex, active_rstate):
 			continue
-		var er: Array = ex.get("rect", [])
-		if er.size() == 4 and Rect2(float(er[0]), float(er[1]), float(er[2]), float(er[3])).has_point(lpos):
+		var etf := RoomDocument.get_entry_transform_for_state(ex, active_rstate)
+		var ep: Array = etf.get("position", [])
+		var es: Array = etf.get("size", [])
+		if ep.size() >= 2 and es.size() >= 2 and Rect2(float(ep[0]), float(ep[1]), float(es[0]), float(es[1])).has_point(lpos):
 			return {"id": str(ex.get("id", "")), "kind": "exit"}
 
-	# 4. Raumobjekte (höchstes Z zuerst, gefiltert nach Variante & Raum-Zustand A/B!)
+	# 4. Raumobjekte (höchstes Z zuerst, gefiltert nach Variante & Raum-Zustand A–H!)
 	for obj in objs:
 		if not RoomDocument.is_object_active_for_variant(obj, active_variant):
 			continue
@@ -855,7 +921,7 @@ func _hit_test(lpos: Vector2) -> Dictionary:
 			vis = bool(obj_states[oid]["visible"])
 		if not vis:
 			continue
-		if _point_hits_object(obj, lpos):
+		if _point_hits_object(obj, lpos, active_rstate):
 			return {"id": oid, "kind": "object"}
 	return {"id": "", "kind": "floor"}
 

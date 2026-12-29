@@ -82,6 +82,156 @@ static func load_gif_first_frame(file_path: String) -> Dictionary:
 	return decode_gif_bytes(bytes)
 
 
+static func load_gif_all_frames(file_path: String) -> Dictionary:
+	## Lädt alle Einzelbilder eines (auch animierten) GIFs inkl. Transparenz für ObjektNPCs & Figuren.
+	if not FileAccess.file_exists(file_path):
+		return {"ok": false, "frames": [], "error": "GIF-Datei nicht gefunden: %s" % file_path}
+	var bytes := FileAccess.get_file_as_bytes(file_path)
+	var first := decode_gif_bytes(bytes)
+	if not bool(first.get("ok", false)):
+		return {"ok": false, "frames": [], "error": str(first.get("error", "Ungültiges GIF."))}
+	return decode_gif_all_bytes(bytes)
+
+
+static func decode_gif_all_bytes(bytes: PackedByteArray) -> Dictionary:
+	if bytes.size() < 14:
+		return {"ok": false, "frames": [], "error": "GIF-Datei zu klein."}
+	var header := bytes.slice(0, 6).get_string_from_ascii()
+	if header != "GIF87a" and header != "GIF89a":
+		return {"ok": false, "frames": [], "error": "Ungültiger GIF-Header."}
+	var screen_w := _u16(bytes, 6)
+	var screen_h := _u16(bytes, 8)
+	if screen_w <= 0 or screen_h <= 0 or screen_w > 8192 or screen_h > 8192:
+		return {"ok": false, "frames": [], "error": "Ungültige GIF-Abmessungen."}
+	var packed := int(bytes[10])
+	var has_gct := (packed & 0x80) != 0
+	var gct_size := 1 << ((packed & 0x07) + 1)
+	var pos := 13
+	var gct: Array[Color] = []
+	if has_gct:
+		if pos + gct_size * 3 > bytes.size():
+			return {"ok": false, "frames": [], "error": "GIF-Farbtabelle unvollständig."}
+		for i in range(gct_size):
+			gct.append(Color8(bytes[pos], bytes[pos + 1], bytes[pos + 2], 255))
+			pos += 3
+	var frames: Array[Image] = []
+	var canvas := Image.create(screen_w, screen_h, false, Image.FORMAT_RGBA8)
+	canvas.fill(Color(0, 0, 0, 0))
+	var transparent_index := -1
+	var has_transparency := false
+	var disposal := 0
+	while pos < bytes.size():
+		var intro := int(bytes[pos])
+		pos += 1
+		if intro == 0x3B:
+			break
+		elif intro == 0x21:
+			if pos >= bytes.size():
+				break
+			var label := int(bytes[pos])
+			pos += 1
+			if label == 0xF9 and pos + 5 <= bytes.size():
+				var blk_len := int(bytes[pos])
+				pos += 1
+				if blk_len >= 4 and pos + blk_len <= bytes.size():
+					var gce_p := int(bytes[pos])
+					disposal = (gce_p >> 2) & 0x07
+					has_transparency = (gce_p & 0x01) != 0
+					transparent_index = int(bytes[pos + 3])
+				pos += blk_len
+				while pos < bytes.size():
+					var sb := int(bytes[pos])
+					pos += 1
+					if sb == 0:
+						break
+					pos += sb
+			else:
+				while pos < bytes.size():
+					var sb := int(bytes[pos])
+					pos += 1
+					if sb == 0:
+						break
+					pos += sb
+		elif intro == 0x2C:
+			if pos + 9 > bytes.size():
+				break
+			var img_left := _u16(bytes, pos)
+			var img_top := _u16(bytes, pos + 2)
+			var img_w := _u16(bytes, pos + 4)
+			var img_h := _u16(bytes, pos + 6)
+			var img_packed := int(bytes[pos + 8])
+			pos += 9
+			var has_lct := (img_packed & 0x80) != 0
+			var interlaced := (img_packed & 0x40) != 0
+			var lct_size := 1 << ((img_packed & 0x07) + 1)
+			var palette: Array[Color] = gct
+			if has_lct:
+				if pos + lct_size * 3 > bytes.size():
+					break
+				palette = []
+				for i in range(lct_size):
+					palette.append(Color8(bytes[pos], bytes[pos + 1], bytes[pos + 2], 255))
+					pos += 3
+			if pos >= bytes.size():
+				break
+			var min_code_size := int(bytes[pos])
+			pos += 1
+			var lzw_data := PackedByteArray()
+			while pos < bytes.size():
+				var sub_len := int(bytes[pos])
+				pos += 1
+				if sub_len == 0:
+					break
+				if pos + sub_len > bytes.size():
+					sub_len = bytes.size() - pos
+				lzw_data.append_array(bytes.slice(pos, pos + sub_len))
+				pos += sub_len
+			var backup: Image = canvas.duplicate() if disposal == 3 else null
+			var indices := _lzw_decode(lzw_data, min_code_size, img_w * img_h)
+			var row_order: Array[int] = []
+			if interlaced:
+				var starts: Array[int] = [0, 4, 2, 1]
+				var steps: Array[int] = [8, 8, 4, 2]
+				for p_idx in range(4):
+					var y: int = starts[p_idx]
+					while y < img_h:
+						row_order.append(y)
+						y += steps[p_idx]
+			else:
+				for y in range(img_h):
+					row_order.append(y)
+			var idx_ptr := 0
+			for row_i in range(row_order.size()):
+				var dst_y := img_top + row_order[row_i]
+				for x in range(img_w):
+					if idx_ptr >= indices.size():
+						break
+					var cidx := indices[idx_ptr]
+					idx_ptr += 1
+					var dst_x := img_left + x
+					if dst_x < 0 or dst_x >= screen_w or dst_y < 0 or dst_y >= screen_h:
+						continue
+					if has_transparency and cidx == transparent_index:
+						if frames.is_empty():
+							canvas.set_pixel(dst_x, dst_y, Color(0, 0, 0, 0))
+					elif cidx >= 0 and cidx < palette.size():
+						canvas.set_pixel(dst_x, dst_y, palette[cidx])
+			var snap: Image = canvas.duplicate()
+			frames.append(snap)
+			if disposal == 2:
+				for ry in range(img_top, mini(screen_h, img_top + img_h)):
+					for rx in range(img_left, mini(screen_w, img_left + img_w)):
+						canvas.set_pixel(rx, ry, Color(0, 0, 0, 0))
+			elif disposal == 3 and backup != null:
+				canvas = backup
+			transparent_index = -1
+			has_transparency = false
+			disposal = 0
+		else:
+			break
+	return {"ok": not frames.is_empty(), "frames": frames, "error": "" if not frames.is_empty() else "Kein gültiges Bild im GIF."}
+
+
 static func decode_gif_bytes(bytes: PackedByteArray) -> Dictionary:
 	## Dekodiert das erste Bild eines GIF87a/GIF89a-Datenstroms inklusive Transparenz-Index & LZW.
 	if bytes.size() < 14:

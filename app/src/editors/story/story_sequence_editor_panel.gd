@@ -12,7 +12,7 @@ extends Control
 ## 4. 3 unabhängige Hintergrund-Audiospuren (Musik 65 %, Umgebung 45 %, Tier/Natur 45 %) + Sprachausgabe (100 %)
 ## 5. Bestehender Gesamt-Testbutton ganz oben („Prolog testen“) + neuer Button „Ab gewähltem Schritt testen“ direkt unter der Liste!
 
-signal test_sequence_requested(seq_data: Dictionary, start_main_idx: int, start_sub_idx: int)
+signal test_sequence_requested(seq_data: Dictionary, start_main_idx: int, start_sub_idx: int, single_section_only: bool, section_is_main_step: bool)
 
 const MAX_UNDO := 60
 
@@ -112,10 +112,27 @@ var _audio_browse_target: String = "music" # "music", "ambient", "nature", "voic
 var _undo_stack: Array[Dictionary] = []
 var _redo_stack: Array[Dictionary] = []
 
+# Kompakte ObjektNPC-Baukasten-Steuerelemente (v2.0.6) für Haupt- & Unterschritte
+var _onpc_list: ItemList
+var _onpc_name_edit: LineEdit
+var _onpc_frames_lbl: Label
+var _onpc_interval_spin: SpinBox
+var _onpc_behavior_opt: OptionButton
+var _onpc_sx_spin: SpinBox
+var _onpc_sy_spin: SpinBox
+var _onpc_tx_spin: SpinBox
+var _onpc_ty_spin: SpinBox
+var _onpc_speed_spin: SpinBox
+var _onpc_after_opt: OptionButton
+var _onpc_img_dialog: FileDialog
+var _selected_onpc_idx: int = -1
+
 
 func _ready() -> void:
 	AppTheme.style_primary_button(test_this_seq_btn)
 	AppTheme.style_primary_button(test_from_selected_btn)
+	test_from_selected_btn.text = "▶ Nur gewählten Abschnitt testen"
+	_build_story_object_npc_section()
 	_populate_static_options()
 	_connect_signals()
 	refresh_from_project()
@@ -269,13 +286,13 @@ func refresh_from_project() -> void:
 	room_change_row.visible = (mode == "cutscene")
 	if mode == "prolog":
 		title_label.text = "Prolog bearbeiten"
-		test_this_seq_btn.text = "▶ Prolog testen"
+		test_this_seq_btn.text = "▶ Ganzen Prolog testen"
 	elif mode == "epilog":
 		title_label.text = "Epilog bearbeiten"
-		test_this_seq_btn.text = "▶ Epilog testen"
+		test_this_seq_btn.text = "▶ Ganzen Epilog testen"
 	else:
 		title_label.text = "Zwischensequenzen (<projekt>/cutscenes/<name>.json)"
-		test_this_seq_btn.text = "▶ Diese Zwischensequenz testen"
+		test_this_seq_btn.text = "▶ Ganze Zwischensequenz testen"
 
 	_syncing = true
 	step_font_option.clear()
@@ -574,12 +591,23 @@ func _refresh_detail_and_preview() -> void:
 		var aid := str(sub.get("actor_character_id", ""))
 		if not aid.is_empty() and sim_chars.has(aid) and str(sub.get("actor_action", "none")) == "stand_look":
 			sim_chars[aid]["facing"] = str(sub.get("actor_facing", "front"))
+	var preview_onpcs: Array = []
+	for o1 in ms.get("object_npcs", []):
+		if typeof(o1) == TYPE_DICTIONARY:
+			preview_onpcs.append(o1)
+	if has_sub:
+		for o2 in sub.get("object_npcs", []):
+			if typeof(o2) == TYPE_DICTIONARY:
+				preview_onpcs.append(o2)
+	_refresh_story_object_npc_ui()
+
 	stage_preview.set_preview_state(
 		str(ms.get("image", "")),
 		ms.get("scene_characters", []),
 		sim_chars,
 		sub if has_sub else {},
-		bool(ms.get("fade_with_black_bmp", false))
+		bool(ms.get("fade_with_black_bmp", false)),
+		preview_onpcs
 	)
 
 
@@ -938,13 +966,13 @@ func _on_audio_selected(file_path: String) -> void:
 
 
 # ------------------------------------------------------------------------------
-# Testen: Gesamt (oben) & Ab gewähltem Schritt (unter der Liste!)
+# Testen: Gesamt (oben) & Nur gewählter Abschnitt (unter der Liste!)
 # ------------------------------------------------------------------------------
 func _on_test_full_sequence() -> void:
 	var seq := _get_active_sequence()
 	if seq.is_empty():
 		return
-	test_sequence_requested.emit(seq.duplicate(true), 0, 0)
+	test_sequence_requested.emit(seq.duplicate(true), 0, 0, false, false)
 
 
 func _on_test_from_selected() -> void:
@@ -953,4 +981,270 @@ func _on_test_from_selected() -> void:
 		return
 	var start_m := maxi(0, _selected_main_idx)
 	var start_s := maxi(0, _selected_sub_idx)
-	test_sequence_requested.emit(seq.duplicate(true), start_m, start_s)
+	test_sequence_requested.emit(seq.duplicate(true), start_m, start_s, true, (_selected_sub_idx < 0))
+
+
+# ------------------------------------------------------------------------------
+# ObjektNPCs in Prolog / Epilog / Zwischensequenz (Tiere & bewegliche Objekte)
+# ------------------------------------------------------------------------------
+func _build_story_object_npc_section() -> void:
+	var sep := HSeparator.new()
+	detail_vbox.add_child(sep)
+
+	var hdr := Label.new()
+	hdr.text = "5. ObjektNPCs im Abschnitt (Tiere / bewegliche Objekte)"
+	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail_vbox.add_child(hdr)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 4)
+	var add_b := Button.new()
+	add_b.text = "+ ObjektNPC"
+	add_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_b.pressed.connect(_on_story_add_object_npc)
+	var del_b := Button.new()
+	del_b.text = "✕"
+	del_b.tooltip_text = "Markierten ObjektNPC entfernen"
+	del_b.pressed.connect(_on_story_remove_object_npc)
+	btn_row.add_child(add_b)
+	btn_row.add_child(del_b)
+	detail_vbox.add_child(btn_row)
+
+	_onpc_list = ItemList.new()
+	_onpc_list.custom_minimum_size = Vector2(0, 64)
+	_onpc_list.item_selected.connect(func(idx: int) -> void:
+		_selected_onpc_idx = idx
+		_sync_selected_story_object_npc()
+	)
+	detail_vbox.add_child(_onpc_list)
+
+	var name_row := HBoxContainer.new()
+	var nl := Label.new()
+	nl.text = "Name:"
+	_onpc_name_edit = LineEdit.new()
+	_onpc_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_onpc_name_edit.text_changed.connect(func(_t: String) -> void: _apply_story_object_npc_changes())
+	name_row.add_child(nl)
+	name_row.add_child(_onpc_name_edit)
+	detail_vbox.add_child(name_row)
+
+	var img_row := HBoxContainer.new()
+	_onpc_frames_lbl = Label.new()
+	_onpc_frames_lbl.text = "0 Bilder"
+	_onpc_frames_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var add_img_b := Button.new()
+	add_img_b.text = "+ Bilder (BMP/PNG/GIF)"
+	add_img_b.pressed.connect(func() -> void: _onpc_img_dialog.popup_centered(Vector2i(760, 500)))
+	img_row.add_child(_onpc_frames_lbl)
+	img_row.add_child(add_img_b)
+	detail_vbox.add_child(img_row)
+
+	var int_row := HBoxContainer.new()
+	var il := Label.new()
+	il.text = "Bildwechsel (Sek.):"
+	_onpc_interval_spin = SpinBox.new()
+	_onpc_interval_spin.min_value = 0.05
+	_onpc_interval_spin.max_value = 5.0
+	_onpc_interval_spin.step = 0.05
+	_onpc_interval_spin.value = 0.25
+	_onpc_interval_spin.value_changed.connect(func(_v: float) -> void: _apply_story_object_npc_changes())
+	int_row.add_child(il)
+	int_row.add_child(_onpc_interval_spin)
+	detail_vbox.add_child(int_row)
+
+	_onpc_behavior_opt = OptionButton.new()
+	for bopt in ObjectNpcDocument.BEHAVIORS:
+		_onpc_behavior_opt.add_item(str(bopt["label"]))
+		_onpc_behavior_opt.set_item_metadata(_onpc_behavior_opt.item_count - 1, str(bopt["id"]))
+	_onpc_behavior_opt.item_selected.connect(func(_i: int) -> void: _apply_story_object_npc_changes())
+	detail_vbox.add_child(_onpc_behavior_opt)
+
+	var s_row := HBoxContainer.new()
+	var sl := Label.new()
+	sl.text = "Start X/Y:"
+	_onpc_sx_spin = _make_coord_spin(1024.0, 360.0)
+	_onpc_sy_spin = _make_coord_spin(768.0, 220.0)
+	s_row.add_child(sl)
+	s_row.add_child(_onpc_sx_spin)
+	s_row.add_child(_onpc_sy_spin)
+	detail_vbox.add_child(s_row)
+
+	var t_row := HBoxContainer.new()
+	var tl := Label.new()
+	tl.text = "Ziel X/Y:"
+	_onpc_tx_spin = _make_coord_spin(1024.0, 680.0)
+	_onpc_ty_spin = _make_coord_spin(768.0, 120.0)
+	t_row.add_child(tl)
+	t_row.add_child(_onpc_tx_spin)
+	t_row.add_child(_onpc_ty_spin)
+	detail_vbox.add_child(t_row)
+
+	var sp_row := HBoxContainer.new()
+	var spl := Label.new()
+	spl.text = "Tempo:"
+	_onpc_speed_spin = SpinBox.new()
+	_onpc_speed_spin.min_value = 20.0
+	_onpc_speed_spin.max_value = 1200.0
+	_onpc_speed_spin.step = 10.0
+	_onpc_speed_spin.value = 180.0
+	_onpc_speed_spin.value_changed.connect(func(_v: float) -> void: _apply_story_object_npc_changes())
+	_onpc_after_opt = OptionButton.new()
+	_onpc_after_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for aopt in ObjectNpcDocument.AFTER_REACH_MODES:
+		_onpc_after_opt.add_item(str(aopt["label"]))
+		_onpc_after_opt.set_item_metadata(_onpc_after_opt.item_count - 1, str(aopt["id"]))
+	_onpc_after_opt.item_selected.connect(func(_i: int) -> void: _apply_story_object_npc_changes())
+	sp_row.add_child(spl)
+	sp_row.add_child(_onpc_speed_spin)
+	sp_row.add_child(_onpc_after_opt)
+	detail_vbox.add_child(sp_row)
+
+	_onpc_img_dialog = FileDialog.new()
+	_onpc_img_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES
+	_onpc_img_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_onpc_img_dialog.filters = PackedStringArray(["*.png, *.bmp, *.gif ; Bilder & GIF-Animationen"])
+	_onpc_img_dialog.files_selected.connect(_on_story_object_npc_files_selected)
+	add_child(_onpc_img_dialog)
+
+
+func _make_coord_spin(max_v: float, init_v: float) -> SpinBox:
+	var sp := SpinBox.new()
+	sp.min_value = 0.0
+	sp.max_value = max_v
+	sp.step = 2.0
+	sp.value = init_v
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sp.value_changed.connect(func(_v: float) -> void: _apply_story_object_npc_changes())
+	return sp
+
+
+func _get_story_object_npc_owner() -> Dictionary:
+	var sub := _get_selected_substep()
+	if not sub.is_empty():
+		if not sub.has("object_npcs") or typeof(sub["object_npcs"]) != TYPE_ARRAY:
+			sub["object_npcs"] = []
+		return sub
+	var ms := _get_selected_main_step()
+	if not ms.is_empty():
+		if not ms.has("object_npcs") or typeof(ms["object_npcs"]) != TYPE_ARRAY:
+			ms["object_npcs"] = []
+		return ms
+	return {}
+
+
+func _refresh_story_object_npc_ui() -> void:
+	if _onpc_list == null:
+		return
+	var owner := _get_story_object_npc_owner()
+	var arr: Array = owner.get("object_npcs", []) if not owner.is_empty() else []
+	_onpc_list.clear()
+	for o in arr:
+		if typeof(o) == TYPE_DICTIONARY:
+			_onpc_list.add_item("🐦 %s (%d Bilder)" % [str(o.get("name", "ObjektNPC")), (o.get("frames", []) as Array).size()])
+	if arr.is_empty():
+		_selected_onpc_idx = -1
+	else:
+		_selected_onpc_idx = clampi(_selected_onpc_idx, 0, arr.size() - 1)
+		_onpc_list.select(_selected_onpc_idx)
+	_sync_selected_story_object_npc()
+
+
+func _sync_selected_story_object_npc() -> void:
+	var owner := _get_story_object_npc_owner()
+	var arr: Array = owner.get("object_npcs", []) if not owner.is_empty() else []
+	var has_sel := (_selected_onpc_idx >= 0 and _selected_onpc_idx < arr.size() and typeof(arr[_selected_onpc_idx]) == TYPE_DICTIONARY)
+	for ctrl in [_onpc_name_edit, _onpc_interval_spin, _onpc_behavior_opt, _onpc_sx_spin, _onpc_sy_spin, _onpc_tx_spin, _onpc_ty_spin, _onpc_speed_spin, _onpc_after_opt]:
+		ctrl.visible = has_sel
+	_onpc_frames_lbl.visible = has_sel
+	if not has_sel:
+		return
+	var o: Dictionary = arr[_selected_onpc_idx]
+	ObjectNpcDocument.ensure_defaults(o)
+	var prev_sync := _syncing
+	_syncing = true
+	_onpc_name_edit.text = str(o.get("name", "ObjektNPC"))
+	_onpc_frames_lbl.text = "%d Bilder geladen" % (o.get("frames", []) as Array).size()
+	_onpc_interval_spin.value = float(o.get("frame_interval_sec", 0.25))
+	_select_option_by_meta(_onpc_behavior_opt, str(o.get("behavior", "animate_in_place")))
+	var sp: Array = o.get("start_pos", [360.0, 220.0])
+	var tp: Array = o.get("target_pos", [620.0, 140.0])
+	_onpc_sx_spin.value = float(sp[0]) if sp.size() >= 2 else 360.0
+	_onpc_sy_spin.value = float(sp[1]) if sp.size() >= 2 else 220.0
+	_onpc_tx_spin.value = float(tp[0]) if tp.size() >= 2 else 620.0
+	_onpc_ty_spin.value = float(tp[1]) if tp.size() >= 2 else 140.0
+	_onpc_speed_spin.value = float(o.get("move_speed", 180.0))
+	_select_option_by_meta(_onpc_after_opt, str(o.get("after_reach", "hide")))
+	_syncing = prev_sync
+
+
+func _on_story_add_object_npc() -> void:
+	var owner := _get_story_object_npc_owner()
+	if owner.is_empty():
+		return
+	_push_undo()
+	var arr: Array = owner["object_npcs"]
+	var created := ObjectNpcDocument.create_object_npc("ObjektNPC %d" % (arr.size() + 1), Vector2(360.0, 200.0))
+	arr.append(created)
+	_selected_onpc_idx = arr.size() - 1
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+
+
+func _on_story_remove_object_npc() -> void:
+	var owner := _get_story_object_npc_owner()
+	if owner.is_empty():
+		return
+	var arr: Array = owner.get("object_npcs", [])
+	if _selected_onpc_idx < 0 or _selected_onpc_idx >= arr.size():
+		return
+	_push_undo()
+	arr.remove_at(_selected_onpc_idx)
+	_selected_onpc_idx = mini(_selected_onpc_idx, arr.size() - 1)
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+
+
+func _apply_story_object_npc_changes() -> void:
+	if _syncing:
+		return
+	var owner := _get_story_object_npc_owner()
+	if owner.is_empty():
+		return
+	var arr: Array = owner.get("object_npcs", [])
+	if _selected_onpc_idx < 0 or _selected_onpc_idx >= arr.size():
+		return
+	var o: Dictionary = arr[_selected_onpc_idx]
+	o["name"] = _onpc_name_edit.text.strip_edges() if not _onpc_name_edit.text.strip_edges().is_empty() else "ObjektNPC"
+	o["frame_interval_sec"] = float(_onpc_interval_spin.value)
+	if _onpc_behavior_opt.selected >= 0:
+		o["behavior"] = str(_onpc_behavior_opt.get_item_metadata(_onpc_behavior_opt.selected))
+	o["start_pos"] = [float(_onpc_sx_spin.value), float(_onpc_sy_spin.value)]
+	o["target_pos"] = [float(_onpc_tx_spin.value), float(_onpc_ty_spin.value)]
+	o["move_speed"] = float(_onpc_speed_spin.value)
+	if _onpc_after_opt.selected >= 0:
+		o["after_reach"] = str(_onpc_after_opt.get_item_metadata(_onpc_after_opt.selected))
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+
+
+func _on_story_object_npc_files_selected(paths: PackedStringArray) -> void:
+	var owner := _get_story_object_npc_owner()
+	if owner.is_empty():
+		return
+	var arr: Array = owner.get("object_npcs", [])
+	if _selected_onpc_idx < 0 or _selected_onpc_idx >= arr.size():
+		return
+	var o: Dictionary = arr[_selected_onpc_idx]
+	var pdir := ProjectManager.get_project_dir()
+	var added := 0
+	for p in paths:
+		var imp := ObjectNpcDocument.import_media_as_frames(p, pdir)
+		if bool(imp.get("ok", false)):
+			for rel in imp.get("paths", []):
+				(o["frames"] as Array).append(str(rel))
+				added += 1
+	if added > 0:
+		ProjectManager.mark_dirty()
+		stage_preview.invalidate_textures()
+		_refresh_detail_and_preview()
+		info_label.text = "%d Bild(er) zum ObjektNPC hinzugefügt." % added
