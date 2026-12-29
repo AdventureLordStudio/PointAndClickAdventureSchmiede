@@ -42,6 +42,10 @@ jobs:
         run: |
           "$HOME/.local/bin/godot" --headless --path app --import --quit
           "$HOME/.local/bin/godot" --headless --path app --script res://tests/run_tests.gd
+          "$HOME/.local/bin/godot" --headless --path app -s res://tests/test_v2_0_6.gd
+          if [ -f test_adventure_geisterhaus_v2_0_6/project.pnc.json ]; then
+            "$HOME/.local/bin/godot" --headless --path app -s res://tests/test_geisterhaus_playthrough.gd
+          fi
 
       - name: Windows-64-Bit-Dateien exportieren & ZIP packen
         env:
@@ -67,7 +71,7 @@ jobs:
 
           cat << EOF > build/windows/LIESMICH_ZUERST.txt
           ========================================================================
-            Point&Click Adventure Schmiede v2.0 Relaise 001 (${RELEASE_TAG})
+            Point&Click Adventure Schmiede ${RELEASE_TAG}
             Windows 10 / 11+ (64-Bit) – 100 % Portabel
           ========================================================================
 
@@ -91,7 +95,7 @@ jobs:
 
           python3 -c '
           import os, zipfile
-          tag = os.environ.get("RELEASE_TAG", "v2.0.1")
+          tag = os.environ.get("RELEASE_TAG", "v2.0.7")
           src = "build/windows"
           out = f"build/PointAndClickAdventureSchmiede_{tag}_Windows64.zip"
           with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
@@ -102,13 +106,45 @@ jobs:
                       zf.write(full, rel)
           '
 
+          if [ -f test_adventure_geisterhaus_v2_0_6/project.pnc.json ]; then
+            mkdir -p build/geisterhaus_spielbar
+            cp build/windows/templates/windows/AdventurePlayer.exe build/geisterhaus_spielbar/HorrorImAltenGeisterhaus.exe
+            python3 -c '
+          with open("/tmp/ci_pack_geisterhaus.gd", "w", encoding="utf-8") as f:
+              f.write("extends SceneTree\nfunc _init() -> void:\n\tcall_deferred(\"_go\")\nfunc _go() -> void:\n\tvar repo := ProjectSettings.globalize_path(\"res://..\").simplify_path()\n\tvar res := GamePackage.pack_directory_to_file(repo.path_join(\"test_adventure_geisterhaus_v2_0_6\"), repo.path_join(\"build/geisterhaus_spielbar/game_data.pncpack\"))\n\tquit(0 if bool(res.get(\"ok\", false)) else 1)\n")
+          with open("build/geisterhaus_spielbar/LIESMICH.txt", "w", encoding="utf-8") as f:
+              f.write("========================================================================\n  Horror im Alten Geisterhaus – Eigenständig spielbares Test-Adventure\n  Erstellt mit Point&Click Adventure Schmiede v2.0.7 (Windows 10/11+)\n========================================================================\n\nSO SPIELST DU SOFORT LOS (OHNE ADVENTURE MAKER):\n  1. Entpacke diesen ZIP-Ordner an einen beliebigen Ort.\n  2. Starte \"HorrorImAltenGeisterhaus.exe\" per Doppelklick!\n     (Das ist der reine AdventurePlayer zusammen mit \"game_data.pncpack\".)\n\nPROJEKT IM MAKER ANSEHEN / BEARBEITEN:\n  Lade zusätzlich \"Horror_im_Alten_Geisterhaus_Projekt.zip\" herunter,\n  entpacke den Ordner \"test_adventure_geisterhaus_v2_0_6\" und öffne ihn\n  in \"PointAndClickAdventureSchmiede.exe\" über \"Projekt öffnen\".\n")
+          '
+            "$HOME/.local/bin/godot" --headless --path app -s /tmp/ci_pack_geisterhaus.gd
+            rm -f /tmp/ci_pack_geisterhaus.gd
+            python3 -c '
+          import os, zipfile
+          def make_zip(src, dst, prefix):
+              with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+                  for root, _, files in os.walk(src):
+                      for fn in sorted(files):
+                          full = os.path.join(root, fn)
+                          rel = os.path.join(prefix, os.path.relpath(full, src))
+                          zf.write(full, rel)
+          make_zip("test_adventure_geisterhaus_v2_0_6", "build/Horror_im_Alten_Geisterhaus_Projekt.zip", "test_adventure_geisterhaus_v2_0_6")
+          make_zip("build/geisterhaus_spielbar", "build/Horror_im_Alten_Geisterhaus_Spielbar_Windows64.zip", "Horror_im_Alten_Geisterhaus")
+          '
+          fi
+
       - name: Fertige Windows-Dateien an GitHub Release anhängen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          gh release upload "$RELEASE_TAG" \
-            "build/PointAndClickAdventureSchmiede_${RELEASE_TAG}_Windows64.zip" \
-            build/windows/PointAndClickAdventureSchmiede.exe \
-            build/windows/templates/windows/AdventurePlayer.exe \
-            --clobber
+          ASSETS=(
+            "build/PointAndClickAdventureSchmiede_${RELEASE_TAG}_Windows64.zip"
+            "build/windows/PointAndClickAdventureSchmiede.exe"
+            "build/windows/templates/windows/AdventurePlayer.exe"
+          )
+          if [ -f "build/Horror_im_Alten_Geisterhaus_Projekt.zip" ]; then
+            ASSETS+=("build/Horror_im_Alten_Geisterhaus_Projekt.zip")
+          fi
+          if [ -f "build/Horror_im_Alten_Geisterhaus_Spielbar_Windows64.zip" ]; then
+            ASSETS+=("build/Horror_im_Alten_Geisterhaus_Spielbar_Windows64.zip")
+          fi
+          gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber

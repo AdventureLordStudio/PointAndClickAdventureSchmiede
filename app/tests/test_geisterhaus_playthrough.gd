@@ -3,7 +3,7 @@ extends SceneTree
 ## Vollständiger automatisierter Headless-Durchspiel-Test für „Horror im Alten Geisterhaus“
 ## Ausführung: godot --headless --path app -s res://tests/test_geisterhaus_playthrough.gd
 
-const PROJECT_DIR := "/home/antigravity/PointAndClickAdventureSchmiede/test_adventure_geisterhaus_v2_0_6"
+var PROJECT_DIR: String = ProjectSettings.globalize_path("res://..").simplify_path().path_join("test_adventure_geisterhaus_v2_0_6")
 
 var _passed: int = 0
 var _failed: int = 0
