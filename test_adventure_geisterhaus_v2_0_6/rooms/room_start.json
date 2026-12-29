@@ -1,0 +1,334 @@
+{
+	"schema_version": 1,
+	"id": "room_start",
+	"chapter_id": "chap_01",
+	"name": "Wohnzimmer",
+	"logical_size": [
+		1024,
+		768
+	],
+	"scroll_mode": "fixed",
+	"background_image": "assets/bg_wohnzimmer_a.bmp",
+	"default_ambience_id": "",
+	"default_music_id": "",
+	"is_dark": false,
+	"required_light_level": 0,
+	"layers": [
+		{
+			"id": "layer_bg",
+			"name": "Hintergrund",
+			"z_index": 0,
+			"opacity": 1.0,
+			"visible": true
+		},
+		{
+			"id": "layer_mid",
+			"name": "Möbel & Gegenstände",
+			"z_index": 10,
+			"opacity": 1.0,
+			"visible": true
+		},
+		{
+			"id": "layer_fg",
+			"name": "Vordergrund",
+			"z_index": 20,
+			"opacity": 1.0,
+			"visible": true
+		}
+	],
+	"objects": [
+		{
+			"id": "obj_magischer_schluessel_hoch_an_345121_16",
+			"name": "Magischer Schlüssel (hoch an der Wand)",
+			"category": "gray_field",
+			"image": "",
+			"tooltip_text": "Magischer Schlüssel (hoch an der Wand)",
+			"only_in_variants": [],
+			"state_images": [],
+			"persist_state": true,
+			"position": [
+				186.0,
+				168.0
+			],
+			"scale": [
+				1.0,
+				1.0
+			],
+			"z_index": 30,
+			"opacity": 1.0,
+			"visible_by_default": true,
+			"hotspot_rect": [
+				186.0,
+				168.0,
+				76.0,
+				86.0
+			],
+			"interaction_polygon": [],
+			"examine_mode": "normal",
+			"auto_reveal_delay_sec": 1.5,
+			"default_state": 0,
+			"layer_depth": "middle",
+			"layer_level": 3,
+			"blocks_objects_below": false,
+			"only_in_state": "A",
+			"active_in_states": [
+				"A"
+			],
+			"state_transforms": {
+				"A": {
+					"position": [
+						186.0,
+						168.0
+					],
+					"size": [
+						76.0,
+						86.0
+					]
+				}
+			}
+		},
+		{
+			"id": "obj_magischer_schluessel_345121_17",
+			"name": "Magischer Schlüssel (am Boden)",
+			"category": "item_field",
+			"image": "assets/item_magischer_schluessel.png",
+			"tooltip_text": "Magischer Schlüssel",
+			"only_in_variants": [],
+			"state_images": [],
+			"persist_state": true,
+			"position": [
+				192.0,
+				560.0
+			],
+			"scale": [
+				1.0,
+				1.0
+			],
+			"z_index": 30,
+			"opacity": 1.0,
+			"visible_by_default": true,
+			"hotspot_rect": [
+				192.0,
+				560.0,
+				68.0,
+				68.0
+			],
+			"interaction_polygon": [],
+			"examine_mode": "normal",
+			"auto_reveal_delay_sec": 1.5,
+			"default_state": 0,
+			"linked_item_id": "item_magischer_schluessel_345121_12",
+			"layer_depth": "middle",
+			"layer_level": 3,
+			"blocks_objects_below": false,
+			"only_in_state": "B",
+			"active_in_states": [
+				"B"
+			],
+			"state_transforms": {
+				"B": {
+					"position": [
+						192.0,
+						560.0
+					],
+					"size": [
+						68.0,
+						68.0
+					]
+				}
+			}
+		}
+	],
+	"placed_characters": [],
+	"walkable_polygons": [
+		{
+			"id": "poly_boden_wohnzimmer_345120_2",
+			"name": "Boden Wohnzimmer",
+			"points": [
+				[
+					80.0,
+					520.0
+				],
+				[
+					948.0,
+					520.0
+				],
+				[
+					948.0,
+					742.0
+				],
+				[
+					80.0,
+					742.0
+				]
+			]
+		}
+	],
+	"obstacle_polygons": [],
+	"exits": [
+		{
+			"id": "exit_durchgang_345121_15",
+			"template_id": "durchgang",
+			"name": "Durchgang zum Flur",
+			"hover_cursor": "exit_passage",
+			"rect": [
+				855.0,
+				172.0,
+				130.0,
+				362.0
+			],
+			"walk_target": [
+				860.0,
+				565.0
+			],
+			"target_room_id": "room_flur_345120_3",
+			"target_facing": "right",
+			"only_in_state": "",
+			"active_in_states": [
+				"A",
+				"B"
+			],
+			"state_transforms": {
+				"A": {
+					"position": [
+						855.0,
+						172.0
+					],
+					"size": [
+						130.0,
+						362.0
+					]
+				}
+			}
+		}
+	],
+	"spawn_points": {
+		"default": [
+			465.0,
+			630.0
+		]
+	},
+	"npcs": [],
+	"object_npcs": [],
+	"max_object_layers": 5,
+	"player_start": {
+		"position": [
+			465.0,
+			630.0
+		],
+		"facing": "front"
+	},
+	"room_states": {
+		"A": {
+			"label": "Zustand A (Standard)",
+			"priority": 10
+		},
+		"B": {
+			"enabled": true,
+			"label": "Zustand B (Alternativbild)",
+			"background_image": "assets/bg_wohnzimmer_b.bmp",
+			"walkable_polygons": [
+				{
+					"id": "poly_boden_wohnzimmer_345120_2",
+					"name": "Boden Wohnzimmer",
+					"points": [
+						[
+							80.0,
+							520.0
+						],
+						[
+							948.0,
+							520.0
+						],
+						[
+							948.0,
+							742.0
+						],
+						[
+							80.0,
+							742.0
+						]
+					]
+				}
+			],
+			"obstacle_polygons": [],
+			"condition_flag": "witch_talked",
+			"condition_value": true,
+			"priority": 20,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"C": {
+			"enabled": false,
+			"label": "Zustand C (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 30,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"D": {
+			"enabled": false,
+			"label": "Zustand D (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 40,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"E": {
+			"enabled": false,
+			"label": "Zustand E (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 50,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"F": {
+			"enabled": false,
+			"label": "Zustand F (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 60,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"G": {
+			"enabled": false,
+			"label": "Zustand G (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 70,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"H": {
+			"enabled": false,
+			"label": "Zustand H (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 80,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		}
+	}
+}

@@ -1,0 +1,39 @@
+{
+	"schema_version": 1,
+	"maker_version": "2.0.7",
+	"project_id": "proj_horror_im_alten_geisterhaus_345107_1",
+	"title": "Horror im Alten Geisterhaus",
+	"author": "AdventureLordStudio",
+	"description": "Klassisches 2D-Comic-Gruseladventure in 4 Räumen mit Herbert, zwei Geistern, der Weißen Hexe, Prolog & Epilog.",
+	"language": "de",
+	"art_style": "cartoon",
+	"created_utc": "2026-12-29 21:39:05",
+	"updated_utc": "2026-12-29 21:39:05",
+	"display": {
+		"resolution": [
+			1024,
+			768
+		],
+		"fullscreen": false,
+		"aspect_mode": "keep_with_bars",
+		"support_legacy_4_3": true
+	},
+	"audio_settings": {
+		"voice_enabled": false,
+		"default_text_duration_sec": 3.5,
+		"sync_text_to_voice": true,
+		"title_music_id": "",
+		"prolog_music_id": "",
+		"music_volume": 0.8,
+		"voice_volume": 1.0,
+		"sfx_volume": 0.9
+	},
+	"test_mode_settings": {
+		"auto_save_on_room_change": true,
+		"auto_save_on_major_event": true,
+		"max_auto_snapshots": 50
+	},
+	"save_slot_count": 12,
+	"start_chapter_id": "chap_01",
+	"start_room_id": "room_start"
+}

@@ -1,0 +1,132 @@
+{
+	"schema_version": 1,
+	"items": [
+		{
+			"id": "item_magischer_schluessel_345121_12",
+			"name": "Magischer Schlüssel",
+			"icon": "assets/item_magischer_schluessel.png",
+			"scene_image": "assets/item_magischer_schluessel.png",
+			"description": "Ein leuchtender magischer Schlüssel für das Zellenschloss der Weißen Hexe.",
+			"initial_location": {
+				"type": "room",
+				"room_id": "room_start",
+				"position": [
+					360,
+					500
+				],
+				"npc_id": ""
+			},
+			"initial_state": "hidden",
+			"hidden_by_default": true,
+			"reveal_requirements": {
+				"min_light_level": 0,
+				"required_flag": "witch_talked",
+				"covered_by_object_id": ""
+			},
+			"reusable": false,
+			"consume_on_use": true,
+			"keep_in_inventory": false,
+			"can_combine": true,
+			"can_give_to_npc": true,
+			"can_be_lost": true,
+			"recoverable_after_loss": true,
+			"properties": {
+				"emits_light": false,
+				"light_strength": 0,
+				"emits_heat": false,
+				"has_limited_charge": false,
+				"charge": 0,
+				"max_charge": 100,
+				"charge_cost_per_use": 10,
+				"rechargeable": false,
+				"recharge_condition": "",
+				"active_by_default": false
+			}
+		},
+		{
+			"id": "item_weisse_taschenlampe_345121_13",
+			"name": "Weiße Taschenlampe",
+			"icon": "assets/item_weisse_taschenlampe.png",
+			"scene_image": "assets/item_weisse_taschenlampe.png",
+			"description": "Die Weiße Taschenlampe der Weißen Hexe. Ihr reines Licht vertreibt den weißen Geist im 1. Stock.",
+			"initial_location": {
+				"type": "room",
+				"room_id": "room_keller_345120_7",
+				"position": [
+					360,
+					500
+				],
+				"npc_id": ""
+			},
+			"initial_state": "hidden",
+			"hidden_by_default": true,
+			"reveal_requirements": {
+				"min_light_level": 0,
+				"required_flag": "",
+				"covered_by_object_id": ""
+			},
+			"reusable": true,
+			"consume_on_use": false,
+			"keep_in_inventory": false,
+			"can_combine": true,
+			"can_give_to_npc": true,
+			"can_be_lost": true,
+			"recoverable_after_loss": true,
+			"properties": {
+				"emits_light": true,
+				"light_strength": 100,
+				"emits_heat": false,
+				"has_limited_charge": false,
+				"charge": 0,
+				"max_charge": 100,
+				"charge_cost_per_use": 10,
+				"rechargeable": false,
+				"recharge_condition": "",
+				"active_by_default": false
+			}
+		},
+		{
+			"id": "item_blaue_taschenlampe_345121_14",
+			"name": "Blaue Taschenlampe",
+			"icon": "assets/item_blaue_taschenlampe.png",
+			"scene_image": "assets/item_blaue_taschenlampe.png",
+			"description": "Eine geheimnisvolle blaue Taschenlampe. Ihr Licht vertreibt den blauen Geist im Flur.",
+			"initial_location": {
+				"type": "room",
+				"room_id": "room_1_stock_345120_5",
+				"position": [
+					360,
+					500
+				],
+				"npc_id": ""
+			},
+			"initial_state": "hidden",
+			"hidden_by_default": true,
+			"reveal_requirements": {
+				"min_light_level": 0,
+				"required_flag": "",
+				"covered_by_object_id": ""
+			},
+			"reusable": true,
+			"consume_on_use": false,
+			"keep_in_inventory": false,
+			"can_combine": true,
+			"can_give_to_npc": true,
+			"can_be_lost": true,
+			"recoverable_after_loss": true,
+			"properties": {
+				"emits_light": true,
+				"light_strength": 100,
+				"emits_heat": false,
+				"has_limited_charge": false,
+				"charge": 0,
+				"max_charge": 100,
+				"charge_cost_per_use": 10,
+				"rechargeable": false,
+				"recharge_condition": "",
+				"active_by_default": false
+			}
+		}
+	],
+	"combinations": []
+}

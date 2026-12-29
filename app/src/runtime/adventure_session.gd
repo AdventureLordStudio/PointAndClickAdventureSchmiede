@@ -636,7 +636,10 @@ func walk_to_exit_and_transition(exit_id: String) -> Dictionary:
 		if not cseq.is_empty():
 			return start_story_sequence(cseq, "cutscene")
 	var target_room := str(ex.get("target_room_id", "")).strip_edges()
-	if target_room.is_empty() or not bundle.get("rooms", {}).has(target_room):
+	var is_epilog_exit := (target_room == "__epilog__" or bool(ex.get("triggers_epilog", false)))
+	if is_epilog_exit:
+		target_room = "__epilog__"
+	elif target_room.is_empty() or not bundle.get("rooms", {}).has(target_room):
 		return {"ok": false, "error": "Für diesen Ausgang ist noch kein gültiger Zielraum gewählt."}
 	var wt: Array = ex.get("walk_target", [512, 580])
 	var walk_pos := Vector2(float(wt[0]), float(wt[1])) if wt.size() >= 2 else mover.position
@@ -774,6 +777,16 @@ func get_target_walk_position(target_id: String, hit_kind: String, fallback_pos:
 			var pos_arr: Array = obj.get("position", [fallback_pos.x, fallback_pos.y])
 			return Vector2(float(pos_arr[0]), float(pos_arr[1]))
 	elif hit_kind == "npc":
+		var active_sk := get_active_room_state_key()
+		for npc in RoomDocument.get_npcs(room):
+			if typeof(npc) != TYPE_DICTIONARY or not RoomDocument.is_active_in_room_state(npc, active_sk):
+				continue
+			if str(npc.get("id", "")) == target_id or str(npc.get("character_id", "")) == target_id:
+				var tf := RoomDocument.get_entry_transform_for_state(npc, active_sk)
+				var pa: Array = tf.get("position", [fallback_pos.x, fallback_pos.y])
+				var np := Vector2(float(pa[0]), float(pa[1])) if pa.size() >= 2 else fallback_pos
+				var dir_x := -56.0 if mover.position.x < np.x else 56.0
+				return Vector2(np.x + dir_x, np.y)
 		for pc in room.get("placed_characters", []):
 			if typeof(pc) == TYPE_DICTIONARY and str(pc.get("character_id", "")) == target_id:
 				var pa: Array = pc.get("position", [fallback_pos.x, fallback_pos.y])
@@ -854,19 +867,22 @@ func perform_verb(verb: String, target_id: String, with_item_id: String = "") ->
 
 	if bool(res.get("ok", false)):
 		_log("Aktion ausgeführt: %s auf %s" % [verb, target_id])
-		var changed_room := str(res.get("room_changed_to", ""))
-		if not changed_room.is_empty():
-			enter_room(changed_room)
+		if bool(res.get("triggered_epilog", false)):
+			trigger_chapter_epilog()
 		else:
-			refresh_room_state_from_flags()
-			refresh_active_room_restore()
-			if is_test_mode and auto_save_on_major_event and not save_root_dir.is_empty():
-				var snap := SaveManager.save_test_snapshot(
-					save_root_dir, save_data, "Auto: %s (%s)" % [verb, target_id], true, max_auto_snapshots
-				)
-				if snap["ok"]:
-					_last_auto_snapshot_path = str(snap["path"])
-					snapshot_created.emit(snap)
+			var changed_room := str(res.get("room_changed_to", ""))
+			if not changed_room.is_empty():
+				enter_room(changed_room)
+			else:
+				refresh_room_state_from_flags()
+				refresh_active_room_restore()
+				if is_test_mode and auto_save_on_major_event and not save_root_dir.is_empty():
+					var snap := SaveManager.save_test_snapshot(
+						save_root_dir, save_data, "Auto: %s (%s)" % [verb, target_id], true, max_auto_snapshots
+					)
+					if snap["ok"]:
+						_last_auto_snapshot_path = str(snap["path"])
+						snapshot_created.emit(snap)
 	else:
 		# Prüfen, ob am angeklickten Grauschleier-Feld direkt eine Zwischensequenz gekoppelt ist!
 		var cur_room := get_current_room()
@@ -894,13 +910,17 @@ func advance_dialog() -> Dictionary:
 			var exec := interaction_engine.execute_actions(
 				bundle, save_data, room_id, pending, lock_manager, dialog_runner, _collect_character_positions()
 			)
-			var next_room := str(exec.get("room_changed_to", ""))
-			if not next_room.is_empty():
-				enter_room(next_room)
+			if bool(exec.get("triggered_epilog", false)):
+				trigger_chapter_epilog()
 				room_changed = true
 			else:
-				refresh_room_state_from_flags()
-				refresh_active_room_restore()
+				var next_room := str(exec.get("room_changed_to", ""))
+				if not next_room.is_empty():
+					enter_room(next_room)
+					room_changed = true
+				else:
+					refresh_room_state_from_flags()
+					refresh_active_room_restore()
 		if _pending_return_to_start and not room_changed:
 			_pending_return_to_start = false
 			_start_return_to_room_start()
@@ -1007,6 +1027,12 @@ func advance(delta: float) -> void:
 			var next_rid := _fade_target_room_id
 			var next_fac := _fade_target_facing
 			_fade_target_room_id = ""
+			if next_rid == "__epilog__":
+				_fade_state = ""
+				room_fade_alpha = 0.0
+				trigger_chapter_epilog()
+				state_changed.emit()
+				return
 			_fade_state = "in"
 			if not next_rid.is_empty():
 				enter_room(next_rid)
@@ -1038,6 +1064,9 @@ func advance(delta: float) -> void:
 			delta, bundle, save_data, lock_manager, dialog_runner, _collect_character_positions()
 		)
 		for ex in execs:
+			if bool(ex.get("triggered_epilog", false)):
+				trigger_chapter_epilog()
+				break
 			var next_room := str(ex.get("room_changed_to", ""))
 			if not next_room.is_empty():
 				enter_room(next_room)
@@ -1259,6 +1288,19 @@ func _collect_character_positions() -> Dictionary:
 	var player_id := str(save_data.get("player", {}).get("character_id", "char_hauptfigur"))
 	out[player_id] = mover.position
 	var room_data := get_current_room()
+	var active_sk := get_active_room_state_key()
+	for npc in RoomDocument.get_npcs(room_data):
+		if typeof(npc) != TYPE_DICTIONARY or not RoomDocument.is_active_in_room_state(npc, active_sk):
+			continue
+		var tf := RoomDocument.get_entry_transform_for_state(npc, active_sk)
+		var pa: Array = tf.get("position", [512.0, 540.0])
+		var npos := Vector2(float(pa[0]), float(pa[1])) if pa.size() >= 2 else Vector2(512.0, 540.0)
+		var cid := str(npc.get("character_id", ""))
+		var nid := str(npc.get("id", ""))
+		if not cid.is_empty():
+			out[cid] = npos
+		if not nid.is_empty():
+			out[nid] = npos
 	for pc in room_data.get("placed_characters", []):
 		if typeof(pc) == TYPE_DICTIONARY:
 			var cid := str(pc.get("character_id", ""))

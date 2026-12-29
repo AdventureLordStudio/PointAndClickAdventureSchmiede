@@ -47,16 +47,19 @@ static func run_checks(assert_fn: Callable, tmp_base: String, lock_manager: Node
 	print("\n[45] v2.0.6 – Startraum-Fix, Zustände A–H, globale Ausgänge, ObjektNPC, NPC-Gestalten, Weg-Blockade & Einzel-Abschnitt-Test")
 
 	# ------------------------------------------------------------------
-	# 1. Fenstertitel & res://version.json -> exakt "Point&Click Adventure Schmiede v2.0.6"
+	# 1. Fenstertitel & res://version.json -> exakt "Point&Click Adventure Schmiede v2.0.X" (ab v2.0.6)
 	# ------------------------------------------------------------------
 	var ver_info := AppConstants.load_version_info()
+	var expected_title := "Point&Click Adventure Schmiede v%d.%d.%d" % [
+		int(ver_info["major"]), int(ver_info["minor"]), int(ver_info["patch"])
+	]
 	assert_fn.call(
-		int(ver_info["major"]) == 2 and int(ver_info["minor"]) == 0 and int(ver_info["patch"]) == 6,
-		"1. res://version.json enthält exakt major=2, minor=0, patch=6"
+		int(ver_info["major"]) == 2 and int(ver_info["minor"]) == 0 and int(ver_info["patch"]) >= 6,
+		"1. res://version.json enthält gültige v2.0.6+-Version (%s)" % expected_title
 	)
 	assert_fn.call(
-		AppConstants.get_app_title() == "Point&Click Adventure Schmiede v2.0.6",
-		"1. Fenstertitel ergibt exakt „Point&Click Adventure Schmiede v2.0.6“"
+		AppConstants.get_app_title() == expected_title,
+		"1. Fenstertitel ergibt exakt „%s“" % expected_title
 	)
 
 	# Projekt mit 3 Räumen (Raum 1, Raum 2, Raum 3) anlegen

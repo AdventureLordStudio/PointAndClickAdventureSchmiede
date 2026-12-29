@@ -1,0 +1,36 @@
+{
+	"schema_version": 1,
+	"title_text": "Horror im Alten Geisterhaus",
+	"subtitle_text": "Ein 2D-Point-and-Click-Gruseladventure mit Herbert",
+	"title_color": "#FBBF24",
+	"background_image": "assets/prolog_04_geisterhaus.png",
+	"background_color": "#0B0E1A",
+	"button_texts": {
+		"new_game": "Neues Spiel starten",
+		"load_game": "Spielstand laden",
+		"chapter_select": "Kapitel wählen",
+		"walk_speed": "Laufgeschwindigkeit",
+		"quit": "Beenden"
+	},
+	"button_colors": {
+		"bg_color": "#252D3D",
+		"text_color": "#F3F4F6",
+		"border_color": "#F59E0B"
+	},
+	"button_positions": {
+		"layout": "center",
+		"offset_x": 0,
+		"offset_y": 0
+	},
+	"show_walk_speed_option": true,
+	"default_walk_speed": "medium",
+	"chapters": [
+		{
+			"chapter_id": "chap_01",
+			"label": "Kapitel 1 – Das Alte Geisterhaus",
+			"start_with_prolog": true,
+			"allow_load_save": true
+		}
+	],
+	"show_walk_speed": true
+}

@@ -892,7 +892,9 @@ func _refresh_inspector() -> void:
 			exit_target_room_option.clear()
 			exit_target_room_option.add_item("(Noch keinen Zielraum gewählt)")
 			exit_target_room_option.set_item_metadata(0, "")
-			var sel_r := 0
+			exit_target_room_option.add_item("🎬 Epilog starten (Ende dieses Kapitels)")
+			exit_target_room_option.set_item_metadata(1, "__epilog__")
+			var sel_r := 1 if str(ex.get("target_room_id", "")) == "__epilog__" else 0
 			var rooms: Dictionary = ProjectManager.current_bundle.get("rooms", {})
 			var rkeys := rooms.keys()
 			rkeys.sort_custom(func(a: Variant, b: Variant) -> bool:

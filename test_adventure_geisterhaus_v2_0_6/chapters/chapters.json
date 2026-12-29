@@ -1,0 +1,21 @@
+{
+	"schema_version": 1,
+	"chapters": [
+		{
+			"id": "chap_01",
+			"title": "Kapitel 1: Horror im Alten Geisterhaus",
+			"description": "Das erste Kapitel deines Adventures.",
+			"prolog_cutscene_id": "",
+			"epilog_cutscene_id": "",
+			"start_room_id": "room_start",
+			"room_ids": [
+				"room_start",
+				"room_flur_345120_3",
+				"room_1_stock_345120_5",
+				"room_keller_345120_7"
+			],
+			"music_id": "",
+			"folder_name": "kapitel_01"
+		}
+	]
+}

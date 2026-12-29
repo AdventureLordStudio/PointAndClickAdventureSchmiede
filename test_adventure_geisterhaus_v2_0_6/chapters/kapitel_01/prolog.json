@@ -1,0 +1,654 @@
+{
+	"schema_version": 1,
+	"id": "prolog",
+	"kind": "prolog",
+	"name": "Prolog",
+	"music_file": "",
+	"main_steps": [
+		{
+			"id": "mstep_szene_345125_89",
+			"title": "1. Düsterer Wald aus der Ferne",
+			"image": "assets/prolog_01_wald.png",
+			"fade_with_black_bmp": true,
+			"change_room_id": "",
+			"audio_tracks": {
+				"music": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 65
+				},
+				"ambient": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 45
+				},
+				"nature": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 45
+				}
+			},
+			"scene_characters": [],
+			"object_npcs": [
+				{
+					"id": "objnpc_kraehe_1_345125_92",
+					"name": "Krähe 1",
+					"frames": [
+						"assets/kraehe_flug_1.png",
+						"assets/kraehe_flug_2.png",
+						"assets/kraehe_flug_3.png",
+						"assets/kraehe_flug_2.png"
+					],
+					"frame_interval_sec": 0.16,
+					"behavior": "move_to_target",
+					"start_pos": [
+						40.0,
+						155.0
+					],
+					"target_pos": [
+						990.0,
+						95.0
+					],
+					"move_speed": 210.0,
+					"after_reach": "hide",
+					"trigger": "on_enter",
+					"trigger_radius": 130.0,
+					"required_item_id": "",
+					"set_flag_name": "",
+					"set_flag_value": true,
+					"scale": 0.92,
+					"layer_level": 4,
+					"active_in_states": [
+						"A"
+					],
+					"state_transforms": {
+						"A": {
+							"position": [
+								40.0,
+								155.0
+							],
+							"target_pos": [
+								280.0,
+								75.0
+							]
+						}
+					}
+				},
+				{
+					"id": "objnpc_kraehe_2_345125_93",
+					"name": "Krähe 2",
+					"frames": [
+						"assets/kraehe_flug_1.png",
+						"assets/kraehe_flug_2.png",
+						"assets/kraehe_flug_3.png",
+						"assets/kraehe_flug_2.png"
+					],
+					"frame_interval_sec": 0.19,
+					"behavior": "move_to_target",
+					"start_pos": [
+						120.0,
+						235.0
+					],
+					"target_pos": [
+						980.0,
+						165.0
+					],
+					"move_speed": 175.0,
+					"after_reach": "hide",
+					"trigger": "on_enter",
+					"trigger_radius": 130.0,
+					"required_item_id": "",
+					"set_flag_name": "",
+					"set_flag_value": true,
+					"scale": 0.78,
+					"layer_level": 4,
+					"active_in_states": [
+						"A"
+					],
+					"state_transforms": {
+						"A": {
+							"position": [
+								120.0,
+								235.0
+							],
+							"target_pos": [
+								360.0,
+								155.0
+							]
+						}
+					}
+				},
+				{
+					"id": "objnpc_kraehe_3_345125_94",
+					"name": "Krähe 3",
+					"frames": [
+						"assets/kraehe_flug_1.png",
+						"assets/kraehe_flug_2.png",
+						"assets/kraehe_flug_3.png",
+						"assets/kraehe_flug_2.png"
+					],
+					"frame_interval_sec": 0.14,
+					"behavior": "move_to_target",
+					"start_pos": [
+						10.0,
+						105.0
+					],
+					"target_pos": [
+						960.0,
+						220.0
+					],
+					"move_speed": 235.0,
+					"after_reach": "hide",
+					"trigger": "on_enter",
+					"trigger_radius": 130.0,
+					"required_item_id": "",
+					"set_flag_name": "",
+					"set_flag_value": true,
+					"scale": 0.85,
+					"layer_level": 4,
+					"active_in_states": [
+						"A"
+					],
+					"state_transforms": {
+						"A": {
+							"position": [
+								10.0,
+								105.0
+							],
+							"target_pos": [
+								250.0,
+								25.0
+							]
+						}
+					}
+				}
+			],
+			"substeps": [
+				{
+					"id": "sstep_ereignis_345125_90",
+					"speaker_character_id": "",
+					"text": "Tief in der Nacht zieht ein eisiger Wind über den finsteren Wald …",
+					"text_pos": [
+						512.0,
+						675.0
+					],
+					"text_width": 840.0,
+					"show_text_bar": true,
+					"font_id": "jolly_lodger",
+					"font_size": 28,
+					"text_color": "#F5EDE0",
+					"outline_color": "#05060A",
+					"outline_size": 3,
+					"actor_character_id": "",
+					"actor_action": "none",
+					"actor_facing": "front",
+					"actor_target_pos": [
+						640.0,
+						580.0
+					],
+					"actor_walk_speed": 180.0,
+					"object_npcs": [],
+					"voice_file": "",
+					"voice_volume_pct": 100,
+					"audio_tracks": {
+						"music": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 65
+						},
+						"ambient": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						},
+						"nature": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						}
+					},
+					"advance_mode": "both",
+					"duration_sec": 4.2
+				}
+			]
+		},
+		{
+			"id": "mstep_szene_345125_95",
+			"title": "2. Näherkommen durch den Nebel",
+			"image": "assets/prolog_02_nebel.png",
+			"fade_with_black_bmp": true,
+			"change_room_id": "",
+			"audio_tracks": {
+				"music": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 65
+				},
+				"ambient": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 45
+				},
+				"nature": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 45
+				}
+			},
+			"scene_characters": [],
+			"object_npcs": [],
+			"substeps": [
+				{
+					"id": "sstep_ereignis_345125_96",
+					"speaker_character_id": "",
+					"text": "Dichter Nebel schleicht zwischen den knorrigen Bäumen hindurch, während Herbert dem schmalen Pfad folgt.",
+					"text_pos": [
+						512.0,
+						675.0
+					],
+					"text_width": 840.0,
+					"show_text_bar": true,
+					"font_id": "jolly_lodger",
+					"font_size": 28,
+					"text_color": "#F5EDE0",
+					"outline_color": "#05060A",
+					"outline_size": 3,
+					"actor_character_id": "",
+					"actor_action": "none",
+					"actor_facing": "front",
+					"actor_target_pos": [
+						640.0,
+						580.0
+					],
+					"actor_walk_speed": 180.0,
+					"object_npcs": [],
+					"voice_file": "",
+					"voice_volume_pct": 100,
+					"audio_tracks": {
+						"music": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 65
+						},
+						"ambient": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						},
+						"nature": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						}
+					},
+					"advance_mode": "both",
+					"duration_sec": 4.2
+				}
+			]
+		},
+		{
+			"id": "mstep_szene_345125_99",
+			"title": "3. Knarrendes Gartentor",
+			"image": "assets/prolog_03_gartentor.png",
+			"fade_with_black_bmp": true,
+			"change_room_id": "",
+			"audio_tracks": {
+				"music": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 65
+				},
+				"ambient": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 45
+				},
+				"nature": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 45
+				}
+			},
+			"scene_characters": [],
+			"object_npcs": [],
+			"substeps": [
+				{
+					"id": "sstep_ereignis_345125_100",
+					"speaker_character_id": "",
+					"text": "Ein verrostetes Gartentor schwingt langsam auf – mit einem langen, unheimlichen Knarren …",
+					"text_pos": [
+						512.0,
+						675.0
+					],
+					"text_width": 840.0,
+					"show_text_bar": true,
+					"font_id": "jolly_lodger",
+					"font_size": 28,
+					"text_color": "#F5EDE0",
+					"outline_color": "#05060A",
+					"outline_size": 3,
+					"actor_character_id": "",
+					"actor_action": "none",
+					"actor_facing": "front",
+					"actor_target_pos": [
+						640.0,
+						580.0
+					],
+					"actor_walk_speed": 180.0,
+					"object_npcs": [],
+					"voice_file": "",
+					"voice_volume_pct": 100,
+					"audio_tracks": {
+						"music": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 65
+						},
+						"ambient": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						},
+						"nature": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						}
+					},
+					"advance_mode": "both",
+					"duration_sec": 4.0
+				}
+			]
+		},
+		{
+			"id": "mstep_szene_345125_104",
+			"title": "4. Das alte Geisterhaus",
+			"image": "assets/prolog_04_geisterhaus.png",
+			"fade_with_black_bmp": true,
+			"change_room_id": "",
+			"audio_tracks": {
+				"music": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 65
+				},
+				"ambient": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 45
+				},
+				"nature": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 45
+				}
+			},
+			"scene_characters": [],
+			"object_npcs": [],
+			"substeps": [
+				{
+					"id": "sstep_ereignis_345126_105",
+					"speaker_character_id": "",
+					"text": "Vor ihm ragt die brüchige Silhouette des alten Geisterhauses in den Mondschein. Oben flackert ein unheimliches Licht.",
+					"text_pos": [
+						512.0,
+						675.0
+					],
+					"text_width": 840.0,
+					"show_text_bar": true,
+					"font_id": "jolly_lodger",
+					"font_size": 28,
+					"text_color": "#F5EDE0",
+					"outline_color": "#05060A",
+					"outline_size": 3,
+					"actor_character_id": "",
+					"actor_action": "none",
+					"actor_facing": "front",
+					"actor_target_pos": [
+						640.0,
+						580.0
+					],
+					"actor_walk_speed": 180.0,
+					"object_npcs": [],
+					"voice_file": "",
+					"voice_volume_pct": 100,
+					"audio_tracks": {
+						"music": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 65
+						},
+						"ambient": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						},
+						"nature": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						}
+					},
+					"advance_mode": "both",
+					"duration_sec": 4.5
+				}
+			]
+		},
+		{
+			"id": "mstep_szene_345126_110",
+			"title": "5. Schritt ins Hausinnere",
+			"image": "assets/prolog_05_eingang.png",
+			"fade_with_black_bmp": true,
+			"change_room_id": "",
+			"audio_tracks": {
+				"music": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 65
+				},
+				"ambient": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 45
+				},
+				"nature": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 45
+				}
+			},
+			"scene_characters": [],
+			"object_npcs": [],
+			"substeps": [
+				{
+					"id": "sstep_ereignis_345126_111",
+					"speaker_character_id": "",
+					"text": "Herbert atmet tief durch und tritt über die Schwelle ins dunkle Hausinnere …",
+					"text_pos": [
+						512.0,
+						675.0
+					],
+					"text_width": 840.0,
+					"show_text_bar": true,
+					"font_id": "jolly_lodger",
+					"font_size": 28,
+					"text_color": "#F5EDE0",
+					"outline_color": "#05060A",
+					"outline_size": 3,
+					"actor_character_id": "",
+					"actor_action": "none",
+					"actor_facing": "front",
+					"actor_target_pos": [
+						640.0,
+						580.0
+					],
+					"actor_walk_speed": 180.0,
+					"object_npcs": [],
+					"voice_file": "",
+					"voice_volume_pct": 100,
+					"audio_tracks": {
+						"music": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 65
+						},
+						"ambient": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						},
+						"nature": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						}
+					},
+					"advance_mode": "both",
+					"duration_sec": 3.8
+				}
+			]
+		}
+	],
+	"steps": [
+		{
+			"id": "step_zeile_345126_117",
+			"image": "assets/prolog_01_wald.png",
+			"text": "Tief in der Nacht zieht ein eisiger Wind über den finsteren Wald …",
+			"text_pos": [
+				512.0,
+				675.0
+			],
+			"text_width": 680.0,
+			"show_text_bar": true,
+			"font_id": "jolly_lodger",
+			"font_size": 28,
+			"text_color": "#F5EDE0",
+			"outline_color": "#05060A",
+			"outline_size": 3,
+			"audio_file": "",
+			"music_file": "",
+			"change_room_id": "",
+			"advance_mode": "both",
+			"duration_sec": 4.2,
+			"participants": []
+		},
+		{
+			"id": "step_zeile_345126_118",
+			"image": "assets/prolog_02_nebel.png",
+			"text": "Dichter Nebel schleicht zwischen den knorrigen Bäumen hindurch, während Herbert dem schmalen Pfad folgt.",
+			"text_pos": [
+				512.0,
+				675.0
+			],
+			"text_width": 680.0,
+			"show_text_bar": true,
+			"font_id": "jolly_lodger",
+			"font_size": 28,
+			"text_color": "#F5EDE0",
+			"outline_color": "#05060A",
+			"outline_size": 3,
+			"audio_file": "",
+			"music_file": "",
+			"change_room_id": "",
+			"advance_mode": "both",
+			"duration_sec": 4.2,
+			"participants": []
+		},
+		{
+			"id": "step_zeile_345126_119",
+			"image": "assets/prolog_03_gartentor.png",
+			"text": "Ein verrostetes Gartentor schwingt langsam auf – mit einem langen, unheimlichen Knarren …",
+			"text_pos": [
+				512.0,
+				675.0
+			],
+			"text_width": 680.0,
+			"show_text_bar": true,
+			"font_id": "jolly_lodger",
+			"font_size": 28,
+			"text_color": "#F5EDE0",
+			"outline_color": "#05060A",
+			"outline_size": 3,
+			"audio_file": "",
+			"music_file": "",
+			"change_room_id": "",
+			"advance_mode": "both",
+			"duration_sec": 4.0,
+			"participants": []
+		},
+		{
+			"id": "step_zeile_345126_120",
+			"image": "assets/prolog_04_geisterhaus.png",
+			"text": "Vor ihm ragt die brüchige Silhouette des alten Geisterhauses in den Mondschein. Oben flackert ein unheimliches Licht.",
+			"text_pos": [
+				512.0,
+				675.0
+			],
+			"text_width": 680.0,
+			"show_text_bar": true,
+			"font_id": "jolly_lodger",
+			"font_size": 28,
+			"text_color": "#F5EDE0",
+			"outline_color": "#05060A",
+			"outline_size": 3,
+			"audio_file": "",
+			"music_file": "",
+			"change_room_id": "",
+			"advance_mode": "both",
+			"duration_sec": 4.5,
+			"participants": []
+		},
+		{
+			"id": "step_zeile_345126_121",
+			"image": "assets/prolog_05_eingang.png",
+			"text": "Herbert atmet tief durch und tritt über die Schwelle ins dunkle Hausinnere …",
+			"text_pos": [
+				512.0,
+				675.0
+			],
+			"text_width": 680.0,
+			"show_text_bar": true,
+			"font_id": "jolly_lodger",
+			"font_size": 28,
+			"text_color": "#F5EDE0",
+			"outline_color": "#05060A",
+			"outline_size": 3,
+			"audio_file": "",
+			"music_file": "",
+			"change_room_id": "",
+			"advance_mode": "both",
+			"duration_sec": 3.8,
+			"participants": []
+		}
+	]
+}

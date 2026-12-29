@@ -1,0 +1,785 @@
+{
+	"schema_version": 1,
+	"characters": [
+		{
+			"id": "char_hauptfigur",
+			"name": "Herbert",
+			"is_playable": true,
+			"text_color": "#FFE066",
+			"voice_profile_id": "voice_female_neutral",
+			"default_facing": "front",
+			"animations": {
+				"idle_front": {
+					"frames": [
+						"assets/herbert_idle_front.png"
+					],
+					"fps": 6.0,
+					"loop": true,
+					"label": "Stehen – Vorne",
+					"frame_duration_ms": 167
+				},
+				"idle_back": {
+					"frames": [
+						"assets/herbert_idle_back.png"
+					],
+					"fps": 6.0,
+					"loop": true,
+					"label": "Stehen – Hinten",
+					"frame_duration_ms": 167
+				},
+				"idle_left": {
+					"frames": [
+						"assets/herbert_idle_left.png"
+					],
+					"fps": 6.0,
+					"loop": true,
+					"label": "Stehen – Links",
+					"frame_duration_ms": 167
+				},
+				"idle_right": {
+					"frames": [
+						"assets/herbert_idle_right.png"
+					],
+					"fps": 6.0,
+					"loop": true,
+					"label": "Stehen – Rechts",
+					"frame_duration_ms": 167
+				},
+				"walk_front": {
+					"frames": [
+						"assets/herbert_walk_front_1.png",
+						"assets/herbert_walk_front_2.png"
+					],
+					"fps": 6.0,
+					"loop": true,
+					"label": "Gehen – Vorne",
+					"frame_duration_ms": 125
+				},
+				"walk_back": {
+					"frames": [
+						"assets/herbert_walk_back_1.png",
+						"assets/herbert_walk_back_2.png"
+					],
+					"fps": 6.0,
+					"loop": true,
+					"label": "Gehen – Hinten",
+					"frame_duration_ms": 125
+				},
+				"walk_left": {
+					"frames": [
+						"assets/herbert_walk_left_1.png",
+						"assets/herbert_walk_left_2.png"
+					],
+					"fps": 6.0,
+					"loop": true,
+					"label": "Gehen – Links",
+					"frame_duration_ms": 125
+				},
+				"walk_right": {
+					"frames": [
+						"assets/herbert_walk_right_1.png",
+						"assets/herbert_walk_right_2.png"
+					],
+					"fps": 6.0,
+					"loop": true,
+					"label": "Gehen – Rechts",
+					"frame_duration_ms": 125
+				},
+				"talk_front": {
+					"frames": [
+						"assets/herbert_talk_front.png",
+						"assets/herbert_idle_front.png"
+					],
+					"fps": 5.0,
+					"loop": true,
+					"label": "Sprechen – Vorne",
+					"frame_duration_ms": 125
+				},
+				"talk_back": {
+					"frames": [
+						"assets/herbert_talk_back.png",
+						"assets/herbert_idle_back.png"
+					],
+					"fps": 5.0,
+					"loop": true,
+					"label": "Sprechen – Hinten",
+					"frame_duration_ms": 125
+				},
+				"talk_left": {
+					"frames": [
+						"assets/herbert_talk_left.png",
+						"assets/herbert_idle_left.png"
+					],
+					"fps": 5.0,
+					"loop": true,
+					"label": "Sprechen – Links",
+					"frame_duration_ms": 125
+				},
+				"talk_right": {
+					"frames": [
+						"assets/herbert_talk_right.png",
+						"assets/herbert_idle_right.png"
+					],
+					"fps": 5.0,
+					"loop": true,
+					"label": "Sprechen – Rechts",
+					"frame_duration_ms": 125
+				},
+				"talk": {
+					"frames": [],
+					"fps": 8.0,
+					"loop": true,
+					"label": "Sprechen (Allgemein)",
+					"frame_duration_ms": 125
+				},
+				"use": {
+					"label": "Benutzen / Nehmen",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": false
+				},
+				"idle_action_1": {
+					"label": "Untätigkeit 1",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_2": {
+					"label": "Untätigkeit 2",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_3": {
+					"label": "Untätigkeit 3",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_4": {
+					"label": "Untätigkeit 4",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_5": {
+					"label": "Untätigkeit 5",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_6": {
+					"label": "Untätigkeit 6",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				}
+			},
+			"walk_speed": 220.0,
+			"scale": 1.0,
+			"role": "hero",
+			"name_offset_x": 0.0,
+			"name_offset_y": -10.0,
+			"idle_behavior": {
+				"mode": "random_no_repeat",
+				"min_interval_sec": 4.0,
+				"max_interval_sec": 9.0
+			},
+			"dialog_font_id": "",
+			"dialog_font_size": 0,
+			"outline_color": "#05060A",
+			"outline_size": 3,
+			"start_room_id": "room_start",
+			"visual_states": {
+				"normal": {
+					"label": "Normal (Standard)",
+					"image": ""
+				}
+			},
+			"visual_state_rules": [],
+			"active_visual_state": "normal",
+			"description": "Herbert – schwarze Haare, runder leichter Vollbart und Abenteuerjacke.",
+			"font_id": "jolly_lodger",
+			"font_size": 22
+		},
+		{
+			"id": "char_blauer_geist_345120_9",
+			"name": "Blauer Geist",
+			"role": "npc",
+			"is_playable": false,
+			"text_color": "#78D2FF",
+			"voice_profile_id": "npc",
+			"default_facing": "front",
+			"walk_speed": 220.0,
+			"scale": 1.0,
+			"name_offset_x": 0.0,
+			"name_offset_y": -10.0,
+			"idle_behavior": {
+				"mode": "random_no_repeat",
+				"min_interval_sec": 4.0,
+				"max_interval_sec": 9.0
+			},
+			"animations": {
+				"idle_front": {
+					"label": "Stehen – Vorne",
+					"frames": [
+						"assets/blauer_geist_normal.png"
+					],
+					"fps": 4.0,
+					"frame_duration_ms": 250,
+					"loop": true
+				},
+				"idle_back": {
+					"label": "Stehen – Hinten",
+					"frames": [
+						"assets/blauer_geist_normal.png"
+					],
+					"fps": 4.0,
+					"frame_duration_ms": 250,
+					"loop": true
+				},
+				"idle_left": {
+					"label": "Stehen – Links",
+					"frames": [
+						"assets/blauer_geist_normal.png"
+					],
+					"fps": 4.0,
+					"frame_duration_ms": 250,
+					"loop": true
+				},
+				"idle_right": {
+					"label": "Stehen – Rechts",
+					"frames": [
+						"assets/blauer_geist_normal.png"
+					],
+					"fps": 4.0,
+					"frame_duration_ms": 250,
+					"loop": true
+				},
+				"walk_front": {
+					"label": "Gehen – Vorne",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"walk_back": {
+					"label": "Gehen – Hinten",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"walk_left": {
+					"label": "Gehen – Links",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"walk_right": {
+					"label": "Gehen – Rechts",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"talk_front": {
+					"label": "Sprechen – Vorne",
+					"frames": [
+						"assets/blauer_geist_normal.png"
+					],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"talk_back": {
+					"label": "Sprechen – Hinten",
+					"frames": [
+						"assets/blauer_geist_normal.png"
+					],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"talk_left": {
+					"label": "Sprechen – Links",
+					"frames": [
+						"assets/blauer_geist_normal.png"
+					],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"talk_right": {
+					"label": "Sprechen – Rechts",
+					"frames": [
+						"assets/blauer_geist_normal.png"
+					],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"talk": {
+					"label": "Sprechen (Allgemein)",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"use": {
+					"label": "Benutzen / Nehmen",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": false
+				},
+				"idle_action_1": {
+					"label": "Untätigkeit 1",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_2": {
+					"label": "Untätigkeit 2",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_3": {
+					"label": "Untätigkeit 3",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_4": {
+					"label": "Untätigkeit 4",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_5": {
+					"label": "Untätigkeit 5",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_6": {
+					"label": "Untätigkeit 6",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				}
+			},
+			"font_id": "jolly_lodger",
+			"font_size": 24,
+			"outline_color": "#04081A",
+			"outline_size": 3,
+			"dialog_font_id": "",
+			"dialog_font_size": 0,
+			"start_room_id": "",
+			"visual_states": {
+				"normal": {
+					"label": "Normal",
+					"image": "assets/blauer_geist_normal.png"
+				},
+				"duester": {
+					"label": "Düster",
+					"image": "assets/blauer_geist_duester.png"
+				}
+			},
+			"visual_state_rules": [
+				{
+					"flag": "blue_ghost_scary",
+					"value": true,
+					"state_id": "duester"
+				}
+			],
+			"active_visual_state": "normal"
+		},
+		{
+			"id": "char_weisser_geist_345121_10",
+			"name": "Weißer Geist",
+			"role": "npc",
+			"is_playable": false,
+			"text_color": "#F0F6FF",
+			"voice_profile_id": "npc",
+			"default_facing": "front",
+			"walk_speed": 220.0,
+			"scale": 1.0,
+			"name_offset_x": 0.0,
+			"name_offset_y": -10.0,
+			"idle_behavior": {
+				"mode": "random_no_repeat",
+				"min_interval_sec": 4.0,
+				"max_interval_sec": 9.0
+			},
+			"animations": {
+				"idle_front": {
+					"label": "Stehen – Vorne",
+					"frames": [
+						"assets/weisser_geist_1.png"
+					],
+					"fps": 4.0,
+					"frame_duration_ms": 250,
+					"loop": true
+				},
+				"idle_back": {
+					"label": "Stehen – Hinten",
+					"frames": [
+						"assets/weisser_geist_1.png"
+					],
+					"fps": 4.0,
+					"frame_duration_ms": 250,
+					"loop": true
+				},
+				"idle_left": {
+					"label": "Stehen – Links",
+					"frames": [
+						"assets/weisser_geist_1.png"
+					],
+					"fps": 4.0,
+					"frame_duration_ms": 250,
+					"loop": true
+				},
+				"idle_right": {
+					"label": "Stehen – Rechts",
+					"frames": [
+						"assets/weisser_geist_1.png"
+					],
+					"fps": 4.0,
+					"frame_duration_ms": 250,
+					"loop": true
+				},
+				"walk_front": {
+					"label": "Gehen – Vorne",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"walk_back": {
+					"label": "Gehen – Hinten",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"walk_left": {
+					"label": "Gehen – Links",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"walk_right": {
+					"label": "Gehen – Rechts",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"talk_front": {
+					"label": "Sprechen – Vorne",
+					"frames": [
+						"assets/weisser_geist_1.png"
+					],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"talk_back": {
+					"label": "Sprechen – Hinten",
+					"frames": [
+						"assets/weisser_geist_1.png"
+					],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"talk_left": {
+					"label": "Sprechen – Links",
+					"frames": [
+						"assets/weisser_geist_1.png"
+					],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"talk_right": {
+					"label": "Sprechen – Rechts",
+					"frames": [
+						"assets/weisser_geist_1.png"
+					],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"talk": {
+					"label": "Sprechen (Allgemein)",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"use": {
+					"label": "Benutzen / Nehmen",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": false
+				},
+				"idle_action_1": {
+					"label": "Untätigkeit 1",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_2": {
+					"label": "Untätigkeit 2",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_3": {
+					"label": "Untätigkeit 3",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_4": {
+					"label": "Untätigkeit 4",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_5": {
+					"label": "Untätigkeit 5",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_6": {
+					"label": "Untätigkeit 6",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				}
+			},
+			"font_id": "jolly_lodger",
+			"font_size": 24,
+			"outline_color": "#0A0C16",
+			"outline_size": 3,
+			"dialog_font_id": "",
+			"dialog_font_size": 0,
+			"start_room_id": "",
+			"visual_states": {
+				"normal": {
+					"label": "Normal (Standard)",
+					"image": ""
+				}
+			},
+			"visual_state_rules": [],
+			"active_visual_state": "normal"
+		},
+		{
+			"id": "char_weisse_hexe_345121_11",
+			"name": "Weiße Hexe",
+			"role": "npc",
+			"is_playable": false,
+			"text_color": "#FFF3B0",
+			"voice_profile_id": "npc",
+			"default_facing": "front",
+			"walk_speed": 220.0,
+			"scale": 1.0,
+			"name_offset_x": 0.0,
+			"name_offset_y": -10.0,
+			"idle_behavior": {
+				"mode": "random_no_repeat",
+				"min_interval_sec": 4.0,
+				"max_interval_sec": 9.0
+			},
+			"animations": {
+				"idle_front": {
+					"label": "Stehen – Vorne",
+					"frames": [
+						"assets/weisse_hexe_1.png"
+					],
+					"fps": 4.0,
+					"frame_duration_ms": 250,
+					"loop": true
+				},
+				"idle_back": {
+					"label": "Stehen – Hinten",
+					"frames": [
+						"assets/weisse_hexe_1.png"
+					],
+					"fps": 4.0,
+					"frame_duration_ms": 250,
+					"loop": true
+				},
+				"idle_left": {
+					"label": "Stehen – Links",
+					"frames": [
+						"assets/weisse_hexe_1.png"
+					],
+					"fps": 4.0,
+					"frame_duration_ms": 250,
+					"loop": true
+				},
+				"idle_right": {
+					"label": "Stehen – Rechts",
+					"frames": [
+						"assets/weisse_hexe_1.png"
+					],
+					"fps": 4.0,
+					"frame_duration_ms": 250,
+					"loop": true
+				},
+				"walk_front": {
+					"label": "Gehen – Vorne",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"walk_back": {
+					"label": "Gehen – Hinten",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"walk_left": {
+					"label": "Gehen – Links",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"walk_right": {
+					"label": "Gehen – Rechts",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"talk_front": {
+					"label": "Sprechen – Vorne",
+					"frames": [
+						"assets/weisse_hexe_1.png"
+					],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"talk_back": {
+					"label": "Sprechen – Hinten",
+					"frames": [
+						"assets/weisse_hexe_1.png"
+					],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"talk_left": {
+					"label": "Sprechen – Links",
+					"frames": [
+						"assets/weisse_hexe_1.png"
+					],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"talk_right": {
+					"label": "Sprechen – Rechts",
+					"frames": [
+						"assets/weisse_hexe_1.png"
+					],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"talk": {
+					"label": "Sprechen (Allgemein)",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": true
+				},
+				"use": {
+					"label": "Benutzen / Nehmen",
+					"frames": [],
+					"fps": 8.0,
+					"frame_duration_ms": 125,
+					"loop": false
+				},
+				"idle_action_1": {
+					"label": "Untätigkeit 1",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_2": {
+					"label": "Untätigkeit 2",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_3": {
+					"label": "Untätigkeit 3",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_4": {
+					"label": "Untätigkeit 4",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_5": {
+					"label": "Untätigkeit 5",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				},
+				"idle_action_6": {
+					"label": "Untätigkeit 6",
+					"frames": [],
+					"fps": 6.0,
+					"frame_duration_ms": 167,
+					"loop": false
+				}
+			},
+			"font_id": "jolly_lodger",
+			"font_size": 23,
+			"outline_color": "#14101C",
+			"outline_size": 3
+		}
+	]
+}

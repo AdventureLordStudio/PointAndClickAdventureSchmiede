@@ -1,0 +1,452 @@
+{
+	"schema_version": 1,
+	"id": "epilog",
+	"kind": "epilog",
+	"name": "Epilog",
+	"music_file": "",
+	"main_steps": [
+		{
+			"id": "mstep_szene_345126_122",
+			"title": "Flucht ins Freie & Ende",
+			"image": "assets/epilog_01_nacht_aussen.png",
+			"fade_with_black_bmp": false,
+			"change_room_id": "",
+			"audio_tracks": {
+				"music": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 65
+				},
+				"ambient": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 45
+				},
+				"nature": {
+					"action": "keep",
+					"file": "",
+					"loop": true,
+					"volume_pct": 45
+				}
+			},
+			"scene_characters": [
+				{
+					"character_id": "char_hauptfigur",
+					"name": "Herbert",
+					"start_pos": [
+						210.0,
+						625.0
+					],
+					"start_facing": "right"
+				}
+			],
+			"object_npcs": [
+				{
+					"id": "objnpc_furchterregende_kraehe_345127_125",
+					"name": "Furchterregende Krähe",
+					"frames": [
+						"assets/kraehe_gelaender_1.png",
+						"assets/kraehe_gelaender_2.png",
+						"assets/kraehe_gelaender_3.png",
+						"assets/kraehe_gelaender_2.png"
+					],
+					"frame_interval_sec": 0.2,
+					"behavior": "animate_in_place",
+					"start_pos": [
+						252.0,
+						385.0
+					],
+					"target_pos": [
+						252.0,
+						385.0
+					],
+					"move_speed": 180.0,
+					"after_reach": "hide",
+					"trigger": "on_enter",
+					"trigger_radius": 130.0,
+					"required_item_id": "",
+					"set_flag_name": "",
+					"set_flag_value": true,
+					"scale": 1.0,
+					"layer_level": 4,
+					"active_in_states": [
+						"A"
+					],
+					"state_transforms": {
+						"A": {
+							"position": [
+								252.0,
+								385.0
+							],
+							"target_pos": [
+								492.0,
+								305.0
+							]
+						}
+					}
+				}
+			],
+			"substeps": [
+				{
+					"id": "sstep_ereignis_345126_123",
+					"speaker_character_id": "",
+					"text": "",
+					"text_pos": [
+						512.0,
+						645.0
+					],
+					"text_width": 680.0,
+					"show_text_bar": true,
+					"font_id": "patrick_hand",
+					"font_size": 22,
+					"text_color": "#FFFFFF",
+					"outline_color": "#000000",
+					"outline_size": 3,
+					"actor_character_id": "char_hauptfigur",
+					"actor_action": "walk_to",
+					"actor_facing": "front",
+					"actor_target_pos": [
+						975.0,
+						585.0
+					],
+					"actor_walk_speed": 330.0,
+					"object_npcs": [],
+					"voice_file": "",
+					"voice_volume_pct": 100,
+					"audio_tracks": {
+						"music": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 65
+						},
+						"ambient": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						},
+						"nature": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						}
+					},
+					"advance_mode": "both",
+					"duration_sec": 2.6
+				},
+				{
+					"id": "sstep_ereignis_345127_126",
+					"speaker_character_id": "",
+					"text": "Das war das text advneture",
+					"text_pos": [
+						512.0,
+						225.0
+					],
+					"text_width": 880.0,
+					"show_text_bar": true,
+					"font_id": "jolly_lodger",
+					"font_size": 34,
+					"text_color": "#F5EDE0",
+					"outline_color": "#05060A",
+					"outline_size": 4,
+					"actor_character_id": "",
+					"actor_action": "none",
+					"actor_facing": "front",
+					"actor_target_pos": [
+						640.0,
+						580.0
+					],
+					"actor_walk_speed": 180.0,
+					"object_npcs": [],
+					"voice_file": "",
+					"voice_volume_pct": 100,
+					"audio_tracks": {
+						"music": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 65
+						},
+						"ambient": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						},
+						"nature": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						}
+					},
+					"advance_mode": "both",
+					"duration_sec": 2.4
+				},
+				{
+					"id": "sstep_ereignis_345127_129",
+					"speaker_character_id": "",
+					"text": "Horror im Alten Geisterhaus",
+					"text_pos": [
+						512.0,
+						225.0
+					],
+					"text_width": 880.0,
+					"show_text_bar": true,
+					"font_id": "jolly_lodger",
+					"font_size": 40,
+					"text_color": "#FFE066",
+					"outline_color": "#05060A",
+					"outline_size": 4,
+					"actor_character_id": "",
+					"actor_action": "none",
+					"actor_facing": "front",
+					"actor_target_pos": [
+						640.0,
+						580.0
+					],
+					"actor_walk_speed": 180.0,
+					"object_npcs": [],
+					"voice_file": "",
+					"voice_volume_pct": 100,
+					"audio_tracks": {
+						"music": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 65
+						},
+						"ambient": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						},
+						"nature": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						}
+					},
+					"advance_mode": "both",
+					"duration_sec": 2.6
+				},
+				{
+					"id": "sstep_ereignis_345127_133",
+					"speaker_character_id": "",
+					"text": "ich hoffe es hat ihnen gut gefallen",
+					"text_pos": [
+						512.0,
+						225.0
+					],
+					"text_width": 880.0,
+					"show_text_bar": true,
+					"font_id": "jolly_lodger",
+					"font_size": 32,
+					"text_color": "#F5EDE0",
+					"outline_color": "#05060A",
+					"outline_size": 4,
+					"actor_character_id": "",
+					"actor_action": "none",
+					"actor_facing": "front",
+					"actor_target_pos": [
+						640.0,
+						580.0
+					],
+					"actor_walk_speed": 180.0,
+					"object_npcs": [],
+					"voice_file": "",
+					"voice_volume_pct": 100,
+					"audio_tracks": {
+						"music": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 65
+						},
+						"ambient": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						},
+						"nature": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						}
+					},
+					"advance_mode": "both",
+					"duration_sec": 2.5
+				},
+				{
+					"id": "sstep_ereignis_345127_138",
+					"speaker_character_id": "",
+					"text": "Muahahahaahahahahahaaaaaaaaaaaaaaaaaa",
+					"text_pos": [
+						512.0,
+						225.0
+					],
+					"text_width": 880.0,
+					"show_text_bar": true,
+					"font_id": "jolly_lodger",
+					"font_size": 34,
+					"text_color": "#FF6B6B",
+					"outline_color": "#05060A",
+					"outline_size": 4,
+					"actor_character_id": "",
+					"actor_action": "none",
+					"actor_facing": "front",
+					"actor_target_pos": [
+						640.0,
+						580.0
+					],
+					"actor_walk_speed": 180.0,
+					"object_npcs": [],
+					"voice_file": "",
+					"voice_volume_pct": 100,
+					"audio_tracks": {
+						"music": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 65
+						},
+						"ambient": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						},
+						"nature": {
+							"action": "keep",
+							"file": "",
+							"loop": true,
+							"volume_pct": 45
+						}
+					},
+					"advance_mode": "both",
+					"duration_sec": 3.4
+				}
+			]
+		}
+	],
+	"steps": [
+		{
+			"id": "step_zeile_345127_144",
+			"image": "assets/epilog_01_nacht_aussen.png",
+			"text": "",
+			"text_pos": [
+				512.0,
+				645.0
+			],
+			"text_width": 680.0,
+			"show_text_bar": true,
+			"font_id": "patrick_hand",
+			"font_size": 22,
+			"text_color": "#FFFFFF",
+			"outline_color": "#000000",
+			"outline_size": 3,
+			"audio_file": "",
+			"music_file": "",
+			"change_room_id": "",
+			"advance_mode": "both",
+			"duration_sec": 2.6,
+			"participants": []
+		},
+		{
+			"id": "step_zeile_345127_145",
+			"image": "assets/epilog_01_nacht_aussen.png",
+			"text": "Das war das text advneture",
+			"text_pos": [
+				512.0,
+				225.0
+			],
+			"text_width": 680.0,
+			"show_text_bar": true,
+			"font_id": "jolly_lodger",
+			"font_size": 34,
+			"text_color": "#F5EDE0",
+			"outline_color": "#05060A",
+			"outline_size": 4,
+			"audio_file": "",
+			"music_file": "",
+			"change_room_id": "",
+			"advance_mode": "both",
+			"duration_sec": 2.4,
+			"participants": []
+		},
+		{
+			"id": "step_zeile_345127_146",
+			"image": "assets/epilog_01_nacht_aussen.png",
+			"text": "Horror im Alten Geisterhaus",
+			"text_pos": [
+				512.0,
+				225.0
+			],
+			"text_width": 680.0,
+			"show_text_bar": true,
+			"font_id": "jolly_lodger",
+			"font_size": 40,
+			"text_color": "#FFE066",
+			"outline_color": "#05060A",
+			"outline_size": 4,
+			"audio_file": "",
+			"music_file": "",
+			"change_room_id": "",
+			"advance_mode": "both",
+			"duration_sec": 2.6,
+			"participants": []
+		},
+		{
+			"id": "step_zeile_345128_147",
+			"image": "assets/epilog_01_nacht_aussen.png",
+			"text": "ich hoffe es hat ihnen gut gefallen",
+			"text_pos": [
+				512.0,
+				225.0
+			],
+			"text_width": 680.0,
+			"show_text_bar": true,
+			"font_id": "jolly_lodger",
+			"font_size": 32,
+			"text_color": "#F5EDE0",
+			"outline_color": "#05060A",
+			"outline_size": 4,
+			"audio_file": "",
+			"music_file": "",
+			"change_room_id": "",
+			"advance_mode": "both",
+			"duration_sec": 2.5,
+			"participants": []
+		},
+		{
+			"id": "step_zeile_345128_148",
+			"image": "assets/epilog_01_nacht_aussen.png",
+			"text": "Muahahahaahahahahahaaaaaaaaaaaaaaaaaa",
+			"text_pos": [
+				512.0,
+				225.0
+			],
+			"text_width": 680.0,
+			"show_text_bar": true,
+			"font_id": "jolly_lodger",
+			"font_size": 34,
+			"text_color": "#FF6B6B",
+			"outline_color": "#05060A",
+			"outline_size": 4,
+			"audio_file": "",
+			"music_file": "",
+			"change_room_id": "",
+			"advance_mode": "both",
+			"duration_sec": 3.4,
+			"participants": []
+		}
+	]
+}

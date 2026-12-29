@@ -1,0 +1,543 @@
+{
+	"schema_version": 1,
+	"events": [
+		{
+			"id": "rule_wohnzimmer_schluessel_an_wan_345124_72",
+			"name": "Wohnzimmer Schlüssel an Wand (look)",
+			"trigger": "look",
+			"room_id": "room_start",
+			"target_id": "obj_magischer_schluessel_hoch_an_345121_16",
+			"with_item_id": "",
+			"logic_mode": "AND",
+			"stop_after_match": true,
+			"conditions": [
+				{
+					"type": "flag_equals",
+					"subject": "witch_talked",
+					"operator": "==",
+					"value": false,
+					"room_id": ""
+				}
+			],
+			"actions": [
+				{
+					"type": "show_dialog",
+					"target": "dlg_schluessel_zu_hoch_an_der_wa_345123_53",
+					"value": ""
+				}
+			]
+		},
+		{
+			"id": "rule_wohnzimmer_schluessel_an_wan_345124_73",
+			"name": "Wohnzimmer Schlüssel an Wand (take)",
+			"trigger": "take",
+			"room_id": "room_start",
+			"target_id": "obj_magischer_schluessel_hoch_an_345121_16",
+			"with_item_id": "",
+			"logic_mode": "AND",
+			"stop_after_match": true,
+			"conditions": [
+				{
+					"type": "flag_equals",
+					"subject": "witch_talked",
+					"operator": "==",
+					"value": false,
+					"room_id": ""
+				}
+			],
+			"actions": [
+				{
+					"type": "show_dialog",
+					"target": "dlg_schluessel_zu_hoch_an_der_wa_345123_53",
+					"value": ""
+				}
+			]
+		},
+		{
+			"id": "rule_wohnzimmer_schluessel_an_wan_345124_74",
+			"name": "Wohnzimmer Schlüssel an Wand (use)",
+			"trigger": "use",
+			"room_id": "room_start",
+			"target_id": "obj_magischer_schluessel_hoch_an_345121_16",
+			"with_item_id": "",
+			"logic_mode": "AND",
+			"stop_after_match": true,
+			"conditions": [
+				{
+					"type": "flag_equals",
+					"subject": "witch_talked",
+					"operator": "==",
+					"value": false,
+					"room_id": ""
+				}
+			],
+			"actions": [
+				{
+					"type": "show_dialog",
+					"target": "dlg_schluessel_zu_hoch_an_der_wa_345123_53",
+					"value": ""
+				}
+			]
+		},
+		{
+			"id": "rule_schluessel_am_boden_anschaue_345124_75",
+			"name": "Schlüssel am Boden anschauen",
+			"trigger": "look",
+			"room_id": "room_start",
+			"target_id": "obj_magischer_schluessel_345121_17",
+			"with_item_id": "",
+			"logic_mode": "AND",
+			"stop_after_match": true,
+			"conditions": [
+				{
+					"type": "flag_equals",
+					"subject": "witch_talked",
+					"operator": "==",
+					"value": true,
+					"room_id": ""
+				}
+			],
+			"actions": [
+				{
+					"type": "show_dialog",
+					"target": "dlg_schluessel_liegt_am_boden_345123_55",
+					"value": ""
+				}
+			]
+		},
+		{
+			"id": "rule_magischen_schluessel_aufhebe_345124_76",
+			"name": "Magischen Schlüssel aufheben",
+			"trigger": "take",
+			"room_id": "room_start",
+			"target_id": "obj_magischer_schluessel_345121_17",
+			"with_item_id": "",
+			"logic_mode": "AND",
+			"stop_after_match": true,
+			"conditions": [
+				{
+					"type": "flag_equals",
+					"subject": "witch_talked",
+					"operator": "==",
+					"value": true,
+					"room_id": ""
+				},
+				{
+					"type": "item_in_inventory",
+					"subject": "item_magischer_schluessel_345121_12",
+					"operator": "==",
+					"value": false,
+					"room_id": ""
+				},
+				{
+					"type": "flag_equals",
+					"subject": "witch_freed",
+					"operator": "==",
+					"value": false,
+					"room_id": ""
+				}
+			],
+			"actions": [
+				{
+					"type": "reveal_item",
+					"target": "item_magischer_schluessel_345121_12",
+					"value": ""
+				},
+				{
+					"type": "pickup_item",
+					"target": "item_magischer_schluessel_345121_12",
+					"value": ""
+				},
+				{
+					"type": "set_object_visible",
+					"target": "obj_magischer_schluessel_345121_17",
+					"value": false
+				},
+				{
+					"type": "show_dialog",
+					"target": "dlg_magischen_schluessel_genomme_345123_57",
+					"value": ""
+				}
+			]
+		},
+		{
+			"id": "rule_blauer_geist_droht_talk_345124_77",
+			"name": "Blauer Geist droht (talk)",
+			"trigger": "talk",
+			"room_id": "room_flur_345120_3",
+			"target_id": "npc_blauer_geist_345122_22",
+			"with_item_id": "",
+			"logic_mode": "AND",
+			"stop_after_match": true,
+			"conditions": [
+				{
+					"type": "flag_equals",
+					"subject": "blue_ghost_banished",
+					"operator": "==",
+					"value": false,
+					"room_id": ""
+				}
+			],
+			"actions": [
+				{
+					"type": "set_flag",
+					"target": "blue_ghost_scary",
+					"value": true
+				},
+				{
+					"type": "show_dialog",
+					"target": "dlg_blauer_geist_drohung_345122_29",
+					"value": ""
+				}
+			]
+		},
+		{
+			"id": "rule_blauer_geist_droht_walk_345124_78",
+			"name": "Blauer Geist droht (walk)",
+			"trigger": "walk",
+			"room_id": "room_flur_345120_3",
+			"target_id": "npc_blauer_geist_345122_22",
+			"with_item_id": "",
+			"logic_mode": "AND",
+			"stop_after_match": true,
+			"conditions": [
+				{
+					"type": "flag_equals",
+					"subject": "blue_ghost_banished",
+					"operator": "==",
+					"value": false,
+					"room_id": ""
+				}
+			],
+			"actions": [
+				{
+					"type": "set_flag",
+					"target": "blue_ghost_scary",
+					"value": true
+				},
+				{
+					"type": "show_dialog",
+					"target": "dlg_blauer_geist_drohung_345122_29",
+					"value": ""
+				}
+			]
+		},
+		{
+			"id": "rule_blauer_geist_mit_blauer_tasc_345124_79",
+			"name": "Blauer Geist mit Blauer Taschenlampe vertreiben",
+			"trigger": "use_item_on_npc",
+			"room_id": "room_flur_345120_3",
+			"target_id": "npc_blauer_geist_345122_22",
+			"with_item_id": "item_blaue_taschenlampe_345121_14",
+			"logic_mode": "AND",
+			"stop_after_match": true,
+			"conditions": [
+				{
+					"type": "flag_equals",
+					"subject": "blue_ghost_banished",
+					"operator": "==",
+					"value": false,
+					"room_id": ""
+				}
+			],
+			"actions": [
+				{
+					"type": "set_flag",
+					"target": "blue_ghost_banished",
+					"value": true
+				},
+				{
+					"type": "set_npc_visible",
+					"target": "npc_blauer_geist_345122_22",
+					"value": false
+				},
+				{
+					"type": "show_dialog",
+					"target": "dlg_blauer_geist_vertrieben_345124_69",
+					"value": ""
+				}
+			]
+		},
+		{
+			"id": "rule_weisser_geist_gespraech_vari_345124_80",
+			"name": "Weißer Geist Gespräch Variante 1",
+			"trigger": "talk",
+			"room_id": "room_1_stock_345120_5",
+			"target_id": "npc_weisser_geist_345122_24",
+			"with_item_id": "",
+			"logic_mode": "AND",
+			"stop_after_match": true,
+			"conditions": [
+				{
+					"type": "flag_equals",
+					"subject": "white_ghost_banished",
+					"operator": "==",
+					"value": false,
+					"room_id": ""
+				}
+			],
+			"actions": [
+				{
+					"type": "show_dialog",
+					"target": "dlg_weisser_geist_variante_1_345122_34",
+					"value": ""
+				}
+			]
+		},
+		{
+			"id": "rule_blaue_taschenlampe_anschauen_345124_81",
+			"name": "Blaue Taschenlampe anschauen (schaltet Keller frei)",
+			"trigger": "look",
+			"room_id": "room_1_stock_345120_5",
+			"target_id": "obj_blaue_taschenlampe_345122_25",
+			"with_item_id": "",
+			"logic_mode": "AND",
+			"stop_after_match": true,
+			"conditions": [
+				{
+					"type": "flag_equals",
+					"subject": "white_ghost_talked",
+					"operator": "==",
+					"value": true,
+					"room_id": ""
+				}
+			],
+			"actions": [
+				{
+					"type": "set_flag",
+					"target": "cellar_unlocked",
+					"value": true
+				},
+				{
+					"type": "show_dialog",
+					"target": "dlg_blaue_taschenlampe_angeschau_345122_41",
+					"value": ""
+				}
+			]
+		},
+		{
+			"id": "rule_blaue_taschenlampe_vor_dialo_345124_82",
+			"name": "Blaue Taschenlampe vor Dialog anschauen",
+			"trigger": "look",
+			"room_id": "room_1_stock_345120_5",
+			"target_id": "obj_blaue_taschenlampe_345122_25",
+			"with_item_id": "",
+			"logic_mode": "AND",
+			"stop_after_match": true,
+			"conditions": [
+				{
+					"type": "flag_equals",
+					"subject": "white_ghost_talked",
+					"operator": "==",
+					"value": false,
+					"room_id": ""
+				}
+			],
+			"actions": [
+				{
+					"type": "show_dialog",
+					"target": "dlg_blaue_taschenlampe_vorher_345123_43",
+					"value": ""
+				}
+			]
+		},
+		{
+			"id": "rule_blaue_taschenlampe_vor_vertr_345124_83",
+			"name": "Blaue Taschenlampe vor Vertreibung blockiert",
+			"trigger": "take",
+			"room_id": "room_1_stock_345120_5",
+			"target_id": "obj_blaue_taschenlampe_345122_25",
+			"with_item_id": "",
+			"logic_mode": "AND",
+			"stop_after_match": true,
+			"conditions": [
+				{
+					"type": "flag_equals",
+					"subject": "white_ghost_banished",
+					"operator": "==",
+					"value": false,
+					"room_id": ""
+				}
+			],
+			"actions": [
+				{
+					"type": "show_dialog",
+					"target": "dlg_blaue_taschenlampe_versperrt_345123_45",
+					"value": ""
+				}
+			]
+		},
+		{
+			"id": "rule_weisser_geist_mit_weisser_ta_345124_84",
+			"name": "Weißer Geist mit Weißer Taschenlampe vertreiben",
+			"trigger": "use_item_on_npc",
+			"room_id": "room_1_stock_345120_5",
+			"target_id": "npc_weisser_geist_345122_24",
+			"with_item_id": "item_weisse_taschenlampe_345121_13",
+			"logic_mode": "AND",
+			"stop_after_match": true,
+			"conditions": [
+				{
+					"type": "flag_equals",
+					"subject": "white_ghost_banished",
+					"operator": "==",
+					"value": false,
+					"room_id": ""
+				}
+			],
+			"actions": [
+				{
+					"type": "set_flag",
+					"target": "white_ghost_banished",
+					"value": true
+				},
+				{
+					"type": "set_npc_visible",
+					"target": "npc_weisser_geist_345122_24",
+					"value": false
+				},
+				{
+					"type": "show_dialog",
+					"target": "dlg_weisser_geist_vertrieben_345123_64",
+					"value": ""
+				}
+			]
+		},
+		{
+			"id": "rule_blaue_taschenlampe_aufheben_345124_85",
+			"name": "Blaue Taschenlampe aufheben",
+			"trigger": "take",
+			"room_id": "room_1_stock_345120_5",
+			"target_id": "obj_blaue_taschenlampe_345122_25",
+			"with_item_id": "",
+			"logic_mode": "AND",
+			"stop_after_match": true,
+			"conditions": [
+				{
+					"type": "flag_equals",
+					"subject": "white_ghost_banished",
+					"operator": "==",
+					"value": true,
+					"room_id": ""
+				},
+				{
+					"type": "item_in_inventory",
+					"subject": "item_blaue_taschenlampe_345121_14",
+					"operator": "==",
+					"value": false,
+					"room_id": ""
+				}
+			],
+			"actions": [
+				{
+					"type": "reveal_item",
+					"target": "item_blaue_taschenlampe_345121_14",
+					"value": ""
+				},
+				{
+					"type": "pickup_item",
+					"target": "item_blaue_taschenlampe_345121_14",
+					"value": ""
+				},
+				{
+					"type": "set_object_visible",
+					"target": "obj_blaue_taschenlampe_345122_25",
+					"value": false
+				},
+				{
+					"type": "show_dialog",
+					"target": "dlg_blaue_taschenlampe_genommen_345124_67",
+					"value": ""
+				}
+			]
+		},
+		{
+			"id": "rule_weisse_hexe_erstgespraech_va_345124_86",
+			"name": "Weiße Hexe Erstgespräch Variante A",
+			"trigger": "talk",
+			"room_id": "room_keller_345120_7",
+			"target_id": "npc_weisse_hexe_345122_27",
+			"with_item_id": "",
+			"logic_mode": "AND",
+			"stop_after_match": true,
+			"conditions": [
+				{
+					"type": "flag_equals",
+					"subject": "witch_freed",
+					"operator": "==",
+					"value": false,
+					"room_id": ""
+				}
+			],
+			"actions": [
+				{
+					"type": "show_dialog",
+					"target": "dlg_weisse_hexe_erstgespraech_va_345123_47",
+					"value": ""
+				}
+			]
+		},
+		{
+			"id": "rule_schloss_mit_magischem_schlue_345125_87",
+			"name": "Schloss mit magischem Schlüssel öffnen",
+			"trigger": "use_item_on_object",
+			"room_id": "room_keller_345120_7",
+			"target_id": "obj_magisches_zellenschloss_345122_28",
+			"with_item_id": "item_magischer_schluessel_345121_12",
+			"logic_mode": "AND",
+			"stop_after_match": true,
+			"conditions": [
+				{
+					"type": "flag_equals",
+					"subject": "witch_freed",
+					"operator": "==",
+					"value": false,
+					"room_id": ""
+				}
+			],
+			"actions": [
+				{
+					"type": "use_inventory_item",
+					"target": "item_magischer_schluessel_345121_12",
+					"value": ""
+				},
+				{
+					"type": "show_dialog",
+					"target": "dlg_weisse_hexe_befreiung_345123_59",
+					"value": ""
+				}
+			]
+		},
+		{
+			"id": "rule_magischen_schluessel_bei_wei_345125_88",
+			"name": "Magischen Schlüssel bei Weißer Hexe anwenden",
+			"trigger": "use_item_on_npc",
+			"room_id": "room_keller_345120_7",
+			"target_id": "npc_weisse_hexe_345122_27",
+			"with_item_id": "item_magischer_schluessel_345121_12",
+			"logic_mode": "AND",
+			"stop_after_match": true,
+			"conditions": [
+				{
+					"type": "flag_equals",
+					"subject": "witch_freed",
+					"operator": "==",
+					"value": false,
+					"room_id": ""
+				}
+			],
+			"actions": [
+				{
+					"type": "use_inventory_item",
+					"target": "item_magischer_schluessel_345121_12",
+					"value": ""
+				},
+				{
+					"type": "show_dialog",
+					"target": "dlg_weisse_hexe_befreiung_345123_59",
+					"value": ""
+				}
+			]
+		}
+	]
+}

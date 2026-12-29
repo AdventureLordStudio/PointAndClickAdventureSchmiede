@@ -1,0 +1,382 @@
+{
+	"schema_version": 1,
+	"id": "room_flur_345120_3",
+	"chapter_id": "chap_01",
+	"name": "Flur",
+	"logical_size": [
+		1024,
+		768
+	],
+	"scroll_mode": "fixed",
+	"background_image": "assets/bg_flur_a.bmp",
+	"default_ambience_id": "",
+	"default_music_id": "",
+	"is_dark": false,
+	"required_light_level": 0,
+	"layers": [
+		{
+			"id": "layer_bg",
+			"name": "Hintergrund",
+			"z_index": 0,
+			"opacity": 1.0,
+			"visible": true
+		},
+		{
+			"id": "layer_mid",
+			"name": "Möbel & Gegenstände",
+			"z_index": 10,
+			"opacity": 1.0,
+			"visible": true
+		},
+		{
+			"id": "layer_fg",
+			"name": "Vordergrund",
+			"z_index": 20,
+			"opacity": 1.0,
+			"visible": true
+		}
+	],
+	"objects": [],
+	"placed_characters": [],
+	"walkable_polygons": [
+		{
+			"id": "poly_boden_flur_345120_4",
+			"name": "Boden Flur",
+			"points": [
+				[
+					70.0,
+					520.0
+				],
+				[
+					955.0,
+					520.0
+				],
+				[
+					955.0,
+					742.0
+				],
+				[
+					70.0,
+					742.0
+				]
+			]
+		}
+	],
+	"obstacle_polygons": [],
+	"exits": [
+		{
+			"id": "exit_durchgang_345121_18",
+			"template_id": "durchgang",
+			"name": "Wohnzimmer",
+			"hover_cursor": "exit_passage",
+			"rect": [
+				18.0,
+				190.0,
+				114.0,
+				348.0
+			],
+			"walk_target": [
+				138.0,
+				585.0
+			],
+			"target_room_id": "room_start",
+			"target_facing": "right",
+			"only_in_state": "A",
+			"active_in_states": [
+				"A"
+			],
+			"state_transforms": {
+				"A": {
+					"position": [
+						18.0,
+						190.0
+					],
+					"size": [
+						114.0,
+						348.0
+					]
+				}
+			}
+		},
+		{
+			"id": "exit_tuer_345121_19",
+			"template_id": "tuer",
+			"name": "Ausgangstür ins Freie",
+			"hover_cursor": "exit_door",
+			"rect": [
+				416.0,
+				146.0,
+				192.0,
+				360.0
+			],
+			"walk_target": [
+				512.0,
+				548.0
+			],
+			"target_room_id": "__epilog__",
+			"target_facing": "back",
+			"only_in_state": "A",
+			"active_in_states": [
+				"A"
+			],
+			"state_transforms": {
+				"A": {
+					"position": [
+						416.0,
+						146.0
+					],
+					"size": [
+						192.0,
+						360.0
+					]
+				}
+			},
+			"triggers_epilog": true
+		},
+		{
+			"id": "exit_durchgang_345122_20",
+			"template_id": "durchgang",
+			"name": "Treppe in den 1. Stock",
+			"hover_cursor": "exit_passage",
+			"rect": [
+				664.0,
+				142.0,
+				186.0,
+				364.0
+			],
+			"walk_target": [
+				738.0,
+				545.0
+			],
+			"target_room_id": "room_1_stock_345120_5",
+			"target_facing": "right",
+			"only_in_state": "A",
+			"active_in_states": [
+				"A"
+			],
+			"state_transforms": {
+				"A": {
+					"position": [
+						664.0,
+						142.0
+					],
+					"size": [
+						186.0,
+						364.0
+					]
+				}
+			},
+			"block_enabled": true,
+			"block_exit_id": "exit_durchgang_345122_20",
+			"block_refusal_text": "warum soll ich das furchterregende haus erkunden",
+			"block_set_flag": "",
+			"block_set_flag_value": true,
+			"block_return_to_start": true,
+			"block_disable_flag": "exit_door_tried",
+			"block_disable_value": true
+		},
+		{
+			"id": "exit_tuer_345122_21",
+			"template_id": "tuer",
+			"name": "Kellertür",
+			"hover_cursor": "exit_door",
+			"rect": [
+				884.0,
+				240.0,
+				118.0,
+				314.0
+			],
+			"walk_target": [
+				905.0,
+				575.0
+			],
+			"target_room_id": "room_keller_345120_7",
+			"target_facing": "back",
+			"only_in_state": "A",
+			"active_in_states": [
+				"A"
+			],
+			"state_transforms": {
+				"A": {
+					"position": [
+						884.0,
+						240.0
+					],
+					"size": [
+						118.0,
+						314.0
+					]
+				}
+			},
+			"block_enabled": true,
+			"block_exit_id": "exit_tuer_345122_21",
+			"block_refusal_text": "ich will nicht in den keller\nich will nur raus hier\nwenn es hier schon so grußelig ist,\nwill ich nicht wissen wie es im keller ist …",
+			"block_set_flag": "",
+			"block_set_flag_value": true,
+			"block_return_to_start": true,
+			"block_disable_flag": "cellar_unlocked",
+			"block_disable_value": true,
+			"block_rules": [
+				{
+					"flag": "exit_door_tried",
+					"value": true,
+					"refusal_text": "nein in den Keller bringen mich keine zehn Geister Pferde",
+					"set_flag": "",
+					"set_flag_value": true
+				}
+			]
+		}
+	],
+	"spawn_points": {
+		"default": [
+			215.0,
+			635.0
+		]
+	},
+	"npcs": [
+		{
+			"id": "npc_blauer_geist_345122_22",
+			"character_id": "char_blauer_geist_345120_9",
+			"name": "Blauer Geist",
+			"position": [
+				562.0,
+				550.0
+			],
+			"facing": "front",
+			"scale": 1.0,
+			"movement_bounds": [
+				472.0,
+				505.0,
+				180.0,
+				90.0
+			],
+			"visible_condition": {
+				"mode": "flag_false",
+				"flag_name": "blue_ghost_banished"
+			},
+			"only_in_state": "A",
+			"active_in_states": [
+				"A"
+			],
+			"state_transforms": {
+				"A": {
+					"position": [
+						562.0,
+						550.0
+					],
+					"size": [
+						100.0,
+						80.0
+					]
+				}
+			},
+			"block_enabled": true,
+			"block_exit_id": "exit_tuer_345121_19",
+			"block_refusal_text": "Der blaue Geist versperrt die Ausgangstür – ich komme hier nicht an ihm vorbei!",
+			"block_set_flag": "exit_door_tried",
+			"block_set_flag_value": true,
+			"block_return_to_start": true,
+			"block_disable_flag": "blue_ghost_banished",
+			"block_disable_value": true
+		}
+	],
+	"object_npcs": [],
+	"max_object_layers": 5,
+	"player_start": {
+		"position": [
+			215.0,
+			635.0
+		],
+		"facing": "right"
+	},
+	"room_states": {
+		"A": {
+			"label": "Zustand A (Standard)",
+			"priority": 10
+		},
+		"B": {
+			"enabled": false,
+			"label": "Zustand B (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 20,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"C": {
+			"enabled": false,
+			"label": "Zustand C (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 30,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"D": {
+			"enabled": false,
+			"label": "Zustand D (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 40,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"E": {
+			"enabled": false,
+			"label": "Zustand E (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 50,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"F": {
+			"enabled": false,
+			"label": "Zustand F (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 60,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"G": {
+			"enabled": false,
+			"label": "Zustand G (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 70,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"H": {
+			"enabled": false,
+			"label": "Zustand H (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 80,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		}
+	}
+}

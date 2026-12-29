@@ -3,10 +3,10 @@ extends RefCounted
 
 const APP_NAME_BASE := "Point&Click Adventure Schmiede"
 const VERSION_FILE_PATH := "res://version.json"
-const APP_RELEASE := "v2.0.6"
-const APP_TITLE := "Point&Click Adventure Schmiede v2.0.6"
-const APP_SHORT_TITLE := "Adventure Schmiede v2.0.6"
-const APP_VERSION := "2.0.6"
+const APP_RELEASE := "v2.0.7"
+const APP_TITLE := "Point&Click Adventure Schmiede v2.0.7"
+const APP_SHORT_TITLE := "Adventure Schmiede v2.0.7"
+const APP_VERSION := "2.0.7"
 const SCHEMA_VERSION := 1
 const PROJECT_FILENAME := "project.pnc.json"
 const DEFAULT_SAVE_SLOTS := 12

@@ -540,6 +540,15 @@ func _draw_character(info: Dictionary, is_player: bool, stage_rect: Rect2, scale
 func _find_speaker_logical_pos(speaker_id: String, player_id: String, player_pos: Vector2, room: Dictionary) -> Vector2:
 	if speaker_id.is_empty() or speaker_id == player_id:
 		return player_pos
+	var active_sk := session.get_active_room_state_key() if session != null else "A"
+	for npc in RoomDocument.get_npcs(room):
+		if typeof(npc) != TYPE_DICTIONARY or not RoomDocument.is_active_in_room_state(npc, active_sk):
+			continue
+		if str(npc.get("character_id", "")) == speaker_id or str(npc.get("id", "")) == speaker_id:
+			var tf := RoomDocument.get_entry_transform_for_state(npc, active_sk)
+			var pa: Array = tf.get("position", [player_pos.x, player_pos.y])
+			if pa.size() >= 2:
+				return Vector2(float(pa[0]), float(pa[1]))
 	for pc in room.get("placed_characters", []):
 		if typeof(pc) == TYPE_DICTIONARY and str(pc.get("character_id", "")) == speaker_id:
 			var pa: Array = pc.get("position", [player_pos.x, player_pos.y])
@@ -896,7 +905,18 @@ func _hit_test(lpos: Vector2) -> Dictionary:
 		var n_tf := RoomDocument.get_entry_transform_for_state(npc, active_rstate)
 		var pa2: Array = n_tf.get("position", npc.get("position", [420, 540]))
 		var p2 := Vector2(float(pa2[0]), float(pa2[1]))
-		if Rect2(p2.x - 28, p2.y - 84, 56, 88).has_point(lpos):
+		var hit_w := 88.0
+		var hit_h := 168.0
+		var nch := CharacterDocument.find_character(session.bundle, str(npc.get("character_id", "")))
+		if not nch.is_empty():
+			var nscale := clampf(float(nch.get("scale", 1.0)), 0.1, 5.0)
+			var gflags_ht: Dictionary = session.save_data.get("global_state", {}).get("flags", {})
+			var nfp := CharacterDocument.get_frame_path_for_visual_state(nch, "idle_" + str(npc.get("facing", "front")), 0.0, gflags_ht)
+			var ntex := _load_tex(nfp) if not nfp.is_empty() else null
+			if ntex != null:
+				hit_w = maxf(56.0, float(ntex.get_width()) * nscale * 0.82)
+				hit_h = maxf(88.0, float(ntex.get_height()) * nscale)
+		if Rect2(p2.x - hit_w * 0.5, p2.y - hit_h, hit_w, hit_h + 6.0).has_point(lpos):
 			return {"id": str(npc.get("id", "")), "kind": "npc"}
 
 	# 3. Ausgangs-Felder (Exits, per Zustand A–H gefiltert & positioniert)

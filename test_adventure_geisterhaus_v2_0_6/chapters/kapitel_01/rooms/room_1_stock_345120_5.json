@@ -1,0 +1,298 @@
+{
+	"schema_version": 1,
+	"id": "room_1_stock_345120_5",
+	"chapter_id": "chap_01",
+	"name": "1. Stock",
+	"logical_size": [
+		1024,
+		768
+	],
+	"scroll_mode": "fixed",
+	"background_image": "assets/bg_obergeschoss_a.bmp",
+	"default_ambience_id": "",
+	"default_music_id": "",
+	"is_dark": false,
+	"required_light_level": 0,
+	"layers": [
+		{
+			"id": "layer_bg",
+			"name": "Hintergrund",
+			"z_index": 0,
+			"opacity": 1.0,
+			"visible": true
+		},
+		{
+			"id": "layer_mid",
+			"name": "Möbel & Gegenstände",
+			"z_index": 10,
+			"opacity": 1.0,
+			"visible": true
+		},
+		{
+			"id": "layer_fg",
+			"name": "Vordergrund",
+			"z_index": 20,
+			"opacity": 1.0,
+			"visible": true
+		}
+	],
+	"objects": [
+		{
+			"id": "obj_blaue_taschenlampe_345122_25",
+			"name": "Blaue Taschenlampe",
+			"category": "item_field",
+			"image": "assets/item_blaue_taschenlampe.png",
+			"tooltip_text": "Blaue Taschenlampe",
+			"only_in_variants": [],
+			"state_images": [],
+			"persist_state": true,
+			"position": [
+				796.0,
+				386.0
+			],
+			"scale": [
+				1.0,
+				1.0
+			],
+			"z_index": 30,
+			"opacity": 1.0,
+			"visible_by_default": true,
+			"hotspot_rect": [
+				796.0,
+				386.0,
+				76.0,
+				72.0
+			],
+			"interaction_polygon": [],
+			"examine_mode": "normal",
+			"auto_reveal_delay_sec": 1.5,
+			"default_state": 0,
+			"linked_item_id": "item_blaue_taschenlampe_345121_14",
+			"layer_depth": "middle",
+			"layer_level": 3,
+			"blocks_objects_below": false,
+			"only_in_state": "A",
+			"active_in_states": [
+				"A"
+			],
+			"state_transforms": {
+				"A": {
+					"position": [
+						796.0,
+						386.0
+					],
+					"size": [
+						76.0,
+						72.0
+					]
+				}
+			}
+		}
+	],
+	"placed_characters": [],
+	"walkable_polygons": [
+		{
+			"id": "poly_boden_1_stock_345120_6",
+			"name": "Boden 1. Stock",
+			"points": [
+				[
+					115.0,
+					525.0
+				],
+				[
+					925.0,
+					525.0
+				],
+				[
+					925.0,
+					742.0
+				],
+				[
+					115.0,
+					742.0
+				]
+			]
+		}
+	],
+	"obstacle_polygons": [],
+	"exits": [
+		{
+			"id": "exit_durchgang_345122_23",
+			"template_id": "durchgang",
+			"name": "Treppe in den Flur",
+			"hover_cursor": "exit_passage",
+			"rect": [
+				24.0,
+				344.0,
+				186.0,
+				196.0
+			],
+			"walk_target": [
+				172.0,
+				582.0
+			],
+			"target_room_id": "room_flur_345120_3",
+			"target_facing": "right",
+			"only_in_state": "A",
+			"active_in_states": [
+				"A"
+			],
+			"state_transforms": {
+				"A": {
+					"position": [
+						24.0,
+						344.0
+					],
+					"size": [
+						186.0,
+						196.0
+					]
+				}
+			}
+		}
+	],
+	"spawn_points": {
+		"default": [
+			235.0,
+			630.0
+		]
+	},
+	"npcs": [
+		{
+			"id": "npc_weisser_geist_345122_24",
+			"character_id": "char_weisser_geist_345121_10",
+			"name": "Weißer Geist",
+			"position": [
+				615.0,
+				565.0
+			],
+			"facing": "left",
+			"scale": 1.0,
+			"movement_bounds": [
+				525.0,
+				520.0,
+				180.0,
+				90.0
+			],
+			"visible_condition": {
+				"mode": "flag_false",
+				"flag_name": "white_ghost_banished"
+			},
+			"only_in_state": "A",
+			"active_in_states": [
+				"A"
+			],
+			"state_transforms": {
+				"A": {
+					"position": [
+						615.0,
+						565.0
+					],
+					"size": [
+						100.0,
+						80.0
+					]
+				}
+			}
+		}
+	],
+	"object_npcs": [],
+	"max_object_layers": 5,
+	"player_start": {
+		"position": [
+			235.0,
+			630.0
+		],
+		"facing": "right"
+	},
+	"room_states": {
+		"A": {
+			"label": "Zustand A (Standard)",
+			"priority": 10
+		},
+		"B": {
+			"enabled": false,
+			"label": "Zustand B (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 20,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"C": {
+			"enabled": false,
+			"label": "Zustand C (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 30,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"D": {
+			"enabled": false,
+			"label": "Zustand D (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 40,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"E": {
+			"enabled": false,
+			"label": "Zustand E (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 50,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"F": {
+			"enabled": false,
+			"label": "Zustand F (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 60,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"G": {
+			"enabled": false,
+			"label": "Zustand G (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 70,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		},
+		"H": {
+			"enabled": false,
+			"label": "Zustand H (Alternativbild)",
+			"background_image": "",
+			"walkable_polygons": [],
+			"obstacle_polygons": [],
+			"condition_flag": "",
+			"condition_value": true,
+			"priority": 80,
+			"walkable_link_source": "",
+			"obstacle_link_source": ""
+		}
+	}
+}

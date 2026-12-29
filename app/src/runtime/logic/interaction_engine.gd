@@ -39,6 +39,7 @@ func perform_action(
 	var results_log: Array[Dictionary] = []
 	var started_dialog_id := ""
 	var room_changed_to := ""
+	var triggered_epilog := false
 
 	var rules := EventDocument.get_rules(bundle)
 	for rule in rules:
@@ -58,6 +59,8 @@ func perform_action(
 			started_dialog_id = str(exec_res["started_dialog_id"])
 		if not str(exec_res["room_changed_to"]).is_empty():
 			room_changed_to = str(exec_res["room_changed_to"])
+		if bool(exec_res.get("triggered_epilog", false)):
+			triggered_epilog = true
 
 		if bool(rule.get("stop_after_match", true)):
 			break
@@ -73,6 +76,7 @@ func perform_action(
 		"matched_rules": matched_rules,
 		"started_dialog_id": started_dialog_id,
 		"room_changed_to": room_changed_to,
+		"triggered_epilog": triggered_epilog,
 		"log": results_log,
 	}
 
@@ -268,6 +272,15 @@ func execute_actions(
 			"play_sfx":
 				log.append({"type": atype, "sfx_id": target})
 
+			"trigger_epilog":
+				log.append({"type": atype})
+				return {
+					"log": log,
+					"started_dialog_id": started_dialog_id,
+					"room_changed_to": room_changed_to,
+					"triggered_epilog": true,
+				}
+
 			"delayed_followup":
 				var delay_sec := maxf(0.1, float(raw_act.get("delay_sec", 1.5)))
 				var sub_actions: Array = raw_act.get("followup_actions", [])
@@ -286,6 +299,7 @@ func execute_actions(
 		"log": log,
 		"started_dialog_id": started_dialog_id,
 		"room_changed_to": room_changed_to,
+		"triggered_epilog": false,
 	}
 
 

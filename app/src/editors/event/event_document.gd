@@ -62,6 +62,7 @@ const ACTION_TYPES := [
 	{"id": "set_npc_visible", "label": "NPC erscheinen lassen / ausblenden"},
 	{"id": "set_object_visible", "label": "Objekt ein- / ausblenden"},
 	{"id": "change_room", "label": "Raum wechseln"},
+	{"id": "trigger_epilog", "label": "Kapitel-Epilog starten"},
 	{"id": "play_sfx", "label": "Geräusch abspielen"},
 	{"id": "delayed_followup", "label": "Nach kurzer Pause (1–2 Sek.) weitere Aktionen ausführen"},
 ]

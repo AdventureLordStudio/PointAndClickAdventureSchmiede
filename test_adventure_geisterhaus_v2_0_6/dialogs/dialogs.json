@@ -1,0 +1,754 @@
+{
+	"schema_version": 1,
+	"dialogs": [
+		{
+			"id": "dlg_blauer_geist_drohung_345122_29",
+			"title": "Blauer Geist Drohung",
+			"repeat_mode": "always_same",
+			"nodes": [
+				{
+					"id": "node_zeile_345122_30",
+					"speaker_id": "char_blauer_geist_345120_9",
+					"text": "du kommt hier nicht mehr heraus",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "face_target",
+					"facing_target_id": "char_hauptfigur",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				},
+				{
+					"id": "node_zeile_345122_31",
+					"speaker_id": "char_blauer_geist_345120_9",
+					"text": "wir werden deine seele verzehren",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "face_target",
+					"facing_target_id": "char_hauptfigur",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				},
+				{
+					"id": "node_zeile_345122_32",
+					"speaker_id": "char_blauer_geist_345120_9",
+					"text": "Ha HA HA HA …",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "front",
+					"facing_target_id": "",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				},
+				{
+					"id": "node_zeile_345122_33",
+					"speaker_id": "char_hauptfigur",
+					"text": "ohh mein Gott wie soll ich den nur vertreiben ???",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "face_target",
+					"facing_target_id": "char_blauer_geist_345120_9",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				}
+			]
+		},
+		{
+			"id": "dlg_weisser_geist_variante_1_345122_34",
+			"title": "Weißer Geist – Variante 1",
+			"repeat_mode": "always_same",
+			"nodes": [
+				{
+					"id": "node_zeile_345122_35",
+					"speaker_id": "char_weisser_geist_345121_10",
+					"text": "Wer wagt es, den Staub auf dieser Treppe zu wecken?",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "face_target",
+					"facing_target_id": "char_hauptfigur",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				},
+				{
+					"id": "node_zeile_345122_36",
+					"speaker_id": "char_weisser_geist_345121_10",
+					"text": "Seit hundert Jahren hat kein Lebender diese Schwelle überquert …",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "face_target",
+					"facing_target_id": "char_hauptfigur",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				},
+				{
+					"id": "node_zeile_345122_37",
+					"speaker_id": "char_hauptfigur",
+					"text": "Ich … ich will doch nur kurz nachsehen und bin gleich wieder weg!",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "face_target",
+					"facing_target_id": "char_weisser_geist_345121_10",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				},
+				{
+					"id": "node_zeile_345122_38",
+					"speaker_id": "char_weisser_geist_345121_10",
+					"text": "Die blaue Lampe hinter mir lockt dich, nicht wahr? Viele griffen nach ihr – ihre Schatten kleben noch immer an den Dielen.",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "face_target",
+					"facing_target_id": "char_hauptfigur",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				},
+				{
+					"id": "node_zeile_345122_39",
+					"speaker_id": "char_hauptfigur",
+					"text": "Ähm … plötzlich finde ich den Keller gar nicht mehr so schlimm … * sssschluck *",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "face_target",
+					"facing_target_id": "char_weisser_geist_345121_10",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				},
+				{
+					"id": "node_zeile_345122_40",
+					"speaker_id": "char_weisser_geist_345121_10",
+					"text": "Muahahahaha",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "front",
+					"facing_target_id": "",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": [
+						{
+							"type": "set_flag",
+							"target": "white_ghost_talked",
+							"value": true
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "dlg_blaue_taschenlampe_angeschau_345122_41",
+			"title": "Blaue Taschenlampe angeschaut",
+			"repeat_mode": "always_same",
+			"nodes": [
+				{
+					"id": "node_zeile_345122_42",
+					"speaker_id": "char_hauptfigur",
+					"text": "Hinter dem weißen Geist liegt tatsächlich eine blaue Taschenlampe! Vielleicht finde ich im Keller etwas gegen ihn …",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "right",
+					"facing_target_id": "",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				}
+			]
+		},
+		{
+			"id": "dlg_blaue_taschenlampe_vorher_345123_43",
+			"title": "Blaue Taschenlampe vorher",
+			"repeat_mode": "always_same",
+			"nodes": [
+				{
+					"id": "node_zeile_345123_44",
+					"speaker_id": "char_hauptfigur",
+					"text": "Hinter dem weißen Geist glimmt eine blaue Taschenlampe. Ich sollte erst mit dem Geist sprechen!",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "right",
+					"facing_target_id": "",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				}
+			]
+		},
+		{
+			"id": "dlg_blaue_taschenlampe_versperrt_345123_45",
+			"title": "Blaue Taschenlampe versperrt",
+			"repeat_mode": "always_same",
+			"nodes": [
+				{
+					"id": "node_zeile_345123_46",
+					"speaker_id": "char_hauptfigur",
+					"text": "Solange der weiße Geist davor schwebt, komme ich nicht an die blaue Taschenlampe heran!",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "right",
+					"facing_target_id": "",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				}
+			]
+		},
+		{
+			"id": "dlg_weisse_hexe_erstgespraech_va_345123_47",
+			"title": "Weiße Hexe – Erstgespräch Variante A",
+			"repeat_mode": "always_same",
+			"nodes": [
+				{
+					"id": "node_zeile_345123_48",
+					"speaker_id": "char_weisse_hexe_345121_11",
+					"text": "Endlich eine lebende Seele … und keine kalte Nebelgestalt.",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "face_target",
+					"facing_target_id": "char_hauptfigur",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				},
+				{
+					"id": "node_zeile_345123_49",
+					"speaker_id": "char_hauptfigur",
+					"text": "Wer … wer sind Sie? Und warum sitzen Sie hier hinter Gittern?",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "face_target",
+					"facing_target_id": "char_weisse_hexe_345121_11",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				},
+				{
+					"id": "node_zeile_345123_50",
+					"speaker_id": "char_weisse_hexe_345121_11",
+					"text": "Man nennt mich die Weiße Hexe. Die beiden Geister oben haben mich hier weggesperrt, weil mein weißes Licht ihre Schatten bricht.",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "face_target",
+					"facing_target_id": "char_hauptfigur",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				},
+				{
+					"id": "node_zeile_345123_51",
+					"speaker_id": "char_hauptfigur",
+					"text": "Weißes Licht? Genau so etwas brauche ich, um hier lebend rauszukommen!",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "face_target",
+					"facing_target_id": "char_weisse_hexe_345121_11",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				},
+				{
+					"id": "node_zeile_345123_52",
+					"speaker_id": "char_weisse_hexe_345121_11",
+					"text": "Dann hilf mir hinaus: Dieses Schloss lässt sich nur mit einem magischen Schlüssel öffnen – such ihn im Haus und bring ihn mir!",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "face_target",
+					"facing_target_id": "char_hauptfigur",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": [
+						{
+							"type": "set_flag",
+							"target": "witch_talked",
+							"value": true
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "dlg_schluessel_zu_hoch_an_der_wa_345123_53",
+			"title": "Schlüssel zu hoch an der Wand",
+			"repeat_mode": "always_same",
+			"nodes": [
+				{
+					"id": "node_zeile_345123_54",
+					"speaker_id": "char_hauptfigur",
+					"text": "Da hängt ein merkwürdiger Schlüssel ganz weit oben an der Wand – unerreichbar hoch!",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "left",
+					"facing_target_id": "",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				}
+			]
+		},
+		{
+			"id": "dlg_schluessel_liegt_am_boden_345123_55",
+			"title": "Schlüssel liegt am Boden",
+			"repeat_mode": "always_same",
+			"nodes": [
+				{
+					"id": "node_zeile_345123_56",
+					"speaker_id": "char_hauptfigur",
+					"text": "Nanu? Der magische Schlüssel liegt jetzt direkt auf dem Boden!",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "left",
+					"facing_target_id": "",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				}
+			]
+		},
+		{
+			"id": "dlg_magischen_schluessel_genomme_345123_57",
+			"title": "Magischen Schlüssel genommen",
+			"repeat_mode": "always_same",
+			"nodes": [
+				{
+					"id": "node_zeile_345123_58",
+					"speaker_id": "char_hauptfigur",
+					"text": "Ich habe den magischen Schlüssel! Schnell zurück zur Weißen Hexe im Keller!",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "front",
+					"facing_target_id": "",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				}
+			]
+		},
+		{
+			"id": "dlg_weisse_hexe_befreiung_345123_59",
+			"title": "Weiße Hexe – Befreiung",
+			"repeat_mode": "always_same",
+			"nodes": [
+				{
+					"id": "node_zeile_345123_60",
+					"speaker_id": "char_weisse_hexe_345121_11",
+					"text": "Du hast ihn wirklich gefunden … das Schloss gibt nach!",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "face_target",
+					"facing_target_id": "char_hauptfigur",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				},
+				{
+					"id": "node_zeile_345123_61",
+					"speaker_id": "char_weisse_hexe_345121_11",
+					"text": "Nimm meine Weiße Taschenlampe. Ihr Licht vertreibt den weißen Geist im ersten Stock.",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "face_target",
+					"facing_target_id": "char_hauptfigur",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				},
+				{
+					"id": "node_zeile_345123_62",
+					"speaker_id": "char_hauptfigur",
+					"text": "Danke! Und wohin gehen Sie jetzt?",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "face_target",
+					"facing_target_id": "char_weisse_hexe_345121_11",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				},
+				{
+					"id": "node_zeile_345123_63",
+					"speaker_id": "char_weisse_hexe_345121_11",
+					"text": "Fort aus diesen kalten Mauern. Viel Glück!",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "face_target",
+					"facing_target_id": "char_hauptfigur",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": [
+						{
+							"type": "reveal_item",
+							"target": "item_weisse_taschenlampe_345121_13",
+							"value": ""
+						},
+						{
+							"type": "pickup_item",
+							"target": "item_weisse_taschenlampe_345121_13",
+							"value": ""
+						},
+						{
+							"type": "set_flag",
+							"target": "witch_freed",
+							"value": true
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "dlg_weisser_geist_vertrieben_345123_64",
+			"title": "Weißer Geist vertrieben",
+			"repeat_mode": "always_same",
+			"nodes": [
+				{
+					"id": "node_zeile_345123_65",
+					"speaker_id": "char_weisser_geist_345121_10",
+					"text": "Aaaaargh! Das weiße Licht der Hexe … ich vergehe!",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "front",
+					"facing_target_id": "",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				},
+				{
+					"id": "node_zeile_345123_66",
+					"speaker_id": "char_hauptfigur",
+					"text": "Der weiße Geist ist verschwunden! Jetzt kann ich mir die Blaue Taschenlampe holen!",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "right",
+					"facing_target_id": "",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				}
+			]
+		},
+		{
+			"id": "dlg_blaue_taschenlampe_genommen_345124_67",
+			"title": "Blaue Taschenlampe genommen",
+			"repeat_mode": "always_same",
+			"nodes": [
+				{
+					"id": "node_zeile_345124_68",
+					"speaker_id": "char_hauptfigur",
+					"text": "Ich habe die Blaue Taschenlampe! Ab in den Flur, um den blauen Geist zu vertreiben!",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "front",
+					"facing_target_id": "",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				}
+			]
+		},
+		{
+			"id": "dlg_blauer_geist_vertrieben_345124_69",
+			"title": "Blauer Geist vertrieben",
+			"repeat_mode": "always_same",
+			"nodes": [
+				{
+					"id": "node_zeile_345124_70",
+					"speaker_id": "char_blauer_geist_345120_9",
+					"text": "Neeein! Dieses blaue Licht zerreißt meine Schatten …!",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "front",
+					"facing_target_id": "",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				},
+				{
+					"id": "node_zeile_345124_71",
+					"speaker_id": "char_hauptfigur",
+					"text": "Geschafft! Der blaue Geist ist fort – jetzt schnell durch die Ausgangstür ins Freie!",
+					"text_color_override": "",
+					"display_mode": "speech_bubble",
+					"label_position": [
+						512,
+						110
+					],
+					"duration_sec": 3.0,
+					"auto_delay_before_sec": 0.0,
+					"voice_audio_file": "",
+					"sfx_id": "",
+					"speaker_facing": "front",
+					"facing_target_id": "",
+					"other_facings": [],
+					"animation": "talk",
+					"conditions": [],
+					"actions": []
+				}
+			]
+		}
+	]
+}
