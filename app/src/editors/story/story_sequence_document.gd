@@ -118,10 +118,14 @@ static func create_default_substep(text: String = "Hier steht dein Text …") ->
 		"actor_facing": "front",
 		"actor_target_pos": [640.0, 580.0],
 		"actor_walk_speed": 180.0,
-		"actor_after_reach": "stay", # "stay", "hide_at_target", "fade_out_at_target"
+		"actor_after_reach": "stay", # siehe ObjectNpcDocument.VALID_ACTOR_AFTER_REACH_IDS
 		"actor_path_profile": "straight",
 		"actor_waypoints": [],
-		"actor_motions": {}, # char_id -> {action, facing, target_pos, walk_speed, after_reach, path_profile, waypoints}
+		"actor_motions": {}, # char_id -> {action, facing, target_pos, walk_speed, after_reach, path_profile, waypoints, point_dialogs, start_delay_sec}
+		"added_characters": [], # Nur ab diesem Unterschritt neu hinzugefügte Figuren/NPCs
+		"removed_characters": [], # Ab diesem Unterschritt entfernte Figuren/NPCs (ändert vorherige Unterschritte NICHT!)
+		"char_start_overrides": {}, # char_id -> [x, y] (Start-Überschreibung nur für DIESEN Unterschritt!)
+		"char_facing_overrides": {}, # char_id -> facing (nur für DIESEN Unterschritt!)
 		"object_npcs": [], # ObjektNPCs, die exakt bei diesem Unterschritt starten
 		"voice_file": "",
 		"voice_volume_pct": 100,
@@ -187,7 +191,7 @@ static func ensure_substep_defaults(sub: Dictionary) -> Dictionary:
 		sub["actor_target_pos"] = [640.0, 580.0]
 	if not sub.has("actor_walk_speed"):
 		sub["actor_walk_speed"] = 180.0
-	if not sub.has("actor_after_reach") or not (str(sub["actor_after_reach"]) in ["stay", "hide_at_target", "fade_out_at_target"]):
+	if not sub.has("actor_after_reach") or not (str(sub["actor_after_reach"]) in ObjectNpcDocument.VALID_ACTOR_AFTER_REACH_IDS):
 		sub["actor_after_reach"] = "stay"
 	if not sub.has("actor_path_profile") or str(sub["actor_path_profile"]).is_empty():
 		sub["actor_path_profile"] = "straight"
@@ -195,6 +199,14 @@ static func ensure_substep_defaults(sub: Dictionary) -> Dictionary:
 		sub["actor_waypoints"] = []
 	if not sub.has("actor_motions") or typeof(sub["actor_motions"]) != TYPE_DICTIONARY:
 		sub["actor_motions"] = {}
+	if not sub.has("added_characters") or typeof(sub["added_characters"]) != TYPE_ARRAY:
+		sub["added_characters"] = []
+	if not sub.has("removed_characters") or typeof(sub["removed_characters"]) != TYPE_ARRAY:
+		sub["removed_characters"] = []
+	if not sub.has("char_start_overrides") or typeof(sub["char_start_overrides"]) != TYPE_DICTIONARY:
+		sub["char_start_overrides"] = {}
+	if not sub.has("char_facing_overrides") or typeof(sub["char_facing_overrides"]) != TYPE_DICTIONARY:
+		sub["char_facing_overrides"] = {}
 	# Abwärtskompatibel: falls eine alte Sequenz nur actor_character_id + actor_action gesetzt hat, automatisch in actor_motions spiegeln
 	var legacy_aid := str(sub.get("actor_character_id", "")).strip_edges()
 	var legacy_act := str(sub.get("actor_action", "none"))
@@ -209,6 +221,8 @@ static func ensure_substep_defaults(sub: Dictionary) -> Dictionary:
 			"after_reach": str(sub.get("actor_after_reach", "stay")),
 			"path_profile": str(sub.get("actor_path_profile", "straight")),
 			"waypoints": (sub.get("actor_waypoints", []) as Array).duplicate(true),
+			"point_dialogs": {},
+			"start_delay_sec": 0.0,
 		}
 	if not sub.has("object_npcs") or typeof(sub["object_npcs"]) != TYPE_ARRAY:
 		sub["object_npcs"] = []
@@ -484,7 +498,10 @@ static func set_scene_character(main_step: Dictionary, char_id: String, char_nam
 	if not main_step.has("scene_characters") or typeof(main_step["scene_characters"]) != TYPE_ARRAY:
 		main_step["scene_characters"] = []
 	var chars: Array = main_step["scene_characters"]
-	var clean_pos := [clampf(roundf(start_pos.x), 0.0, 1024.0), clampf(roundf(start_pos.y), 0.0, 768.0)]
+	var clean_pos := [
+		clampf(roundf(start_pos.x), ObjectNpcDocument.OFFSCREEN_MIN_X, ObjectNpcDocument.OFFSCREEN_MAX_X),
+		clampf(roundf(start_pos.y), ObjectNpcDocument.OFFSCREEN_MIN_Y, ObjectNpcDocument.OFFSCREEN_MAX_Y),
+	]
 	var clean_fac := start_facing if start_facing in ["front", "back", "left", "right"] else "front"
 	for c in chars:
 		if typeof(c) == TYPE_DICTIONARY and str(c.get("character_id", "")) == char_id:
@@ -521,9 +538,172 @@ static func remove_scene_character(main_step: Dictionary, char_id: String) -> bo
 	return removed
 
 
+static func add_substep_character(sub: Dictionary, char_id: String, char_name: String, start_pos: Vector2, start_facing: String = "front") -> Dictionary:
+	## Fügt eine Figur/einen NPC exklusiv ab DIESEM Unterschritt hinzu (ändert frühere Unterschritte NICHT!).
+	ensure_substep_defaults(sub)
+	if char_id.is_empty():
+		return {}
+	var clean_pos := [
+		clampf(roundf(start_pos.x), ObjectNpcDocument.OFFSCREEN_MIN_X, ObjectNpcDocument.OFFSCREEN_MAX_X),
+		clampf(roundf(start_pos.y), ObjectNpcDocument.OFFSCREEN_MIN_Y, ObjectNpcDocument.OFFSCREEN_MAX_Y),
+	]
+	var clean_fac := start_facing if start_facing in ["front", "back", "left", "right"] else "front"
+	var rem: Array = sub["removed_characters"]
+	rem.erase(char_id)
+	var added: Array = sub["added_characters"]
+	for c in added:
+		if typeof(c) == TYPE_DICTIONARY and str(c.get("character_id", "")) == char_id:
+			c["name"] = char_name
+			c["start_pos"] = clean_pos
+			c["start_facing"] = clean_fac
+			sub["char_start_overrides"][char_id] = clean_pos.duplicate()
+			sub["char_facing_overrides"][char_id] = clean_fac
+			return c
+	var entry := {
+		"character_id": char_id,
+		"name": char_name,
+		"start_pos": clean_pos,
+		"start_facing": clean_fac,
+	}
+	added.append(entry)
+	sub["char_start_overrides"][char_id] = clean_pos.duplicate()
+	sub["char_facing_overrides"][char_id] = clean_fac
+	return entry
+
+
+static func remove_substep_character(sub: Dictionary, char_id: String) -> void:
+	## Entfernt eine Figur/einen NPC ab DIESEM Unterschritt – frühere Unterschritte (z. B. 1.1) bleiben 100 % unverändert!
+	ensure_substep_defaults(sub)
+	if char_id.is_empty():
+		return
+	var added: Array = sub["added_characters"]
+	for i in range(added.size() - 1, -1, -1):
+		if typeof(added[i]) == TYPE_DICTIONARY and str(added[i].get("character_id", "")) == char_id:
+			added.remove_at(i)
+	(sub["char_start_overrides"] as Dictionary).erase(char_id)
+	(sub["char_facing_overrides"] as Dictionary).erase(char_id)
+	if sub.has("actor_motions") and typeof(sub["actor_motions"]) == TYPE_DICTIONARY:
+		(sub["actor_motions"] as Dictionary).erase(char_id)
+	if str(sub.get("actor_character_id", "")) == char_id:
+		sub["actor_character_id"] = ""
+		sub["actor_action"] = "none"
+	var rem: Array = sub["removed_characters"]
+	if not (char_id in rem):
+		rem.append(char_id)
+
+
+static func set_substep_char_start_override(sub: Dictionary, char_id: String, new_pos: Vector2) -> void:
+	## Speichert eine geänderte Startposition exklusiv in DIESEM Unterschritt (ändert frühere Unterschritte NICHT!).
+	ensure_substep_defaults(sub)
+	if char_id.is_empty():
+		return
+	var clean_pos := [
+		clampf(roundf(new_pos.x), ObjectNpcDocument.OFFSCREEN_MIN_X, ObjectNpcDocument.OFFSCREEN_MAX_X),
+		clampf(roundf(new_pos.y), ObjectNpcDocument.OFFSCREEN_MIN_Y, ObjectNpcDocument.OFFSCREEN_MAX_Y),
+	]
+	sub["char_start_overrides"][char_id] = clean_pos
+	for c in sub["added_characters"]:
+		if typeof(c) == TYPE_DICTIONARY and str(c.get("character_id", "")) == char_id:
+			c["start_pos"] = clean_pos.duplicate()
+			break
+
+
+static func set_substep_char_facing_override(sub: Dictionary, char_id: String, facing: String) -> void:
+	ensure_substep_defaults(sub)
+	if char_id.is_empty():
+		return
+	var clean_fac := facing if facing in ["front", "back", "left", "right"] else "front"
+	sub["char_facing_overrides"][char_id] = clean_fac
+	for c in sub["added_characters"]:
+		if typeof(c) == TYPE_DICTIONARY and str(c.get("character_id", "")) == char_id:
+			c["start_facing"] = clean_fac
+			break
+
+
+static func resolve_characters_for_substep(seq: Dictionary, main_idx: int, sub_idx: int) -> Array[Dictionary]:
+	## Liefert die exakt sichtbaren Figuren + ihre Startposition & Blickrichtung zu Beginn von (main_idx, sub_idx).
+	## Erbt automatisch Endpositionen aus vorherigen Unterschritten, respektiert aber added/removed/overrides dieses Unterschritts!
+	var main_steps := ensure_v205_structure(seq)
+	if main_idx < 0 or main_idx >= main_steps.size():
+		return []
+	var ms: Dictionary = main_steps[main_idx]
+	if sub_idx < 0:
+		var raw_out: Array[Dictionary] = []
+		for sc in ms.get("scene_characters", []):
+			if typeof(sc) == TYPE_DICTIONARY:
+				raw_out.append((sc as Dictionary).duplicate(true))
+		return raw_out
+
+	var flat := flatten_playback_steps(seq)
+	var flat_idx := find_flat_index(flat, main_idx, sub_idx)
+	var pre := compute_state_before_flat_index(seq, flat, flat_idx)
+	var cmap: Dictionary = pre.get("characters", {})
+	var subs: Array = ms.get("substeps", [])
+	var cur_sub: Dictionary = subs[sub_idx] if sub_idx < subs.size() else {}
+	if not cur_sub.is_empty():
+		_apply_substep_char_entry_changes(cmap, cur_sub)
+
+	var out: Array[Dictionary] = []
+	for cid_k in cmap.keys():
+		var cd: Dictionary = cmap[cid_k]
+		if not bool(cd.get("visible", true)):
+			continue
+		var p: Vector2 = cd.get("pos", Vector2(512.0, 580.0))
+		out.append({
+			"character_id": str(cd.get("character_id", cid_k)),
+			"name": str(cd.get("name", "Figur")),
+			"start_pos": [p.x, p.y],
+			"start_facing": str(cd.get("facing", "front")),
+		})
+	return out
+
+
+static func _apply_substep_char_entry_changes(char_map: Dictionary, sub_or_flat: Dictionary) -> void:
+	## Wendet added_characters, removed_characters, char_start_overrides & char_facing_overrides beim Eintritt eines Unterschritts an.
+	for rc in sub_or_flat.get("removed_characters", []):
+		var rcid := str(rc).strip_edges()
+		if not rcid.is_empty():
+			char_map.erase(rcid)
+
+	for ac in sub_or_flat.get("added_characters", []):
+		if typeof(ac) != TYPE_DICTIONARY:
+			continue
+		var acid := str((ac as Dictionary).get("character_id", "")).strip_edges()
+		if acid.is_empty():
+			continue
+		var sp: Array = (ac as Dictionary).get("start_pos", [512.0, 580.0])
+		char_map[acid] = {
+			"character_id": acid,
+			"name": str((ac as Dictionary).get("name", "Figur")),
+			"pos": Vector2(float(sp[0]), float(sp[1])) if sp.size() >= 2 else Vector2(512.0, 580.0),
+			"facing": str((ac as Dictionary).get("start_facing", "front")),
+			"is_walking": false,
+			"visible": true,
+			"alpha": 1.0,
+			"fading_out": false,
+		}
+
+	var start_ov: Variant = sub_or_flat.get("char_start_overrides", {})
+	if typeof(start_ov) == TYPE_DICTIONARY:
+		for k in (start_ov as Dictionary).keys():
+			var cid := str(k)
+			var arr: Variant = (start_ov as Dictionary)[k]
+			if char_map.has(cid) and typeof(arr) == TYPE_ARRAY and (arr as Array).size() >= 2:
+				char_map[cid]["pos"] = Vector2(float((arr as Array)[0]), float((arr as Array)[1]))
+				char_map[cid]["visible"] = true
+				char_map[cid]["alpha"] = 1.0
+
+	var fac_ov: Variant = sub_or_flat.get("char_facing_overrides", {})
+	if typeof(fac_ov) == TYPE_DICTIONARY:
+		for k in (fac_ov as Dictionary).keys():
+			var cid := str(k)
+			var f := str((fac_ov as Dictionary)[k])
+			if char_map.has(cid) and f in ["front", "back", "left", "right"]:
+				char_map[cid]["facing"] = f
+
+
 static func get_substep_actor_motions(sub: Dictionary) -> Dictionary:
-	## Liefert eine Map char_id -> eigenes Bewegungs-/Blick-Profil für ALLE Figuren dieses Unterschritts.
-	## Jede Spielfigur und jeder NPC hat damit seine EIGENE Strich-Linie, Zielpunkt, Wegpunkte & Zielverhalten!
+	## Liefert eine Map char_id -> eigenes Bewegungs-/Blick-/Wegpunkt-Dialog-Profil für ALLE Figuren dieses Unterschritts.
 	var out: Dictionary = {}
 	var raw_map: Variant = sub.get("actor_motions", {})
 	if typeof(raw_map) == TYPE_DICTIONARY:
@@ -537,15 +717,20 @@ static func get_substep_actor_motions(sub: Dictionary) -> Dictionary:
 			if not (act in ["none", "stand_look", "walk_to"]):
 				act = "none"
 			var tp: Array = md.get("target_pos", [640.0, 580.0]) if typeof(md.get("target_pos", [])) == TYPE_ARRAY else [640.0, 580.0]
+			var ar := str(md.get("after_reach", "stay"))
+			if not (ar in ObjectNpcDocument.VALID_ACTOR_AFTER_REACH_IDS):
+				ar = "stay"
 			out[cid] = {
 				"character_id": cid,
 				"action": act,
 				"facing": str(md.get("facing", "front")),
 				"target_pos": [float(tp[0]), float(tp[1])] if tp.size() >= 2 else [640.0, 580.0],
 				"walk_speed": maxf(20.0, float(md.get("walk_speed", 180.0))),
-				"after_reach": str(md.get("after_reach", "stay")),
+				"after_reach": ar,
 				"path_profile": str(md.get("path_profile", "straight")),
 				"waypoints": (md.get("waypoints", []) as Array).duplicate(true) if typeof(md.get("waypoints", [])) == TYPE_ARRAY else [],
+				"point_dialogs": ObjectNpcDocument.normalize_point_dialogs(md.get("point_dialogs", {})),
+				"start_delay_sec": maxf(0.0, float(md.get("start_delay_sec", 0.0))),
 			}
 	# Legacy-Fallback (falls ein Test oder eine alte JSON-Datei direkt actor_character_id / actor_action gesetzt hat)
 	var legacy_aid := str(sub.get("actor_character_id", "")).strip_edges()
@@ -561,6 +746,8 @@ static func get_substep_actor_motions(sub: Dictionary) -> Dictionary:
 			"after_reach": str(sub.get("actor_after_reach", "stay")),
 			"path_profile": str(sub.get("actor_path_profile", "straight")),
 			"waypoints": (sub.get("actor_waypoints", []) as Array).duplicate(true) if typeof(sub.get("actor_waypoints", [])) == TYPE_ARRAY else [],
+			"point_dialogs": {},
+			"start_delay_sec": 0.0,
 		}
 	return out
 
@@ -581,28 +768,40 @@ static func get_actor_motion(sub: Dictionary, char_id: String, default_start_pos
 		"after_reach": "stay",
 		"path_profile": "straight",
 		"waypoints": [],
+		"point_dialogs": {},
+		"start_delay_sec": 0.0,
 	}
 
 
 static func set_actor_motion(sub: Dictionary, char_id: String, motion: Dictionary) -> Dictionary:
-	## Speichert Aktion, eigenen Zielpunkt, eigenes Weg-Profil & Zielverhalten exklusiv für diese Figur.
+	## Speichert Aktion, eigenen Zielpunkt, eigenes Weg-Profil, Wegpunkt-Dialoge & Zielverhalten exklusiv für diese Figur.
 	if char_id.is_empty():
 		return {}
 	if not sub.has("actor_motions") or typeof(sub["actor_motions"]) != TYPE_DICTIONARY:
 		sub["actor_motions"] = {}
 	var tp: Array = motion.get("target_pos", [640.0, 580.0]) if typeof(motion.get("target_pos", [])) == TYPE_ARRAY else [640.0, 580.0]
+	var ar := str(motion.get("after_reach", "stay"))
+	if not (ar in ObjectNpcDocument.VALID_ACTOR_AFTER_REACH_IDS):
+		ar = "stay"
+	var p_dialogs := ObjectNpcDocument.normalize_point_dialogs(motion.get("point_dialogs", {}))
 	var clean := {
 		"character_id": char_id,
 		"action": str(motion.get("action", "none")) if str(motion.get("action", "none")) in ["none", "stand_look", "walk_to"] else "none",
 		"facing": str(motion.get("facing", "front")) if str(motion.get("facing", "front")) in ["front", "back", "left", "right"] else "front",
-		"target_pos": [clampf(roundf(float(tp[0])), 0.0, 1024.0), clampf(roundf(float(tp[1])), 0.0, 768.0)] if tp.size() >= 2 else [640.0, 580.0],
+		"target_pos": [
+			clampf(roundf(float(tp[0])), ObjectNpcDocument.OFFSCREEN_MIN_X, ObjectNpcDocument.OFFSCREEN_MAX_X),
+			clampf(roundf(float(tp[1])), ObjectNpcDocument.OFFSCREEN_MIN_Y, ObjectNpcDocument.OFFSCREEN_MAX_Y),
+		] if tp.size() >= 2 else [640.0, 580.0],
 		"walk_speed": maxf(20.0, float(motion.get("walk_speed", 180.0))),
-		"after_reach": str(motion.get("after_reach", "stay")) if str(motion.get("after_reach", "stay")) in ["stay", "hide_at_target", "fade_out_at_target"] else "stay",
+		"after_reach": ar,
 		"path_profile": str(motion.get("path_profile", "straight")),
 		"waypoints": (motion.get("waypoints", []) as Array).duplicate(true) if typeof(motion.get("waypoints", [])) == TYPE_ARRAY else [],
+		"point_dialogs": p_dialogs,
+		"start_delay_sec": maxf(0.0, float(motion.get("start_delay_sec", 0.0))),
 	}
 	var amap: Dictionary = sub["actor_motions"]
-	if str(clean["action"]) == "none":
+	var has_content := (str(clean["action"]) != "none") or (not p_dialogs.is_empty())
+	if not has_content:
 		amap.erase(char_id)
 	else:
 		amap[char_id] = clean
@@ -611,7 +810,6 @@ static func set_actor_motion(sub: Dictionary, char_id: String, motion: Dictionar
 	var cur_legacy := str(sub.get("actor_character_id", "")).strip_edges()
 	if cur_legacy == char_id or (cur_legacy.is_empty() and str(clean["action"]) != "none"):
 		if str(clean["action"]) == "none":
-			# Falls eine andere Figur noch eine Aktion hat, diese als Legacy-Spiegel setzen
 			if not amap.is_empty():
 				var first_k := str(amap.keys()[0])
 				var fm: Dictionary = amap[first_k]
@@ -766,6 +964,10 @@ static func _make_flat_entry(
 		"actor_path_profile": str(sub.get("actor_path_profile", "straight")),
 		"actor_waypoints": (sub.get("actor_waypoints", []) as Array).duplicate(true),
 		"actor_motions": get_substep_actor_motions(sub).duplicate(true),
+		"added_characters": (sub.get("added_characters", []) as Array).duplicate(true),
+		"removed_characters": (sub.get("removed_characters", []) as Array).duplicate(true),
+		"char_start_overrides": (sub.get("char_start_overrides", {}) as Dictionary).duplicate(true),
+		"char_facing_overrides": (sub.get("char_facing_overrides", {}) as Dictionary).duplicate(true),
 		"voice_file": str(sub.get("voice_file", "")),
 		"voice_volume_pct": clampi(int(sub.get("voice_volume_pct", 100)), 0, 150),
 		"advance_mode": str(sub.get("advance_mode", "click")),
@@ -820,7 +1022,9 @@ static func compute_facing_from_delta(delta: Vector2, fallback: String = "front"
 static func compute_state_before_flat_index(seq: Dictionary, flat_steps: Array[Dictionary], target_flat_idx: int) -> Dictionary:
 	## Berechnet deterministisch:
 	## 1. Alle 3 aktiven Hintergrund-Audiospuren (Musik, Umgebung, Tier/Natur) bis vor target_flat_idx
-	## 2. Exakte Figuren-Positionen & Blickrichtungen im Ziel-Hauptschritt aus allen vorherigen Unterschritten!
+	## 2. Exakte Figuren-Positionen & Blickrichtungen im Ziel-Hauptschritt aus allen vorherigen Unterschritten
+	##    (inkl. added_characters, removed_characters, char_start_overrides & Aus-dem-Bildschirmrand-Laufen!)
+	## 3. Durchlaufende ObjektNPCs (persist_across_substeps = true, z. B. Schneeflocken aus 2.3 -> 2.4)!
 	var audio_state := {
 		"music": {"playing": false, "file": "", "loop": true, "volume_pct": 65},
 		"ambient": {"playing": false, "file": "", "loop": true, "volume_pct": 45},
@@ -831,7 +1035,7 @@ static func compute_state_before_flat_index(seq: Dictionary, flat_steps: Array[D
 		audio_state["music"] = {"playing": true, "file": legacy_music, "loop": true, "volume_pct": 65}
 
 	if flat_steps.is_empty() or target_flat_idx < 0:
-		return {"audio_tracks": audio_state, "characters": {}}
+		return {"audio_tracks": audio_state, "characters": {}, "persistent_object_npcs": []}
 
 	var clamped_idx := clampi(target_flat_idx, 0, flat_steps.size() - 1)
 	var target_main_idx := int(flat_steps[clamped_idx]["main_idx"])
@@ -845,6 +1049,7 @@ static func compute_state_before_flat_index(seq: Dictionary, flat_steps: Array[D
 
 	# 2. Figuren-Startpunkte des Ziel-Hauptschritts laden & alle vorherigen Unterschritte DIESES Hauptschritts simulieren
 	var char_map: Dictionary = {}
+	var persistent_onpcs: Array = []
 	var target_entry := flat_steps[clamped_idx]
 	for sc in target_entry.get("scene_characters", []):
 		if typeof(sc) != TYPE_DICTIONARY:
@@ -868,6 +1073,11 @@ static func compute_state_before_flat_index(seq: Dictionary, flat_steps: Array[D
 		var fs := flat_steps[i]
 		if int(fs["main_idx"]) != target_main_idx:
 			continue
+		_apply_substep_char_entry_changes(char_map, fs)
+		# Durchlaufende ObjektNPCs (z. B. Schneeflocken in 2.3 -> 2.4) vormerken
+		for so in fs.get("sub_object_npcs", []):
+			if typeof(so) == TYPE_DICTIONARY and bool((so as Dictionary).get("persist_across_substeps", false)):
+				persistent_onpcs.append((so as Dictionary).duplicate(true))
 		var motions := get_substep_actor_motions(fs)
 		for aid_k in motions.keys():
 			var aid := str(aid_k)
@@ -875,18 +1085,25 @@ static func compute_state_before_flat_index(seq: Dictionary, flat_steps: Array[D
 				continue
 			var md: Dictionary = motions[aid_k]
 			var act := str(md.get("action", "none"))
+			var pmap: Dictionary = md.get("point_dialogs", {})
 			if act == "stand_look":
 				char_map[aid]["facing"] = str(md.get("facing", "front"))
 				char_map[aid]["visible"] = true
 				char_map[aid]["alpha"] = 1.0
+				if pmap.has("start") and not (pmap["start"] as Array).is_empty():
+					var last_s: Dictionary = (pmap["start"] as Array)[-1]
+					char_map[aid]["facing"] = str(last_s.get("facing", char_map[aid]["facing"]))
 			elif act == "walk_to":
 				var tp: Array = md.get("target_pos", [640.0, 580.0])
 				var target_v := Vector2(float(tp[0]), float(tp[1])) if tp.size() >= 2 else Vector2(640.0, 580.0)
 				var old_v: Vector2 = char_map[aid]["pos"]
 				char_map[aid]["facing"] = compute_facing_from_delta(target_v - old_v, str(char_map[aid]["facing"]))
 				char_map[aid]["pos"] = target_v
+				if pmap.has("target") and not (pmap["target"] as Array).is_empty():
+					var last_t: Dictionary = (pmap["target"] as Array)[-1]
+					char_map[aid]["facing"] = str(last_t.get("facing", char_map[aid]["facing"]))
 				var ar := str(md.get("after_reach", "stay"))
-				if ar == "hide_at_target" or ar == "fade_out_at_target":
+				if ar == "hide_at_target" or ar == "fade_out_at_target" or ObjectNpcDocument.is_offscreen_exit_mode(ar):
 					char_map[aid]["visible"] = false
 					char_map[aid]["alpha"] = 0.0
 				else:
@@ -896,6 +1113,7 @@ static func compute_state_before_flat_index(seq: Dictionary, flat_steps: Array[D
 	return {
 		"audio_tracks": audio_state,
 		"characters": char_map,
+		"persistent_object_npcs": persistent_onpcs,
 	}
 
 

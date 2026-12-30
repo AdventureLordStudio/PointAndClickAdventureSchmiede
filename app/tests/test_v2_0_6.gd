@@ -54,7 +54,7 @@ static func run_checks(assert_fn: Callable, tmp_base: String, lock_manager: Node
 		int(ver_info["major"]), int(ver_info["minor"]), int(ver_info["patch"])
 	]
 	assert_fn.call(
-		int(ver_info["major"]) == 2 and int(ver_info["minor"]) == 0 and int(ver_info["patch"]) >= 6,
+		int(ver_info["major"]) == 2 and (int(ver_info["minor"]) > 0 or int(ver_info["patch"]) >= 6),
 		"1. res://version.json enthält gültige v2.0.6+-Version (%s)" % expected_title
 	)
 	assert_fn.call(

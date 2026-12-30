@@ -613,8 +613,9 @@ func _draw_story_sequence_overlay(stage_rect: Rect2, scale_f: float, fallback_fo
 	for cd in chars_to_draw:
 		var cid := str(cd.get("character_id", ""))
 		var lpos: Vector2 = cd.get("pos", Vector2(512.0, 580.0))
-		var is_walk := bool(cd.get("is_walking", false))
-		var is_talk := (not speaker_cid.is_empty() and speaker_cid == cid and not str(step.get("text", "")).strip_edges().is_empty())
+		var is_walk := (bool(cd.get("is_walking", false)) and not bool(cd.get("paused_for_dialog", false))) or bool(cd.get("exiting_offscreen", false))
+		var has_pt_dlg := not (cd.get("active_dialog_line", {}) as Dictionary).is_empty()
+		var is_talk := has_pt_dlg or (not speaker_cid.is_empty() and speaker_cid == cid and not str(step.get("text", "")).strip_edges().is_empty())
 		_draw_character({
 			"character_id": cid,
 			"position": lpos,
@@ -625,10 +626,66 @@ func _draw_story_sequence_overlay(stage_rect: Rect2, scale_f: float, fallback_fo
 			"alpha": float(cd.get("alpha", 1.0)),
 		}, false, stage_rect, scale_f, fallback_font)
 
-	# Bewegliche ObjektNPCs in Prolog / Epilog / Zwischensequenz (z. B. fliegende Krähen, Vögel, Hasen)
+	# Bewegliche ObjektNPCs in Prolog / Epilog / Zwischensequenz (z. B. fliegende Krähen, Zauberstab, Schneeflocken)
 	for srt in session.story_object_npcs:
 		if typeof(srt) == TYPE_DICTIONARY and bool(srt.get("visible", true)):
 			_draw_object_npc(srt, stage_rect, scale_f, fallback_font)
+
+	# Saubere Bühnen-Maskierung an allen 4 Rändern der 1024×768-Kulisse,
+	# damit Figuren & ObjektNPCs realistisch aus dem Bildschirmrand hinein- und herauslaufen!
+	var mask_col := Color(0.03, 0.04, 0.06, 1.0)
+	if stage_rect.position.x > 0.5:
+		draw_rect(Rect2(0.0, 0.0, stage_rect.position.x, size.y), mask_col, true)
+	if stage_rect.end.x < size.x - 0.5:
+		draw_rect(Rect2(stage_rect.end.x, 0.0, size.x - stage_rect.end.x, size.y), mask_col, true)
+	if stage_rect.position.y > 0.5:
+		draw_rect(Rect2(0.0, 0.0, size.x, stage_rect.position.y), mask_col, true)
+	if stage_rect.end.y < size.y - 0.5:
+		draw_rect(Rect2(0.0, stage_rect.end.y, size.x, size.y - stage_rect.end.y), mask_col, true)
+
+	# Aktive Wegpunkt-, Startpunkt- & Flug-Dialoge (Figuren, NPCs und sprechende ObjektNPCs!)
+	var active_pt_dialogs := session.get_active_story_point_dialogs()
+	for pd in active_pt_dialogs:
+		var pd_text := str(pd.get("text", "")).strip_edges()
+		if pd_text.is_empty():
+			continue
+		var pd_name := str(pd.get("name", "")).strip_edges()
+		var pd_lpos: Vector2 = pd.get("pos", Vector2(512.0, 480.0))
+		var pd_col := Color.html(str(pd.get("color", "#FFF1A8")))
+		var pd_out_col := Color.html(str(pd.get("outline_color", "#000000")))
+		var pd_out_sz := clampi(int(roundf(float(pd.get("outline_size", 3)) * scale_f)), 0, 12)
+		var pd_font := FontManager.load_font(str(pd.get("font_id", "")), session.bundle)
+		if pd_font == null:
+			pd_font = FontManager.load_font(str(step.get("font_id", "")), session.bundle)
+		if pd_font == null:
+			pd_font = fallback_font
+		var pd_fsize := clampi(int(roundf(float(pd.get("font_size", 20)) * scale_f)), 11, 44)
+		var pd_pad_x := 12.0 * scale_f
+		var max_bubble_w := minf(480.0 * scale_f, stage_rect.size.x - 24.0)
+		var full_line := ("%s: %s" % [pd_name, pd_text]) if not pd_name.is_empty() else pd_text
+		var pd_wrapped := _wrap_text_lines(pd_font, full_line, pd_fsize, maxf(100.0, max_bubble_w - pd_pad_x * 2.0))
+		var longest_w := 140.0 * scale_f
+		for wln in pd_wrapped:
+			longest_w = maxf(longest_w, pd_font.get_string_size(wln, HORIZONTAL_ALIGNMENT_LEFT, -1, pd_fsize).x)
+		var b_w := clampf(longest_w + pd_pad_x * 2.0, 160.0 * scale_f, max_bubble_w)
+		var b_line_h := float(pd_fsize) + 5.0 * scale_f
+		var b_h := clampf(14.0 * scale_f + float(pd_wrapped.size()) * b_line_h + 8.0 * scale_f, 34.0 * scale_f, stage_rect.size.y * 0.45)
+		var sp_s := stage_rect.position + pd_lpos * scale_f
+		var offset_up := (128.0 if str(pd.get("kind", "char")) == "char" else 68.0) * scale_f
+		var b_x := clampf(sp_s.x - b_w * 0.5, stage_rect.position.x + 10.0, stage_rect.end.x - b_w - 10.0)
+		var b_y := clampf(sp_s.y - offset_up - b_h, stage_rect.position.y + 10.0, stage_rect.end.y - b_h - 32.0)
+		var b_rect := Rect2(b_x, b_y, b_w, b_h)
+		draw_rect(b_rect, Color(0.04, 0.06, 0.11, 0.88), true)
+		draw_rect(b_rect, pd_col.darkened(0.15), false, 2.0)
+		var py := b_rect.position.y + float(pd_fsize) + 7.0 * scale_f
+		for wln in pd_wrapped:
+			if py > b_rect.end.y - 3.0:
+				break
+			var tpos := Vector2(b_rect.position.x + pd_pad_x, py)
+			if pd_out_sz > 0:
+				draw_string_outline(pd_font, tpos, wln, HORIZONTAL_ALIGNMENT_CENTER, b_rect.size.x - pd_pad_x * 2.0, pd_fsize, pd_out_sz, pd_out_col)
+			draw_string(pd_font, tpos, wln, HORIZONTAL_ALIGNMENT_CENTER, b_rect.size.x - pd_pad_x * 2.0, pd_fsize, pd_col)
+			py += b_line_h
 
 	# Frei auf 1024×768 positionierter Text dieses Unterschritts
 	var text := str(step.get("text", "")).strip_edges()

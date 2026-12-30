@@ -119,6 +119,9 @@ func _ready() -> void:
 	session.story_step_changed.connect(func(step: Dictionary) -> void:
 		story_audio_mixer.apply_step_audio(session.bundle, step)
 	)
+	session.story_voice_requested.connect(func(voice_path: String, vol_pct: int) -> void:
+		story_audio_mixer.play_voice_clip(session.bundle, voice_path, vol_pct)
+	)
 	session.story_sequence_finished.connect(func(_seq: Dictionary) -> void:
 		story_audio_mixer.stop_all()
 	)

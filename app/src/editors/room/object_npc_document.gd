@@ -30,13 +30,149 @@ const AFTER_REACH_MODES := [
 	{"id": "fade_out_at_target", "label": "Am Ziel sanft ausblenden"},
 	{"id": "stay", "label": "Am Ziel stehen bleiben"},
 	{"id": "loop_restart", "label": "Endlosschleife (am Start neu beginnen)"},
+	{"id": "exit_left", "label": "Aus dem Bildschirmrand laufen (Links)"},
+	{"id": "exit_right", "label": "Aus dem Bildschirmrand laufen (Rechts)"},
+	{"id": "exit_bottom", "label": "Aus dem Bildschirmrand laufen (Unten)"},
+	{"id": "exit_top", "label": "Aus dem Bildschirmrand laufen (Oben)"},
 ]
 
 const ACTOR_AFTER_REACH_MODES := [
 	{"id": "stay", "label": "Am Ziel stehen bleiben"},
 	{"id": "hide_at_target", "label": "Am Ziel ausblenden"},
 	{"id": "fade_out_at_target", "label": "Danach sanft ausblenden"},
+	{"id": "exit_left", "label": "Aus dem Bildschirmrand laufen (Links)"},
+	{"id": "exit_right", "label": "Aus dem Bildschirmrand laufen (Rechts)"},
+	{"id": "exit_bottom", "label": "Aus dem Bildschirmrand laufen (Unten)"},
+	{"id": "exit_top", "label": "Aus dem Bildschirmrand laufen (Oben)"},
 ]
+
+const OFFSCREEN_START_PRESETS := [
+	{"id": "in_scene", "label": "Start in der Szene"},
+	{"id": "outside_left", "label": "Start außerhalb: Links (X = -110)"},
+	{"id": "outside_right", "label": "Start außerhalb: Rechts (X = 1134)"},
+	{"id": "outside_top", "label": "Start außerhalb: Oben (Y = -100)"},
+	{"id": "outside_bottom", "label": "Start außerhalb: Unten (Y = 888)"},
+]
+
+const VALID_AFTER_REACH_IDS := [
+	"hide", "hide_at_target", "fade_out_at_target", "stay", "loop_restart",
+	"exit_left", "exit_right", "exit_bottom", "exit_top",
+]
+
+const VALID_ACTOR_AFTER_REACH_IDS := [
+	"stay", "hide_at_target", "fade_out_at_target",
+	"exit_left", "exit_right", "exit_bottom", "exit_top",
+]
+
+const OFFSCREEN_MIN_X := -180.0
+const OFFSCREEN_MAX_X := 1204.0
+const OFFSCREEN_MIN_Y := -180.0
+const OFFSCREEN_MAX_Y := 948.0
+
+
+static func is_offscreen_exit_mode(mode: String) -> bool:
+	return mode in ["exit_left", "exit_right", "exit_bottom", "exit_top"]
+
+
+static func compute_offscreen_exit_point(from_pos: Vector2, exit_mode: String) -> Vector2:
+	match exit_mode:
+		"exit_left":
+			return Vector2(-140.0, clampf(from_pos.y, -120.0, 888.0))
+		"exit_right":
+			return Vector2(1164.0, clampf(from_pos.y, -120.0, 888.0))
+		"exit_top":
+			return Vector2(clampf(from_pos.x, -120.0, 1144.0), -140.0)
+		"exit_bottom":
+			return Vector2(clampf(from_pos.x, -120.0, 1144.0), 928.0)
+		_:
+			return from_pos
+
+
+static func compute_offscreen_start_point(preset: String, cur_pos: Vector2) -> Vector2:
+	match preset:
+		"outside_left":
+			return Vector2(-110.0, clampf(cur_pos.y, 40.0, 720.0))
+		"outside_right":
+			return Vector2(1134.0, clampf(cur_pos.y, 40.0, 720.0))
+		"outside_top":
+			return Vector2(clampf(cur_pos.x, 40.0, 984.0), -100.0)
+		"outside_bottom":
+			return Vector2(clampf(cur_pos.x, 40.0, 984.0), 888.0)
+		_:
+			return Vector2(clampf(cur_pos.x, 40.0, 984.0), clampf(cur_pos.y, 40.0, 720.0))
+
+
+static func create_point_dialog_line(
+	text: String = "",
+	facing: String = "front",
+	duration_sec: float = 3.0,
+	voice_file: String = "",
+	pause_movement: bool = true,
+	text_color: String = ""
+) -> Dictionary:
+	return {
+		"text": text,
+		"facing": facing if facing in ["front", "back", "left", "right"] else "front",
+		"duration_sec": maxf(0.3, duration_sec),
+		"voice_file": voice_file,
+		"pause_movement": pause_movement,
+		"text_color": text_color,
+	}
+
+
+static func normalize_point_dialogs(raw: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if typeof(raw) != TYPE_DICTIONARY:
+		return out
+	for k in (raw as Dictionary).keys():
+		var key := str(k).strip_edges()
+		if key.is_empty():
+			continue
+		var arr_v: Variant = (raw as Dictionary)[k]
+		if typeof(arr_v) != TYPE_ARRAY:
+			continue
+		var clean_lines: Array = []
+		for item in (arr_v as Array):
+			if typeof(item) != TYPE_DICTIONARY:
+				continue
+			var d: Dictionary = item
+			clean_lines.append(create_point_dialog_line(
+				str(d.get("text", "")),
+				str(d.get("facing", "front")),
+				float(d.get("duration_sec", 3.0)),
+				str(d.get("voice_file", "")).strip_edges(),
+				bool(d.get("pause_movement", true)),
+				str(d.get("text_color", "")).strip_edges()
+			))
+		if not clean_lines.is_empty():
+			out[key] = clean_lines
+	return out
+
+
+static func get_point_key_for_path_index(path_idx: int, total_pts: int) -> String:
+	if path_idx <= 0:
+		return "start"
+	if path_idx >= total_pts - 1:
+		return "target"
+	return "wp_%d" % (path_idx - 1)
+
+
+static func get_point_label(point_key: String) -> String:
+	if point_key == "start":
+		return "Startpunkt"
+	if point_key == "target":
+		return "Zielpunkt"
+	if point_key.begins_with("wp_"):
+		return "Wegpunkt P%d" % (int(point_key.substr(3)) + 1)
+	return point_key
+
+
+static func get_point_keys_for_waypoint_count(wp_count: int) -> Array[String]:
+	var out: Array[String] = ["start"]
+	for i in range(maxi(0, wp_count)):
+		out.append("wp_%d" % i)
+	out.append("target")
+	return out
 
 const PATH_PROFILES := [
 	{"id": "straight", "label": "Gerade Linie"},
@@ -391,7 +527,7 @@ static func generate_profile_waypoints(start_v: Vector2, target_v: Vector2, prof
 
 
 static func _clamp_stage_pt(v: Vector2) -> Array:
-	return [roundf(clampf(v.x, 8.0, 1016.0)), roundf(clampf(v.y, 8.0, 760.0))]
+	return [roundf(clampf(v.x, OFFSCREEN_MIN_X, OFFSCREEN_MAX_X)), roundf(clampf(v.y, OFFSCREEN_MIN_Y, OFFSCREEN_MAX_Y))]
 
 
 static func build_full_path_points(
@@ -453,10 +589,10 @@ static func create_object_npc(
 	if clean_name.is_empty():
 		clean_name = "ObjektNPC"
 	var sk := RoomDocument.normalize_state_key(active_state)
-	var sx := clampf(roundf(start_pos.x), 0.0, 1024.0)
-	var sy := clampf(roundf(start_pos.y), 0.0, 768.0)
-	var tx := clampf(roundf(sx + 240.0), 16.0, 1008.0)
-	var ty := clampf(roundf(sy - 80.0), 16.0, 752.0)
+	var sx := clampf(roundf(start_pos.x), OFFSCREEN_MIN_X, OFFSCREEN_MAX_X)
+	var sy := clampf(roundf(start_pos.y), OFFSCREEN_MIN_Y, OFFSCREEN_MAX_Y)
+	var tx := clampf(roundf(sx + 240.0), OFFSCREEN_MIN_X, OFFSCREEN_MAX_X)
+	var ty := clampf(roundf(sy - 80.0), OFFSCREEN_MIN_Y, OFFSCREEN_MAX_Y)
 	return {
 		"id": IdGenerator.generate("objnpc", clean_name),
 		"name": clean_name,
@@ -470,7 +606,11 @@ static func create_object_npc(
 		"path_profile": "straight",
 		"waypoints": [], # Optionale Zwischenpunkte [[x,y], ...] zwischen Start & Ziel
 		"move_speed": 180.0, # Pixel pro Sekunde (frei im Raum & in der Luft!)
-		"after_reach": "hide_at_target", # "hide_at_target" | "hide" | "fade_out_at_target" | "stay" | "loop_restart"
+		"after_reach": "hide_at_target", # siehe VALID_AFTER_REACH_IDS (inkl. exit_left/right/bottom/top!)
+		"point_dialogs": {}, # "start" | "wp_0" .. | "target" -> [{text, duration_sec, voice_file, pause_movement, text_color}]
+		"text_color": "#67E8F9",
+		"start_delay_sec": 0.0,
+		"persist_across_substeps": false, # true = läuft nahtlos in weiteren Unterschritten derselben Szene weiter (z. B. Schneeflocken!)
 		"trigger": "on_enter", # "on_enter" | "on_player_near" | "on_click" | "on_use_item"
 		"trigger_radius": 130.0,
 		"required_item_id": "",
@@ -511,8 +651,14 @@ static func ensure_defaults(entry: Dictionary) -> Dictionary:
 		entry["waypoints"] = []
 	if not entry.has("move_speed"):
 		entry["move_speed"] = 180.0
-	if not entry.has("after_reach") or not (str(entry["after_reach"]) in ["hide", "hide_at_target", "fade_out_at_target", "stay", "loop_restart"]):
+	if not entry.has("after_reach") or not (str(entry["after_reach"]) in VALID_AFTER_REACH_IDS):
 		entry["after_reach"] = "hide"
+	entry["point_dialogs"] = normalize_point_dialogs(entry.get("point_dialogs", {}))
+	if not entry.has("text_color") or str(entry["text_color"]).strip_edges().is_empty():
+		entry["text_color"] = "#67E8F9"
+	entry["start_delay_sec"] = maxf(0.0, float(entry.get("start_delay_sec", 0.0)))
+	if not entry.has("persist_across_substeps"):
+		entry["persist_across_substeps"] = false
 	if not entry.has("trigger") or not (str(entry["trigger"]) in ["on_enter", "on_player_near", "on_click", "on_use_item"]):
 		entry["trigger"] = "on_enter"
 	if not entry.has("trigger_radius"):
@@ -587,7 +733,9 @@ static func create_runtime_state(entry: Dictionary, state_key: String = "A", aut
 	var path_pts := build_full_path_points(start_v, target_v, profile, wps)
 	var trig := str(entry.get("trigger", "on_enter"))
 	var starts_now := auto_trigger or (trig == "on_enter")
-	return {
+	var delay_s := maxf(0.0, float(entry.get("start_delay_sec", 0.0)))
+	var p_dialogs := normalize_point_dialogs(entry.get("point_dialogs", {}))
+	var rt := {
 		"id": str(entry["id"]),
 		"name": str(entry["name"]),
 		"frames": (entry["frames"] as Array).duplicate(),
@@ -603,6 +751,19 @@ static func create_runtime_state(entry: Dictionary, state_key: String = "A", aut
 		"path_index": 1,
 		"move_speed": maxf(10.0, float(entry.get("move_speed", 180.0))),
 		"after_reach": str(entry.get("after_reach", "hide")),
+		"point_dialogs": p_dialogs,
+		"text_color": str(entry.get("text_color", "#67E8F9")),
+		"start_delay_rem": delay_s,
+		"persist_across_substeps": bool(entry.get("persist_across_substeps", false)),
+		"start_dialogs_fired": false,
+		"target_reached_pending_after": false,
+		"active_dialog_queue": [],
+		"active_dialog_line": {},
+		"active_dialog_timer": 0.0,
+		"paused_for_dialog": false,
+		"pending_voice_file": "",
+		"exiting_offscreen": false,
+		"offscreen_exit_target": Vector2.ZERO,
 		"trigger": trig,
 		"trigger_radius": maxf(20.0, float(entry.get("trigger_radius", 130.0))),
 		"required_item_id": str(entry.get("required_item_id", "")),
@@ -618,6 +779,9 @@ static func create_runtime_state(entry: Dictionary, state_key: String = "A", aut
 		"fading_out": false,
 		"flag_fired": false,
 	}
+	if starts_now and delay_s <= 0.0:
+		_trigger_point_dialogs(rt, "start")
+	return rt
 
 
 static func trigger_runtime_state(rt: Dictionary) -> bool:
@@ -626,7 +790,95 @@ static func trigger_runtime_state(rt: Dictionary) -> bool:
 	rt["triggered"] = true
 	if str(rt.get("behavior", "animate_in_place")) == "move_to_target":
 		rt["moving"] = true
+	if float(rt.get("start_delay_rem", 0.0)) <= 0.0 and not bool(rt.get("start_dialogs_fired", false)):
+		_trigger_point_dialogs(rt, "start")
 	return true
+
+
+static func _trigger_point_dialogs(rt: Dictionary, point_key: String) -> void:
+	if point_key == "start":
+		rt["start_dialogs_fired"] = true
+	var pmap: Dictionary = rt.get("point_dialogs", {})
+	if not pmap.has(point_key):
+		return
+	var lines: Array = pmap[point_key]
+	if lines.is_empty():
+		return
+	var queue: Array = rt.get("active_dialog_queue", [])
+	for ln in lines:
+		if typeof(ln) == TYPE_DICTIONARY and not str((ln as Dictionary).get("text", "")).strip_edges().is_empty():
+			queue.append((ln as Dictionary).duplicate(true))
+	rt["active_dialog_queue"] = queue
+	if (rt.get("active_dialog_line", {}) as Dictionary).is_empty() and not queue.is_empty():
+		_pop_next_dialog_line(rt)
+
+
+static func _pop_next_dialog_line(rt: Dictionary) -> void:
+	var queue: Array = rt.get("active_dialog_queue", [])
+	if queue.is_empty():
+		rt["active_dialog_line"] = {}
+		rt["active_dialog_timer"] = 0.0
+		rt["paused_for_dialog"] = false
+		return
+	var nxt: Dictionary = queue.pop_front()
+	rt["active_dialog_queue"] = queue
+	rt["active_dialog_line"] = nxt
+	rt["active_dialog_timer"] = maxf(0.3, float(nxt.get("duration_sec", 3.0)))
+	rt["paused_for_dialog"] = bool(nxt.get("pause_movement", true))
+	var vf := str(nxt.get("voice_file", "")).strip_edges()
+	if not vf.is_empty():
+		rt["pending_voice_file"] = vf
+
+
+static func advance_runtime_dialog(rt: Dictionary) -> bool:
+	var cur_ln: Dictionary = rt.get("active_dialog_line", {})
+	if cur_ln.is_empty():
+		return false
+	_pop_next_dialog_line(rt)
+	return true
+
+
+static func has_pending_runtime_work(rt: Dictionary) -> bool:
+	if not bool(rt.get("visible", true)):
+		return false
+	if not (rt.get("active_dialog_line", {}) as Dictionary).is_empty() or not (rt.get("active_dialog_queue", []) as Array).is_empty():
+		return true
+	if bool(rt.get("exiting_offscreen", false)) or bool(rt.get("fading_out", false)):
+		return true
+	if str(rt.get("after_reach", "hide")) == "loop_restart":
+		return false
+	if bool(rt.get("moving", false)) and not bool(rt.get("finished", false)):
+		return true
+	return false
+
+
+static func _apply_after_reach(rt: Dictionary, pts: Array, flags_dict: Dictionary) -> void:
+	var mode := str(rt.get("after_reach", "hide"))
+	_maybe_fire_flag(rt, flags_dict)
+	if is_offscreen_exit_mode(mode):
+		var cur_pos: Vector2 = rt.get("pos", Vector2.ZERO)
+		rt["exiting_offscreen"] = true
+		rt["offscreen_exit_target"] = compute_offscreen_exit_point(cur_pos, mode)
+		rt["moving"] = false
+		return
+	if mode == "loop_restart":
+		rt["pos"] = rt.get("start_pos", pts[0])
+		rt["path_index"] = 1
+		rt["moving"] = true
+		rt["visible"] = true
+		rt["alpha"] = 1.0
+		rt["target_reached_pending_after"] = false
+	elif mode == "fade_out_at_target":
+		rt["moving"] = false
+		rt["fading_out"] = true
+	elif mode == "hide" or mode == "hide_at_target":
+		rt["moving"] = false
+		rt["finished"] = true
+		rt["visible"] = false
+		rt["alpha"] = 0.0
+	else:
+		rt["moving"] = false
+		rt["finished"] = true
 
 
 static func tick_runtime_state(rt: Dictionary, delta: float, player_pos: Vector2 = Vector2(-9999.0, -9999.0), flags_dict: Dictionary = {}) -> void:
@@ -639,7 +891,7 @@ static func tick_runtime_state(rt: Dictionary, delta: float, player_pos: Vector2
 		if player_pos.x > -9000.0 and pos_v.distance_to(player_pos) <= float(rt.get("trigger_radius", 130.0)):
 			trigger_runtime_state(rt)
 
-	# Einzelbild-Animation (Flügelschlag, Hoppeln, Blitz, Schneeflocke …)
+	# Einzelbild-Animation läuft IMMER weiter (auch beim Schweben im Dialog, z. B. Sandwirbelwind oder flatternde Krähe!)
 	var frames: Array = rt.get("frames", [])
 	if frames.size() >= 2:
 		var interval := maxf(0.03, float(rt.get("frame_interval_sec", 0.25)))
@@ -648,6 +900,24 @@ static func tick_runtime_state(rt: Dictionary, delta: float, player_pos: Vector2
 			el -= interval
 			rt["frame_index"] = (int(rt.get("frame_index", 0)) + 1) % frames.size()
 		rt["frame_elapsed"] = el
+
+	# Optionale Start-Verzögerung
+	var drem := float(rt.get("start_delay_rem", 0.0))
+	if drem > 0.0:
+		drem = maxf(0.0, drem - delta)
+		rt["start_delay_rem"] = drem
+		if drem <= 0.0 and bool(rt.get("triggered", false)) and not bool(rt.get("start_dialogs_fired", false)):
+			_trigger_point_dialogs(rt, "start")
+		else:
+			return
+
+	# Aktive Wegpunkt-/Flug-Dialogzeile ticken
+	if not (rt.get("active_dialog_line", {}) as Dictionary).is_empty():
+		var dt := float(rt.get("active_dialog_timer", 0.0)) - delta
+		if dt <= 0.0:
+			_pop_next_dialog_line(rt)
+		else:
+			rt["active_dialog_timer"] = dt
 
 	# Flag bei „auf der Stelle animieren“ sofort nach Auslösen setzen
 	if bool(rt.get("triggered", false)) and str(rt.get("behavior", "")) == "animate_in_place":
@@ -661,6 +931,33 @@ static func tick_runtime_state(rt: Dictionary, delta: float, player_pos: Vector2
 			rt["fading_out"] = false
 			rt["visible"] = false
 			rt["finished"] = true
+		return
+
+	# Realistisches Herauslaufen/-fliegen aus dem Bildschirmrand!
+	if bool(rt.get("exiting_offscreen", false)):
+		var cur_e: Vector2 = rt.get("pos", Vector2.ZERO)
+		var dst_e: Vector2 = rt.get("offscreen_exit_target", cur_e)
+		var diff_e := dst_e - cur_e
+		var step_e := maxf(10.0, float(rt.get("move_speed", 180.0))) * delta
+		if diff_e.length() <= step_e or diff_e.length() <= 2.0:
+			rt["pos"] = dst_e
+			rt["exiting_offscreen"] = false
+			rt["visible"] = false
+			rt["alpha"] = 0.0
+			rt["finished"] = true
+		else:
+			rt["pos"] = cur_e + diff_e.normalized() * step_e
+		return
+
+	# Falls Ziel erreicht war, aber erst ein Ziel-Dialog fertiggesprochen werden musste:
+	if bool(rt.get("target_reached_pending_after", false)):
+		if not bool(rt.get("paused_for_dialog", false)):
+			rt["target_reached_pending_after"] = false
+			_apply_after_reach(rt, rt.get("path_points", []), flags_dict)
+		return
+
+	# Wenn wegen Dialog an Start/Wegpunkt angehalten (pause_movement = true), hier schweben/warten!
+	if bool(rt.get("paused_for_dialog", false)):
 		return
 
 	# Freie Bewegung über alle Wegpunkte (Gerade, Kurve, Schlangenlinie, Zickzack, eigener Pfad)
@@ -679,7 +976,13 @@ static func tick_runtime_state(rt: Dictionary, delta: float, player_pos: Vector2
 			if dist <= rem_step or dist <= 1.5:
 				cur = dst
 				rem_step -= dist
+				var reached_key := get_point_key_for_path_index(pidx, pts.size())
 				pidx += 1
+				_trigger_point_dialogs(rt, reached_key)
+				if bool(rt.get("paused_for_dialog", false)):
+					# Am Wegpunkt oder Zielpunkt anhalten, bis Dialogzeilen fertig sind!
+					rem_step = 0.0
+					break
 			else:
 				cur = cur + diff.normalized() * rem_step
 				rem_step = 0.0
@@ -687,25 +990,10 @@ static func tick_runtime_state(rt: Dictionary, delta: float, player_pos: Vector2
 		rt["path_index"] = pidx
 
 		if pidx >= pts.size():
-			var mode := str(rt.get("after_reach", "hide"))
-			_maybe_fire_flag(rt, flags_dict)
-			if mode == "loop_restart":
-				rt["pos"] = rt.get("start_pos", pts[0])
-				rt["path_index"] = 1
-				rt["moving"] = true
-				rt["visible"] = true
-				rt["alpha"] = 1.0
-			elif mode == "fade_out_at_target":
-				rt["moving"] = false
-				rt["fading_out"] = true
-			elif mode == "hide" or mode == "hide_at_target":
-				rt["moving"] = false
-				rt["finished"] = true
-				rt["visible"] = false
-				rt["alpha"] = 0.0
+			if bool(rt.get("paused_for_dialog", false)):
+				rt["target_reached_pending_after"] = true
 			else:
-				rt["moving"] = false
-				rt["finished"] = true
+				_apply_after_reach(rt, pts, flags_dict)
 
 
 static func _maybe_fire_flag(rt: Dictionary, flags_dict: Dictionary) -> void:

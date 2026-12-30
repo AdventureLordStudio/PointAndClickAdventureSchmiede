@@ -36,7 +36,7 @@ func _run() -> void:
 
 	# 1. Version & Fenstertitel
 	var ver := AppConstants.load_version_info()
-	_assert(int(ver["major"]) == 2 and int(ver["minor"]) == 0 and int(ver["patch"]) >= 8, "1. res://version.json enthält gültige v2.0.8+-Version (%s)" % AppConstants.get_app_title())
+	_assert(int(ver["major"]) == 2 and (int(ver["minor"]) > 0 or int(ver["patch"]) >= 8), "1. res://version.json enthält gültige v2.0.8+-Version (%s)" % AppConstants.get_app_title())
 	_assert(AppConstants.get_app_title() == "Point&Click Adventure Schmiede v%d.%d.%d" % [int(ver["major"]), int(ver["minor"]), int(ver["patch"])], "1. Fenstertitel entspricht exakt res://version.json (%s)" % AppConstants.get_app_title())
 
 	# Test-Projekt + 2 kleine Test-PNGs anlegen

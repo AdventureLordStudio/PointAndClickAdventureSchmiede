@@ -126,20 +126,32 @@ var _onpc_tx_spin: SpinBox
 var _onpc_ty_spin: SpinBox
 var _onpc_speed_spin: SpinBox
 var _onpc_after_opt: OptionButton
+var _onpc_delay_spin: SpinBox
+var _onpc_persist_check: CheckBox
+var _onpc_text_color_btn: ColorPickerButton
+var _onpc_start_preset_opt: OptionButton
 var _onpc_img_dialog: FileDialog
 var _selected_onpc_idx: int = -1
 var _selected_onpc_id: String = ""
 var _onpc_row_refs: Array[Dictionary] = [] # [{owner: Dictionary, index: int, entry: Dictionary}]
 
-# Gegenseitig exklusiver Fokus (v2.0.9): "" (kein Fokus), "char" (Spielfigur/NPC), "onpc" (ObjektNPC)
+# Gegenseitig exklusiver Fokus (v2.0.9–v2.1.0): "" (kein Fokus), "char" (Spielfigur/NPC), "onpc" (ObjektNPC)
 var _focus_kind: String = ""
 var _selected_char_id: String = ""
+var _char_dlg_point_key: String = "start"
+var _char_dlg_line_idx: int = -1
+var _onpc_dlg_point_key: String = "start"
+var _onpc_dlg_line_idx: int = -1
+var _char_pdlg_ui: Dictionary = {}
+var _onpc_pdlg_ui: Dictionary = {}
 
 # Kompakte Direkt-Steuerung für die aktuell markierte Spielfigur / NPC (sichtbar in Haupt- & Unterschritt!)
 var _sel_char_box: VBoxContainer
 var _sel_char_hdr_lbl: Label
 var _sel_char_sx_spin: SpinBox
 var _sel_char_sy_spin: SpinBox
+var _sel_char_start_preset_opt: OptionButton
+var _sel_char_delay_spin: SpinBox
 var _sel_char_facing_opt: OptionButton
 var _sel_char_action_opt: OptionButton
 var _sel_char_walk_box: VBoxContainer
@@ -149,7 +161,7 @@ var _sel_char_profile_opt: OptionButton
 var _sel_char_speed_spin: SpinBox
 var _sel_char_after_opt: OptionButton
 
-# Erweiterte Figuren-Ziel- & Weg-Profile (v2.0.8–v2.0.9) im Unterschritt-Bereich
+# Erweiterte Figuren-Ziel- & Weg-Profile (v2.0.8–v2.1.0) im Unterschritt-Bereich
 var _actor_after_reach_opt: OptionButton
 var _actor_path_profile_opt: OptionButton
 
@@ -167,6 +179,12 @@ func _ready() -> void:
 	AppTheme.style_primary_button(test_this_seq_btn)
 	AppTheme.style_primary_button(test_from_selected_btn)
 	test_from_selected_btn.text = "▶ Nur gewählten Abschnitt testen"
+	if walk_target_x_spin != null:
+		walk_target_x_spin.min_value = ObjectNpcDocument.OFFSCREEN_MIN_X
+		walk_target_x_spin.max_value = ObjectNpcDocument.OFFSCREEN_MAX_X
+	if walk_target_y_spin != null:
+		walk_target_y_spin.min_value = ObjectNpcDocument.OFFSCREEN_MIN_Y
+		walk_target_y_spin.max_value = ObjectNpcDocument.OFFSCREEN_MAX_Y
 	_build_v209_selected_char_panel()
 	_build_v208_actor_walk_controls()
 	_build_story_object_npc_section()
@@ -214,6 +232,7 @@ func _connect_signals() -> void:
 	stage_preview.empty_stage_clicked.connect(_on_preview_empty_stage_clicked)
 	stage_preview.text_pos_changed.connect(_on_preview_text_pos_dragged)
 	stage_preview.character_selected.connect(_on_preview_character_selected)
+	stage_preview.character_point_selected.connect(_on_preview_character_point_selected)
 	stage_preview.scene_char_pos_changed.connect(_on_preview_scene_char_dragged)
 	stage_preview.place_char_clicked.connect(_on_preview_place_char_clicked)
 	stage_preview.walk_target_clicked.connect(_on_preview_walk_target_clicked)
@@ -222,6 +241,7 @@ func _connect_signals() -> void:
 	stage_preview.actor_waypoint_added_for.connect(_on_preview_actor_waypoint_added_for)
 	stage_preview.actor_waypoint_removed_for.connect(_on_preview_actor_waypoint_removed_for)
 	stage_preview.object_npc_selected.connect(_on_preview_object_npc_selected)
+	stage_preview.object_npc_point_selected.connect(_on_preview_object_npc_point_selected)
 	stage_preview.object_npc_start_moved.connect(_on_preview_object_npc_start_moved)
 	stage_preview.object_npc_target_moved.connect(_on_preview_object_npc_target_moved)
 	stage_preview.object_npc_waypoint_moved.connect(_on_preview_object_npc_waypoint_moved)
@@ -596,6 +616,28 @@ func _find_scene_char_entry(ms: Dictionary, char_id: String) -> Dictionary:
 	return {}
 
 
+func _is_later_substep() -> bool:
+	## True ab Unterschritt x.2 (sub_idx >= 1): Änderungen an Figuren-Position/Hinzufügen/Entfernen
+	## gelten dann exklusiv ab DIESEM Unterschritt und überschreiben niemals Unterschritt x.1!
+	return _selected_sub_idx >= 1 and not _get_selected_substep().is_empty()
+
+
+func _get_resolved_characters_here() -> Array[Dictionary]:
+	var seq := _get_active_sequence()
+	if seq.is_empty() or _selected_main_idx < 0:
+		return []
+	return StorySequenceDocument.resolve_characters_for_substep(seq, _selected_main_idx, _selected_sub_idx)
+
+
+func _find_resolved_char_entry(char_id: String) -> Dictionary:
+	if char_id.is_empty():
+		return {}
+	for sc in _get_resolved_characters_here():
+		if str(sc.get("character_id", "")) == char_id:
+			return sc
+	return {}
+
+
 func _refresh_detail_and_preview() -> void:
 	var seq := _get_active_sequence()
 	var ms := _get_selected_main_step()
@@ -611,8 +653,10 @@ func _refresh_detail_and_preview() -> void:
 	var motion_sub := _get_motion_substep(false)
 	sub_sec_box.visible = has_sub
 
-	# Sicherstellen, dass eine markierte Figur auch in diesem Hauptschritt existiert
-	if _focus_kind == "char" and _find_scene_char_entry(ms, _selected_char_id).is_empty():
+	var resolved_chars := _get_resolved_characters_here()
+
+	# Sicherstellen, dass eine markierte Figur auch in DIESEM Abschnitt sichtbar ist
+	if _focus_kind == "char" and _find_resolved_char_entry(_selected_char_id).is_empty():
 		_focus_kind = ""
 		_selected_char_id = ""
 
@@ -627,24 +671,26 @@ func _refresh_detail_and_preview() -> void:
 	scene_char_list.clear()
 	var char_sel_row := -1
 	var motion_map := StorySequenceDocument.get_substep_actor_motions(motion_sub) if not motion_sub.is_empty() else {}
-	for sc in ms.get("scene_characters", []):
-		if typeof(sc) == TYPE_DICTIONARY:
-			var cid_row := str(sc.get("character_id", ""))
-			var sp: Array = sc.get("start_pos", [512, 580])
-			var sx := int(sp[0]) if sp.size() >= 2 else 512
-			var sy := int(sp[1]) if sp.size() >= 2 else 580
-			var m_tag := ""
-			if motion_map.has(cid_row):
-				var ma := str(motion_map[cid_row].get("action", "none"))
-				if ma == "walk_to":
-					m_tag = " · Gehen"
-				elif ma == "stand_look":
-					m_tag = " · Blick"
-			var idx_row := scene_char_list.item_count
-			scene_char_list.add_item("%s (%d, %d · %s%s)" % [str(sc.get("name", "Figur")), sx, sy, str(sc.get("start_facing", "front")), m_tag])
-			scene_char_list.set_item_metadata(idx_row, cid_row)
-			if _focus_kind == "char" and cid_row == _selected_char_id:
-				char_sel_row = idx_row
+	for sc in resolved_chars:
+		var cid_row := str(sc.get("character_id", ""))
+		var sp: Array = sc.get("start_pos", [512, 580])
+		var sx := int(sp[0]) if sp.size() >= 2 else 512
+		var sy := int(sp[1]) if sp.size() >= 2 else 580
+		var m_tag := ""
+		if motion_map.has(cid_row):
+			var ma := str(motion_map[cid_row].get("action", "none"))
+			if ma == "walk_to":
+				m_tag = " · Gehen"
+			elif ma == "stand_look":
+				m_tag = " · Blick"
+			var pmap_c: Dictionary = motion_map[cid_row].get("point_dialogs", {})
+			if not pmap_c.is_empty():
+				m_tag += " 💬"
+		var idx_row := scene_char_list.item_count
+		scene_char_list.add_item("%s (%d, %d · %s%s)" % [str(sc.get("name", "Figur")), sx, sy, str(sc.get("start_facing", "front")), m_tag])
+		scene_char_list.set_item_metadata(idx_row, cid_row)
+		if _focus_kind == "char" and cid_row == _selected_char_id:
+			char_sel_row = idx_row
 	if char_sel_row >= 0:
 		scene_char_list.select(char_sel_row)
 	else:
@@ -674,7 +720,7 @@ func _refresh_detail_and_preview() -> void:
 		_select_option_by_meta(actor_char_option, ui_actor_id)
 		var start_for_ui := _get_char_start_pos(ui_actor_id)
 		var md := StorySequenceDocument.get_actor_motion(sub, ui_actor_id, start_for_ui) if not ui_actor_id.is_empty() else {
-			"action": "none", "facing": "front", "target_pos": [640.0, 580.0], "walk_speed": 180.0, "after_reach": "stay", "path_profile": "straight", "waypoints": []
+			"action": "none", "facing": "front", "target_pos": [640.0, 580.0], "walk_speed": 180.0, "after_reach": "stay", "path_profile": "straight", "waypoints": [], "point_dialogs": {}, "start_delay_sec": 0.0
 		}
 		_select_option_by_meta(actor_action_option, str(md.get("action", "none")))
 		_select_option_by_meta(actor_facing_option, str(md.get("facing", "front")))
@@ -701,29 +747,30 @@ func _refresh_detail_and_preview() -> void:
 	_sync_track_controls(tracks["nature"], track_nature_action, track_nature_edit, track_nature_vol)
 	_syncing = false
 
-	# Live-1024×768-Vorschau inkl. simulierter Figuren-Positionen aus vorherigen Unterschritten aktualisieren!
-	var flat := StorySequenceDocument.flatten_playback_steps(seq)
-	var flat_idx := StorySequenceDocument.find_flat_index(flat, _selected_main_idx, maxi(0, _selected_sub_idx))
-	var pre := StorySequenceDocument.compute_state_before_flat_index(seq, flat, flat_idx)
-	var sim_chars: Dictionary = pre.get("characters", {})
-	for aid_k in motion_map.keys():
-		var aid_s := str(aid_k)
-		var md_p: Dictionary = motion_map[aid_k]
-		if sim_chars.has(aid_s) and str(md_p.get("action", "none")) == "stand_look":
-			sim_chars[aid_s]["facing"] = str(md_p.get("facing", "front"))
+	# Live-1024×768-Vorschau mit exakt aufgelösten Figuren-Positionen dieses Abschnitts (inkl. geerbter Endpositionen!)
+	var sim_chars: Dictionary = {}
+	for sc_r in resolved_chars:
+		var rcid := str(sc_r.get("character_id", ""))
+		var rsp: Array = sc_r.get("start_pos", [512.0, 580.0])
+		var rfac := str(sc_r.get("start_facing", "front"))
+		if motion_map.has(rcid) and str(motion_map[rcid].get("action", "none")) == "stand_look":
+			rfac = str(motion_map[rcid].get("facing", rfac))
+		sim_chars[rcid] = {
+			"character_id": rcid,
+			"name": str(sc_r.get("name", "Figur")),
+			"pos": Vector2(float(rsp[0]), float(rsp[1])) if rsp.size() >= 2 else Vector2(512.0, 580.0),
+			"facing": rfac,
+		}
+
 	var preview_onpcs: Array = []
-	for o1 in ms.get("object_npcs", []):
-		if typeof(o1) == TYPE_DICTIONARY:
-			preview_onpcs.append(o1)
-	if has_sub:
-		for o2 in sub.get("object_npcs", []):
-			if typeof(o2) == TYPE_DICTIONARY:
-				preview_onpcs.append(o2)
+	for ref in _collect_visible_story_onpc_refs():
+		preview_onpcs.append(ref["entry"])
 	_refresh_story_object_npc_ui()
 
+	stage_preview.set_selected_point_key(_char_dlg_point_key if _focus_kind == "char" else (_onpc_dlg_point_key if _focus_kind == "onpc" else "start"))
 	stage_preview.set_preview_state(
 		str(ms.get("image", "")),
-		ms.get("scene_characters", []),
+		resolved_chars,
 		sim_chars,
 		sub if has_sub else {},
 		bool(ms.get("fade_with_black_bmp", false)),
@@ -814,6 +861,8 @@ func _apply_changes() -> void:
 				"after_reach": ar,
 				"path_profile": prof,
 				"waypoints": wps,
+				"point_dialogs": prev_m.get("point_dialogs", {}),
+				"start_delay_sec": float(prev_m.get("start_delay_sec", 0.0)),
 			})
 		sub["voice_file"] = voice_edit.text.strip_edges()
 		sub["voice_volume_pct"] = int(voice_vol_spin.value)
@@ -1009,6 +1058,20 @@ func _on_preview_character_selected(char_id: String) -> void:
 	_refresh_detail_and_preview()
 
 
+func _on_preview_character_point_selected(char_id: String, point_key: String) -> void:
+	_char_dlg_point_key = point_key if not point_key.is_empty() else "start"
+	_char_dlg_line_idx = -1
+	_focus_character(char_id)
+	_refresh_detail_and_preview()
+
+
+func _on_preview_object_npc_point_selected(onpc_id: String, point_key: String) -> void:
+	_onpc_dlg_point_key = point_key if not point_key.is_empty() else "start"
+	_onpc_dlg_line_idx = -1
+	_focus_object_npc(onpc_id)
+	_refresh_detail_and_preview()
+
+
 func _on_scene_char_list_selected(idx: int) -> void:
 	if _syncing or idx < 0 or idx >= scene_char_list.item_count:
 		return
@@ -1027,12 +1090,17 @@ func _on_actor_char_option_selected(idx: int) -> void:
 
 
 func _get_char_start_pos(char_id: String) -> Vector2:
+	var resolved := _find_resolved_char_entry(char_id)
+	if not resolved.is_empty():
+		var sp: Array = resolved.get("start_pos", [512.0, 580.0])
+		if sp.size() >= 2:
+			return Vector2(float(sp[0]), float(sp[1]))
 	var ms := _get_selected_main_step()
 	var sc := _find_scene_char_entry(ms, char_id)
 	if not sc.is_empty():
-		var sp: Array = sc.get("start_pos", [512.0, 580.0])
-		if sp.size() >= 2:
-			return Vector2(float(sp[0]), float(sp[1]))
+		var sp2: Array = sc.get("start_pos", [512.0, 580.0])
+		if sp2.size() >= 2:
+			return Vector2(float(sp2[0]), float(sp2[1]))
 	return Vector2(512.0, 580.0)
 
 
@@ -1054,12 +1122,35 @@ func _build_v209_selected_char_panel() -> void:
 	s_row.add_theme_constant_override("separation", 4)
 	var sl := Label.new()
 	sl.text = "Start X/Y:"
-	_sel_char_sx_spin = _make_char_coord_spin(1024.0, 512.0)
-	_sel_char_sy_spin = _make_char_coord_spin(768.0, 580.0)
+	_sel_char_sx_spin = _make_char_coord_spin(ObjectNpcDocument.OFFSCREEN_MIN_X, ObjectNpcDocument.OFFSCREEN_MAX_X, 512.0)
+	_sel_char_sy_spin = _make_char_coord_spin(ObjectNpcDocument.OFFSCREEN_MIN_Y, ObjectNpcDocument.OFFSCREEN_MAX_Y, 580.0)
 	s_row.add_child(sl)
 	s_row.add_child(_sel_char_sx_spin)
 	s_row.add_child(_sel_char_sy_spin)
 	_sel_char_box.add_child(s_row)
+
+	var pre_row := HBoxContainer.new()
+	pre_row.add_theme_constant_override("separation", 4)
+	_sel_char_start_preset_opt = OptionButton.new()
+	_sel_char_start_preset_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for pr in ObjectNpcDocument.OFFSCREEN_START_PRESETS:
+		_sel_char_start_preset_opt.add_item(str(pr["label"]))
+		_sel_char_start_preset_opt.set_item_metadata(_sel_char_start_preset_opt.item_count - 1, str(pr["id"]))
+	_sel_char_start_preset_opt.item_selected.connect(_on_sel_char_start_preset_selected)
+	var dl_lbl := Label.new()
+	dl_lbl.text = "Verzög.:"
+	_sel_char_delay_spin = SpinBox.new()
+	_sel_char_delay_spin.min_value = 0.0
+	_sel_char_delay_spin.max_value = 30.0
+	_sel_char_delay_spin.step = 0.2
+	_sel_char_delay_spin.suffix = "s"
+	_sel_char_delay_spin.value = 0.0
+	_sel_char_delay_spin.tooltip_text = "Optional: Figur wartet X Sekunden, bevor sie startet (z. B. NPC kommt erst kurz später herein)"
+	_sel_char_delay_spin.value_changed.connect(func(_v: float) -> void: _apply_selected_char_panel_changes())
+	pre_row.add_child(_sel_char_start_preset_opt)
+	pre_row.add_child(dl_lbl)
+	pre_row.add_child(_sel_char_delay_spin)
+	_sel_char_box.add_child(pre_row)
 
 	var f_row := HBoxContainer.new()
 	f_row.add_theme_constant_override("separation", 4)
@@ -1097,8 +1188,8 @@ func _build_v209_selected_char_panel() -> void:
 	t_row.add_theme_constant_override("separation", 4)
 	var tl := Label.new()
 	tl.text = "Ziel X/Y:"
-	_sel_char_tx_spin = _make_char_coord_spin(1024.0, 660.0)
-	_sel_char_ty_spin = _make_char_coord_spin(768.0, 580.0)
+	_sel_char_tx_spin = _make_char_coord_spin(ObjectNpcDocument.OFFSCREEN_MIN_X, ObjectNpcDocument.OFFSCREEN_MAX_X, 660.0)
+	_sel_char_ty_spin = _make_char_coord_spin(ObjectNpcDocument.OFFSCREEN_MIN_Y, ObjectNpcDocument.OFFSCREEN_MAX_Y, 580.0)
 	t_row.add_child(tl)
 	t_row.add_child(_sel_char_tx_spin)
 	t_row.add_child(_sel_char_ty_spin)
@@ -1156,13 +1247,18 @@ func _build_v209_selected_char_panel() -> void:
 	_sel_char_walk_box.add_child(sp_row)
 
 	_sel_char_box.add_child(_sel_char_walk_box)
+
+	# Kompakter Wegpunkt-/Startpunkt-Dialog-Baukasten direkt für die ausgewählte Figur (v2.1.0!)
+	_char_pdlg_ui = _build_point_dialog_editor_box("char")
+	_sel_char_box.add_child(_char_pdlg_ui["root"])
+
 	detail_vbox.add_child(_sel_char_box)
 	detail_vbox.move_child(_sel_char_box, remove_scene_char_btn.get_index() + 1)
 
 
-func _make_char_coord_spin(max_v: float, init_v: float) -> SpinBox:
+func _make_char_coord_spin(min_v: float, max_v: float, init_v: float) -> SpinBox:
 	var sp := SpinBox.new()
-	sp.min_value = 0.0
+	sp.min_value = min_v
 	sp.max_value = max_v
 	sp.step = 1.0
 	sp.value = init_v
@@ -1171,19 +1267,40 @@ func _make_char_coord_spin(max_v: float, init_v: float) -> SpinBox:
 	return sp
 
 
-func _sync_selected_char_panel(ms: Dictionary, motion_sub: Dictionary) -> void:
+func _on_sel_char_start_preset_selected(idx: int) -> void:
+	if _syncing or idx < 0 or _focus_kind != "char" or _selected_char_id.is_empty():
+		return
+	var preset_id := str(_sel_char_start_preset_opt.get_item_metadata(idx))
+	if preset_id == "inside":
+		return
+	var cur := _get_char_start_pos(_selected_char_id)
+	var np := ObjectNpcDocument.compute_offscreen_start_point(preset_id, cur)
+	_push_undo()
+	_syncing = true
+	_sel_char_sx_spin.value = np.x
+	_sel_char_sy_spin.value = np.y
+	_syncing = false
+	_apply_selected_char_panel_changes()
+	info_label.text = "Startpunkt außerhalb des Bildschirms gesetzt (%d, %d) – Figur läuft realistisch ins Bild!" % [int(np.x), int(np.y)]
+
+
+func _sync_selected_char_panel(_ms: Dictionary, motion_sub: Dictionary) -> void:
 	if _sel_char_box == null:
 		return
-	var sc := _find_scene_char_entry(ms, _selected_char_id) if _focus_kind == "char" else {}
+	var sc := _find_resolved_char_entry(_selected_char_id) if _focus_kind == "char" else {}
 	if sc.is_empty():
 		_sel_char_box.visible = false
 		return
 	_sel_char_box.visible = true
 	var sp: Array = sc.get("start_pos", [512.0, 580.0])
 	var sv := Vector2(float(sp[0]), float(sp[1])) if sp.size() >= 2 else Vector2(512.0, 580.0)
-	_sel_char_hdr_lbl.text = "★ Ausgewählte Figur: %s" % str(sc.get("name", "Figur"))
+	var sub_tag := " (Unterschritt %d.%d)" % [_selected_main_idx + 1, _selected_sub_idx + 1] if _is_later_substep() else ""
+	_sel_char_hdr_lbl.text = "★ Ausgewählte Figur: %s%s" % [str(sc.get("name", "Figur")), sub_tag]
 	_sel_char_sx_spin.value = sv.x
 	_sel_char_sy_spin.value = sv.y
+	if _sel_char_start_preset_opt != null:
+		var pres := "left" if sv.x < 0.0 else ("right" if sv.x > 1024.0 else ("top" if sv.y < 0.0 else ("bottom" if sv.y > 768.0 else "inside")))
+		_select_option_by_meta(_sel_char_start_preset_opt, pres)
 	_select_option_by_meta(_sel_char_facing_opt, str(sc.get("start_facing", "front")))
 
 	var md := StorySequenceDocument.get_actor_motion(motion_sub, _selected_char_id, sv) if not motion_sub.is_empty() else StorySequenceDocument.get_actor_motion({}, _selected_char_id, sv)
@@ -1196,19 +1313,35 @@ func _sync_selected_char_panel(ms: Dictionary, motion_sub: Dictionary) -> void:
 	_select_option_by_meta(_sel_char_profile_opt, str(md.get("path_profile", "straight")))
 	_sel_char_speed_spin.value = float(md.get("walk_speed", 180.0))
 	_select_option_by_meta(_sel_char_after_opt, str(md.get("after_reach", "stay")))
+	if _sel_char_delay_spin != null:
+		_sel_char_delay_spin.value = float(md.get("start_delay_sec", 0.0))
+
+	var wp_cnt := 0
+	if act == "walk_to":
+		var full_c := ObjectNpcDocument.build_full_path_points(sv, Vector2(_sel_char_tx_spin.value, _sel_char_ty_spin.value), str(md.get("path_profile", "straight")), md.get("waypoints", []))
+		wp_cnt = maxi(0, full_c.size() - 2)
+	_sync_point_dialog_ui("char", md.get("point_dialogs", {}), wp_cnt, act == "walk_to")
 
 
 func _apply_selected_char_panel_changes() -> void:
 	if _syncing or _focus_kind != "char" or _selected_char_id.is_empty():
 		return
 	var ms := _get_selected_main_step()
-	var sc := _find_scene_char_entry(ms, _selected_char_id)
-	if sc.is_empty():
+	var sub := _get_selected_substep()
+	if ms.is_empty():
 		return
 	var new_start := Vector2(roundf(_sel_char_sx_spin.value), roundf(_sel_char_sy_spin.value))
-	sc["start_pos"] = [new_start.x, new_start.y]
 	var fac := str(_sel_char_facing_opt.get_item_metadata(_sel_char_facing_opt.selected)) if _sel_char_facing_opt.selected >= 0 else "front"
-	sc["start_facing"] = fac
+
+	if _is_later_substep():
+		StorySequenceDocument.set_substep_char_start_override(sub, _selected_char_id, new_start)
+		StorySequenceDocument.set_substep_char_facing_override(sub, _selected_char_id, fac)
+	else:
+		var sc := _find_scene_char_entry(ms, _selected_char_id)
+		if sc.is_empty():
+			return
+		sc["start_pos"] = [new_start.x, new_start.y]
+		sc["start_facing"] = fac
 
 	var act := str(_sel_char_action_opt.get_item_metadata(_sel_char_action_opt.selected)) if _sel_char_action_opt.selected >= 0 else "none"
 	var msub := _get_motion_substep(act != "none")
@@ -1217,7 +1350,7 @@ func _apply_selected_char_panel_changes() -> void:
 		var new_t := Vector2(roundf(_sel_char_tx_spin.value), roundf(_sel_char_ty_spin.value))
 		# Wenn eben erst von „Keine Aktion“ auf „Gehen bis Zielpunkt“ umgestellt wurde und Ziel == Start, automatisch gut sichtbares Ziel vorschlagen!
 		if act == "walk_to" and str(prev_m.get("action", "none")) != "walk_to" and new_t.distance_to(new_start) < 20.0:
-			new_t = Vector2(clampf(new_start.x + (160.0 if new_start.x < 780.0 else -160.0), 40.0, 984.0), new_start.y)
+			new_t = Vector2(clampf(new_start.x + (160.0 if new_start.x < 780.0 else -160.0), 40.0, 984.0), clampf(new_start.y, 40.0, 720.0))
 		var prof := str(_sel_char_profile_opt.get_item_metadata(_sel_char_profile_opt.selected)) if _sel_char_profile_opt.selected >= 0 else str(prev_m.get("path_profile", "straight"))
 		var wps: Array = prev_m.get("waypoints", [])
 		if prof != "straight" and prof != "custom":
@@ -1225,6 +1358,7 @@ func _apply_selected_char_panel_changes() -> void:
 		elif prof == "straight":
 			wps = []
 		var ar := str(_sel_char_after_opt.get_item_metadata(_sel_char_after_opt.selected)) if _sel_char_after_opt.selected >= 0 else "stay"
+		var dly := float(_sel_char_delay_spin.value) if _sel_char_delay_spin != null else float(prev_m.get("start_delay_sec", 0.0))
 		StorySequenceDocument.set_actor_motion(msub, _selected_char_id, {
 			"action": act,
 			"facing": fac,
@@ -1233,6 +1367,8 @@ func _apply_selected_char_panel_changes() -> void:
 			"after_reach": ar,
 			"path_profile": prof,
 			"waypoints": wps,
+			"point_dialogs": prev_m.get("point_dialogs", {}),
+			"start_delay_sec": dly,
 		})
 	StorySequenceDocument.sync_legacy_steps_mirror(_get_active_sequence())
 	ProjectManager.mark_dirty()
@@ -1320,7 +1456,7 @@ func _on_request_save_char_custom_path_profile() -> void:
 		info_label.text = "Bitte zuerst mindestens einen Wegpunkt auf der Linie dieser Figur setzen."
 		return
 	_save_profile_target_kind = "char"
-	var sc := _find_scene_char_entry(_get_selected_main_step(), _selected_char_id)
+	var sc := _find_resolved_char_entry(_selected_char_id)
 	_save_profile_name_edit.text = str(sc.get("name", "Figur")) + "-Weg"
 	_save_profile_dlg.popup_centered(Vector2i(420, 150))
 
@@ -1337,14 +1473,17 @@ func _on_add_scene_character() -> void:
 	var cname := scene_char_picker.get_item_text(scene_char_picker.selected)
 	var fac := str(scene_char_facing_option.get_item_metadata(scene_char_facing_option.selected)) if scene_char_facing_option.selected >= 0 else "front"
 	# Leicht versetzte Standard-Startposition, falls bereits Figuren in der Szene stehen
-	var existing_cnt := (ms.get("scene_characters", []) as Array).size()
+	var existing_cnt := _get_resolved_characters_here().size()
 	var init_x := clampf(420.0 + float(existing_cnt) * 110.0, 120.0, 880.0)
-	StorySequenceDocument.set_scene_character(ms, cid, cname, Vector2(init_x, 580.0), fac)
+	if _is_later_substep():
+		StorySequenceDocument.add_substep_character(_get_selected_substep(), cid, cname, Vector2(init_x, 580.0), fac)
+	else:
+		StorySequenceDocument.set_scene_character(ms, cid, cname, Vector2(init_x, 580.0), fac)
 	# Direkt eigene Strich-Linie / Zielpunkt-Fähigkeit bereitstellen und Fokus SOFORT auf diese Figur setzen!
 	_focus_character(cid)
 	ProjectManager.mark_dirty()
 	_refresh_detail_and_preview()
-	info_label.text = "Figur „%s“ in die Szene gesetzt & fokussiert – ziehe sie mit der Maus oder wähle „Gehen bis Zielpunkt“ für ihre eigene Strich-Linie." % cname
+	info_label.text = "Figur „%s“ eingesetzt & fokussiert – ziehe sie mit der Maus oder wähle „Gehen bis Zielpunkt“ für ihre eigene Strich-Linie." % cname
 
 
 func _on_request_remove_scene_character() -> void:
@@ -1359,13 +1498,14 @@ func _on_request_remove_scene_character() -> void:
 		cname = scene_char_list.get_item_text(sel[0]).split(" (")[0]
 	elif _focus_kind == "char" and not _selected_char_id.is_empty():
 		cid = _selected_char_id
-		var sc := _find_scene_char_entry(ms, cid)
+		var sc := _find_resolved_char_entry(cid)
 		cname = str(sc.get("name", "Figur"))
 	if cid.is_empty():
 		return
 	_pending_remove_char_id = cid
 	if _confirm_remove_char_dlg != null:
-		_confirm_remove_char_dlg.dialog_text = "Sind Sie sicher, dass Sie „%s“ aus dieser Szene entfernen möchten?" % cname
+		var scope_txt := "aus Unterschritt %d.%d (frühere Unterschritte bleiben unverändert)" % [_selected_main_idx + 1, _selected_sub_idx + 1] if _is_later_substep() else "aus dieser Szene"
+		_confirm_remove_char_dlg.dialog_text = "Sind Sie sicher, dass Sie „%s“ %s entfernen möchten?" % [cname, scope_txt]
 		_confirm_remove_char_dlg.popup_centered()
 	else:
 		_confirm_remove_scene_character()
@@ -1377,13 +1517,16 @@ func _confirm_remove_scene_character() -> void:
 		return
 	_push_undo()
 	var removed_id := _pending_remove_char_id
-	StorySequenceDocument.remove_scene_character(ms, removed_id)
+	if _is_later_substep():
+		StorySequenceDocument.remove_substep_character(_get_selected_substep(), removed_id)
+	else:
+		StorySequenceDocument.remove_scene_character(ms, removed_id)
 	_pending_remove_char_id = ""
 	if _selected_char_id == removed_id:
 		_clear_stage_focus()
 	ProjectManager.mark_dirty()
 	_refresh_detail_and_preview()
-	info_label.text = "Figur wurde aus dieser Szene entfernt."
+	info_label.text = "Figur wurde aus diesem Abschnitt entfernt (frühere Unterschritte unverändert)." if _is_later_substep() else "Figur wurde aus dieser Szene entfernt."
 
 
 func _on_preview_text_pos_dragged(new_pos: Vector2) -> void:
@@ -1405,10 +1548,13 @@ func _on_preview_scene_char_dragged(char_id: String, new_pos: Vector2) -> void:
 	if ms.is_empty():
 		return
 	var rounded := Vector2(roundf(new_pos.x), roundf(new_pos.y))
-	for sc in ms.get("scene_characters", []):
-		if typeof(sc) == TYPE_DICTIONARY and str(sc.get("character_id", "")) == char_id:
-			sc["start_pos"] = [rounded.x, rounded.y]
-			break
+	if _is_later_substep():
+		StorySequenceDocument.set_substep_char_start_override(_get_selected_substep(), char_id, rounded)
+	else:
+		for sc in ms.get("scene_characters", []):
+			if typeof(sc) == TYPE_DICTIONARY and str(sc.get("character_id", "")) == char_id:
+				sc["start_pos"] = [rounded.x, rounded.y]
+				break
 	# Wenn diese Figur ein Kurven-Profil (nicht „custom“) aktiv hat, Kurve direkt ab dem neuen Startpunkt neu berechnen!
 	var msub := _get_motion_substep(false)
 	if not msub.is_empty():
@@ -1434,7 +1580,10 @@ func _on_preview_place_char_clicked(stage_pos: Vector2) -> void:
 	var cid := str(scene_char_picker.get_item_metadata(scene_char_picker.selected))
 	var cname := scene_char_picker.get_item_text(scene_char_picker.selected)
 	var fac := str(scene_char_facing_option.get_item_metadata(scene_char_facing_option.selected)) if scene_char_facing_option.selected >= 0 else "front"
-	StorySequenceDocument.set_scene_character(ms, cid, cname, stage_pos, fac)
+	if _is_later_substep():
+		StorySequenceDocument.add_substep_character(_get_selected_substep(), cid, cname, stage_pos, fac)
+	else:
+		StorySequenceDocument.set_scene_character(ms, cid, cname, stage_pos, fac)
 	_focus_character(cid)
 	StorySequenceDocument.sync_legacy_steps_mirror(_get_active_sequence())
 	ProjectManager.mark_dirty()
@@ -1453,8 +1602,8 @@ func _on_preview_walk_target_clicked(stage_pos: Vector2) -> void:
 	if cid.is_empty() and actor_char_option.selected >= 0:
 		cid = str(actor_char_option.get_item_metadata(actor_char_option.selected))
 	if cid.is_empty():
-		var schars: Array = ms.get("scene_characters", [])
-		if not schars.is_empty() and typeof(schars[0]) == TYPE_DICTIONARY:
+		var schars := _get_resolved_characters_here()
+		if not schars.is_empty():
 			cid = str(schars[0].get("character_id", ""))
 	if cid.is_empty():
 		info_label.text = "Bitte zuerst eine Spielfigur oder einen NPC in diese Szene setzen."
@@ -1569,8 +1718,9 @@ func _on_audio_selected(file_path: String) -> void:
 	var pdir := ProjectManager.get_project_dir()
 	var rel := file_path
 	if not pdir.is_empty():
+		var is_voice_slot := _audio_browse_target in ["voice", "char_point_voice", "onpc_point_voice"]
 		var target_sub := "audio/music" if _audio_browse_target == "music" else (
-			"audio/voice" if _audio_browse_target == "voice" else (
+			"audio/voice" if is_voice_slot else (
 				"assets/audio/wetter" if _audio_browse_target == "ambient" else "assets/audio/tiere"
 			)
 		)
@@ -1581,6 +1731,18 @@ func _on_audio_selected(file_path: String) -> void:
 		rel = target_sub.path_join(fn)
 
 	match _audio_browse_target:
+		"char_point_voice":
+			if _char_pdlg_ui.has("voice_edit"):
+				(_char_pdlg_ui["voice_edit"] as LineEdit).text = rel
+				_apply_point_dialog_line_edit("char")
+			info_label.text = "Sprachdatei für Figuren-Wegpunkt übernommen: %s" % rel.get_file()
+			return
+		"onpc_point_voice":
+			if _onpc_pdlg_ui.has("voice_edit"):
+				(_onpc_pdlg_ui["voice_edit"] as LineEdit).text = rel
+				_apply_point_dialog_line_edit("onpc")
+			info_label.text = "Sprachdatei für ObjektNPC-Punkt übernommen: %s" % rel.get_file()
+			return
 		"voice":
 			voice_edit.text = rel
 		"music":
@@ -1803,18 +1965,40 @@ func _build_story_object_npc_section() -> void:
 	var s_row := HBoxContainer.new()
 	var sl := Label.new()
 	sl.text = "Start X/Y:"
-	_onpc_sx_spin = _make_coord_spin(1024.0, 360.0)
-	_onpc_sy_spin = _make_coord_spin(768.0, 220.0)
+	_onpc_sx_spin = _make_coord_spin(ObjectNpcDocument.OFFSCREEN_MIN_X, ObjectNpcDocument.OFFSCREEN_MAX_X, 360.0)
+	_onpc_sy_spin = _make_coord_spin(ObjectNpcDocument.OFFSCREEN_MIN_Y, ObjectNpcDocument.OFFSCREEN_MAX_Y, 220.0)
 	s_row.add_child(sl)
 	s_row.add_child(_onpc_sx_spin)
 	s_row.add_child(_onpc_sy_spin)
 	detail_vbox.add_child(s_row)
 
+	var op_row := HBoxContainer.new()
+	op_row.add_theme_constant_override("separation", 4)
+	_onpc_start_preset_opt = OptionButton.new()
+	_onpc_start_preset_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for pr in ObjectNpcDocument.OFFSCREEN_START_PRESETS:
+		_onpc_start_preset_opt.add_item(str(pr["label"]))
+		_onpc_start_preset_opt.set_item_metadata(_onpc_start_preset_opt.item_count - 1, str(pr["id"]))
+	_onpc_start_preset_opt.item_selected.connect(_on_story_onpc_start_preset_selected)
+	var od_lbl := Label.new()
+	od_lbl.text = "Verzög.:"
+	_onpc_delay_spin = SpinBox.new()
+	_onpc_delay_spin.min_value = 0.0
+	_onpc_delay_spin.max_value = 30.0
+	_onpc_delay_spin.step = 0.2
+	_onpc_delay_spin.suffix = "s"
+	_onpc_delay_spin.value = 0.0
+	_onpc_delay_spin.value_changed.connect(func(_v: float) -> void: _apply_story_object_npc_changes())
+	op_row.add_child(_onpc_start_preset_opt)
+	op_row.add_child(od_lbl)
+	op_row.add_child(_onpc_delay_spin)
+	detail_vbox.add_child(op_row)
+
 	var t_row := HBoxContainer.new()
 	var tl := Label.new()
 	tl.text = "Ziel X/Y:"
-	_onpc_tx_spin = _make_coord_spin(1024.0, 680.0)
-	_onpc_ty_spin = _make_coord_spin(768.0, 120.0)
+	_onpc_tx_spin = _make_coord_spin(ObjectNpcDocument.OFFSCREEN_MIN_X, ObjectNpcDocument.OFFSCREEN_MAX_X, 680.0)
+	_onpc_ty_spin = _make_coord_spin(ObjectNpcDocument.OFFSCREEN_MIN_Y, ObjectNpcDocument.OFFSCREEN_MAX_Y, 120.0)
 	t_row.add_child(tl)
 	t_row.add_child(_onpc_tx_spin)
 	t_row.add_child(_onpc_ty_spin)
@@ -1871,6 +2055,29 @@ func _build_story_object_npc_section() -> void:
 	sp_row.add_child(_onpc_after_opt)
 	detail_vbox.add_child(sp_row)
 
+	var extra_row := HBoxContainer.new()
+	extra_row.add_theme_constant_override("separation", 6)
+	_onpc_persist_check = CheckBox.new()
+	_onpc_persist_check.text = "In weiteren Unterschritten weiterlaufen"
+	_onpc_persist_check.tooltip_text = "z. B. Schneeflocken ab 2.3 fallen auch in 2.4 nahtlos weiter!"
+	_onpc_persist_check.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_onpc_persist_check.toggled.connect(func(_v: bool) -> void: _apply_story_object_npc_changes())
+	var col_lbl := Label.new()
+	col_lbl.text = "Farbe:"
+	_onpc_text_color_btn = ColorPickerButton.new()
+	_onpc_text_color_btn.color = Color.html("#67E8F9")
+	_onpc_text_color_btn.custom_minimum_size = Vector2(34, 24)
+	_onpc_text_color_btn.tooltip_text = "Dialog-Textfarbe für diesen ObjektNPC (z. B. fliegender Zauberstab / Sandwirbelwind)"
+	_onpc_text_color_btn.color_changed.connect(func(_c: Color) -> void: _apply_story_object_npc_changes())
+	extra_row.add_child(_onpc_persist_check)
+	extra_row.add_child(col_lbl)
+	extra_row.add_child(_onpc_text_color_btn)
+	detail_vbox.add_child(extra_row)
+
+	# Kompakter Wegpunkt-/Flug-Dialog-Baukasten auch für ObjektNPCs (v2.1.0!)
+	_onpc_pdlg_ui = _build_point_dialog_editor_box("onpc")
+	detail_vbox.add_child(_onpc_pdlg_ui["root"])
+
 	_onpc_img_dialog = FileDialog.new()
 	_onpc_img_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES
 	_onpc_img_dialog.access = FileDialog.ACCESS_FILESYSTEM
@@ -1910,15 +2117,37 @@ func _refresh_object_npc_library_dropdown() -> void:
 		_select_option_by_meta(_onpc_lib_opt, prev)
 
 
-func _make_coord_spin(max_v: float, init_v: float) -> SpinBox:
+func _make_coord_spin(min_v: float, max_v: float, init_v: float) -> SpinBox:
 	var sp := SpinBox.new()
-	sp.min_value = 0.0
+	sp.min_value = min_v
 	sp.max_value = max_v
 	sp.step = 1.0
 	sp.value = init_v
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.value_changed.connect(func(_v: float) -> void: _apply_story_object_npc_changes())
 	return sp
+
+
+func _on_story_onpc_start_preset_selected(idx: int) -> void:
+	if _syncing or idx < 0:
+		return
+	var ref := _get_selected_story_onpc_ref()
+	if ref.is_empty():
+		return
+	var preset_id := str(_onpc_start_preset_opt.get_item_metadata(idx))
+	if preset_id == "inside":
+		return
+	var o: Dictionary = ref["entry"]
+	var sp: Array = o.get("start_pos", [360.0, 220.0])
+	var cur := Vector2(float(sp[0]), float(sp[1])) if sp.size() >= 2 else Vector2(360.0, 220.0)
+	var np := ObjectNpcDocument.compute_offscreen_start_point(preset_id, cur)
+	_push_undo()
+	_syncing = true
+	_onpc_sx_spin.value = np.x
+	_onpc_sy_spin.value = np.y
+	_syncing = false
+	_apply_story_object_npc_changes()
+	info_label.text = "ObjektNPC-Startpunkt außerhalb des Bildschirms gesetzt (%d, %d)." % [int(np.x), int(np.y)]
 
 
 func _get_story_object_npc_owner() -> Dictionary:
@@ -1936,21 +2165,40 @@ func _get_story_object_npc_owner() -> Dictionary:
 
 
 func _collect_visible_story_onpc_refs() -> Array[Dictionary]:
-	## Sammelt alle sichtbaren ObjektNPCs des gewählten Haupt- und Unterschritts,
-	## damit man Krähen/ObjektNPCs aus Szene 1 auch bei markiertem Unterschritt 1.1 direkt per Maus ziehen & bearbeiten kann!
+	## Sammelt alle sichtbaren ObjektNPCs des gewählten Haupt- und Unterschritts
+	## (inkl. persist_across_substeps ObjektNPCs aus früheren Unterschritten derselben Szene, z. B. Schneeflocken!).
 	var out: Array[Dictionary] = []
+	var seen_ids: Dictionary = {}
 	var ms := _get_selected_main_step()
 	if not ms.is_empty():
 		var arr1: Array = ms.get("object_npcs", [])
 		for i in range(arr1.size()):
 			if typeof(arr1[i]) == TYPE_DICTIONARY:
+				var oid1 := str((arr1[i] as Dictionary).get("id", ""))
+				seen_ids[oid1] = true
 				out.append({"owner": ms, "index": i, "entry": arr1[i], "tag": "Szene"})
+		if _selected_sub_idx > 0:
+			var subs: Array = ms.get("substeps", [])
+			for prev_si in range(mini(_selected_sub_idx, subs.size())):
+				if typeof(subs[prev_si]) != TYPE_DICTIONARY:
+					continue
+				var prev_sub: Dictionary = subs[prev_si]
+				var parr: Array = prev_sub.get("object_npcs", [])
+				for pi in range(parr.size()):
+					if typeof(parr[pi]) == TYPE_DICTIONARY and bool((parr[pi] as Dictionary).get("persist_across_substeps", false)):
+						var poid := str((parr[pi] as Dictionary).get("id", ""))
+						if not seen_ids.has(poid):
+							seen_ids[poid] = true
+							out.append({"owner": prev_sub, "index": pi, "entry": parr[pi], "tag": "↻ Weiter"})
 	var sub := _get_selected_substep()
 	if not sub.is_empty():
 		var arr2: Array = sub.get("object_npcs", [])
 		for i in range(arr2.size()):
 			if typeof(arr2[i]) == TYPE_DICTIONARY:
-				out.append({"owner": sub, "index": i, "entry": arr2[i], "tag": "Schritt"})
+				var oid2 := str((arr2[i] as Dictionary).get("id", ""))
+				if not seen_ids.has(oid2):
+					seen_ids[oid2] = true
+					out.append({"owner": sub, "index": i, "entry": arr2[i], "tag": "Schritt"})
 	return out
 
 
@@ -1983,7 +2231,9 @@ func _refresh_story_object_npc_ui() -> void:
 		var o: Dictionary = _onpc_row_refs[i]["entry"]
 		ObjectNpcDocument.ensure_defaults(o)
 		var oid := str(o.get("id", ""))
-		_onpc_list.add_item("🐦 %s (%d Bilder)" % [str(o.get("name", "ObjektNPC")), (o.get("frames", []) as Array).size()])
+		var d_tag := " 💬" if not (o.get("point_dialogs", {}) as Dictionary).is_empty() else ""
+		var p_tag := " ↻" if bool(o.get("persist_across_substeps", false)) else ""
+		_onpc_list.add_item("🐦 %s (%d Bilder%s%s)" % [str(o.get("name", "ObjektNPC")), (o.get("frames", []) as Array).size(), d_tag, p_tag])
 		_onpc_list.set_item_metadata(i, oid)
 		if _focus_kind == "onpc" and oid == _selected_onpc_id:
 			match_idx = i
@@ -2005,10 +2255,12 @@ func _refresh_story_object_npc_ui() -> void:
 func _sync_selected_story_object_npc() -> void:
 	var ref := _get_selected_story_onpc_ref()
 	var has_sel := not ref.is_empty()
-	for ctrl in [_onpc_name_edit, _onpc_interval_spin, _onpc_behavior_opt, _onpc_path_profile_opt, _onpc_sx_spin, _onpc_sy_spin, _onpc_tx_spin, _onpc_ty_spin, _onpc_speed_spin, _onpc_after_opt]:
+	for ctrl in [_onpc_name_edit, _onpc_interval_spin, _onpc_behavior_opt, _onpc_path_profile_opt, _onpc_sx_spin, _onpc_sy_spin, _onpc_tx_spin, _onpc_ty_spin, _onpc_speed_spin, _onpc_after_opt, _onpc_start_preset_opt, _onpc_delay_spin, _onpc_persist_check, _onpc_text_color_btn]:
 		if ctrl != null:
 			ctrl.visible = has_sel
 	_onpc_frames_lbl.visible = has_sel
+	if _onpc_pdlg_ui.has("root"):
+		(_onpc_pdlg_ui["root"] as Control).visible = has_sel
 	if not has_sel:
 		return
 	var o: Dictionary = ref["entry"]
@@ -2018,17 +2270,34 @@ func _sync_selected_story_object_npc() -> void:
 	_onpc_name_edit.text = str(o.get("name", "ObjektNPC"))
 	_onpc_frames_lbl.text = "%d Bilder geladen" % (o.get("frames", []) as Array).size()
 	_onpc_interval_spin.value = float(o.get("frame_interval_sec", 0.25))
-	_select_option_by_meta(_onpc_behavior_opt, str(o.get("behavior", "animate_in_place")))
+	var beh := str(o.get("behavior", "animate_in_place"))
+	_select_option_by_meta(_onpc_behavior_opt, beh)
 	if _onpc_path_profile_opt != null:
 		_select_option_by_meta(_onpc_path_profile_opt, str(o.get("path_profile", "straight")))
 	var sp: Array = o.get("start_pos", [360.0, 220.0])
 	var tp: Array = o.get("target_pos", [620.0, 140.0])
-	_onpc_sx_spin.value = float(sp[0]) if sp.size() >= 2 else 360.0
-	_onpc_sy_spin.value = float(sp[1]) if sp.size() >= 2 else 220.0
-	_onpc_tx_spin.value = float(tp[0]) if tp.size() >= 2 else 620.0
-	_onpc_ty_spin.value = float(tp[1]) if tp.size() >= 2 else 140.0
+	var sv := Vector2(float(sp[0]), float(sp[1])) if sp.size() >= 2 else Vector2(360.0, 220.0)
+	var tv := Vector2(float(tp[0]), float(tp[1])) if tp.size() >= 2 else Vector2(620.0, 140.0)
+	_onpc_sx_spin.value = sv.x
+	_onpc_sy_spin.value = sv.y
+	_onpc_tx_spin.value = tv.x
+	_onpc_ty_spin.value = tv.y
+	if _onpc_start_preset_opt != null:
+		var pres := "left" if sv.x < 0.0 else ("right" if sv.x > 1024.0 else ("top" if sv.y < 0.0 else ("bottom" if sv.y > 768.0 else "inside")))
+		_select_option_by_meta(_onpc_start_preset_opt, pres)
+	if _onpc_delay_spin != null:
+		_onpc_delay_spin.value = float(o.get("start_delay_sec", 0.0))
+	if _onpc_persist_check != null:
+		_onpc_persist_check.button_pressed = bool(o.get("persist_across_substeps", false))
+	if _onpc_text_color_btn != null:
+		_onpc_text_color_btn.color = Color.html(str(o.get("text_color", "#67E8F9")))
 	_onpc_speed_spin.value = float(o.get("move_speed", 180.0))
 	_select_option_by_meta(_onpc_after_opt, str(o.get("after_reach", "hide_at_target")))
+	var wp_cnt := 0
+	if beh == "move_to_target":
+		var full_o := ObjectNpcDocument.build_full_path_points(sv, tv, str(o.get("path_profile", "straight")), o.get("waypoints", []))
+		wp_cnt = maxi(0, full_o.size() - 2)
+	_sync_point_dialog_ui("onpc", o.get("point_dialogs", {}), wp_cnt, beh == "move_to_target")
 	_syncing = prev_sync
 
 
@@ -2123,6 +2392,12 @@ func _apply_story_object_npc_changes() -> void:
 	o["move_speed"] = float(_onpc_speed_spin.value)
 	if _onpc_after_opt.selected >= 0:
 		o["after_reach"] = str(_onpc_after_opt.get_item_metadata(_onpc_after_opt.selected))
+	if _onpc_delay_spin != null:
+		o["start_delay_sec"] = float(_onpc_delay_spin.value)
+	if _onpc_persist_check != null:
+		o["persist_across_substeps"] = _onpc_persist_check.button_pressed
+	if _onpc_text_color_btn != null:
+		o["text_color"] = "#" + _onpc_text_color_btn.color.to_html(false).to_upper()
 	ProjectManager.mark_dirty()
 	_refresh_detail_and_preview()
 
@@ -2336,3 +2611,377 @@ func _on_story_object_npc_files_selected(paths: PackedStringArray) -> void:
 		stage_preview.invalidate_textures()
 		_refresh_detail_and_preview()
 		info_label.text = "%d Bild(er) zum ObjektNPC hinzugefügt." % added
+
+
+# ==============================================================================
+# v2.1.0: Einheitlicher Wegpunkt- & Startpunkt-Dialog-Baukasten
+# (für Figuren, NPCs UND fliegende/schwebende ObjektNPCs in Prolog, Epilog & Zwischensequenzen!)
+# ==============================================================================
+func _build_point_dialog_editor_box(target_kind: String) -> Dictionary:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+
+	var sep := HSeparator.new()
+	box.add_child(sep)
+
+	var hdr := Label.new()
+	hdr.text = "💬 Dialoge an Start / Wegpunkten:" if target_kind == "char" else "💬 Dialoge an Start / Flugpunkten:"
+	hdr.add_theme_color_override("font_color", Color("#7DD3FC"))
+	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(hdr)
+
+	var pt_row := HBoxContainer.new()
+	pt_row.add_theme_constant_override("separation", 4)
+	var pt_lbl := Label.new()
+	pt_lbl.text = "Punkt:"
+	var pt_opt := OptionButton.new()
+	pt_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pt_opt.tooltip_text = "Wähle Start, einen Wegpunkt (P1, P2, …) oder Ziel – oder klicke den Punkt direkt in der Vorschau!"
+	pt_opt.item_selected.connect(func(idx: int) -> void:
+		if _syncing or idx < 0:
+			return
+		var pk := str(pt_opt.get_item_metadata(idx))
+		if target_kind == "char":
+			_char_dlg_point_key = pk
+			_char_dlg_line_idx = -1
+		else:
+			_onpc_dlg_point_key = pk
+			_onpc_dlg_line_idx = -1
+		_refresh_detail_and_preview()
+	)
+	pt_row.add_child(pt_lbl)
+	pt_row.add_child(pt_opt)
+	box.add_child(pt_row)
+
+	var line_list := ItemList.new()
+	line_list.custom_minimum_size = Vector2(0, 62)
+	line_list.item_selected.connect(func(idx: int) -> void:
+		if _syncing:
+			return
+		if target_kind == "char":
+			_char_dlg_line_idx = idx
+		else:
+			_onpc_dlg_line_idx = idx
+		_sync_point_dialog_line_fields(target_kind)
+	)
+	box.add_child(line_list)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 4)
+	var add_b := Button.new()
+	add_b.text = "+ Zeile"
+	add_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_b.pressed.connect(func() -> void: _on_pdlg_add_line(target_kind))
+	var up_b := Button.new()
+	up_b.text = "▲"
+	up_b.pressed.connect(func() -> void: _on_pdlg_move_line(target_kind, -1))
+	var dn_b := Button.new()
+	dn_b.text = "▼"
+	dn_b.pressed.connect(func() -> void: _on_pdlg_move_line(target_kind, 1))
+	var del_b := Button.new()
+	del_b.text = "✕"
+	del_b.pressed.connect(func() -> void: _on_pdlg_remove_line(target_kind))
+	btn_row.add_child(add_b)
+	btn_row.add_child(up_b)
+	btn_row.add_child(dn_b)
+	btn_row.add_child(del_b)
+	box.add_child(btn_row)
+
+	var edit_box := VBoxContainer.new()
+	edit_box.add_theme_constant_override("separation", 3)
+	edit_box.visible = false
+
+	var facing_opt: OptionButton = null
+	if target_kind == "char":
+		var fac_row := HBoxContainer.new()
+		fac_row.add_theme_constant_override("separation", 4)
+		var flbl := Label.new()
+		flbl.text = "Blick:"
+		facing_opt = OptionButton.new()
+		facing_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for f in [["front", "Vorne"], ["back", "Hinten"], ["left", "Links"], ["right", "Rechts"]]:
+			facing_opt.add_item(str(f[1]))
+			facing_opt.set_item_metadata(facing_opt.item_count - 1, str(f[0]))
+		facing_opt.item_selected.connect(func(_i: int) -> void: _apply_point_dialog_line_edit(target_kind))
+		fac_row.add_child(flbl)
+		fac_row.add_child(facing_opt)
+		edit_box.add_child(fac_row)
+
+	var time_row := HBoxContainer.new()
+	time_row.add_theme_constant_override("separation", 4)
+	var tlbl := Label.new()
+	tlbl.text = "Zeit:"
+	var dur_spin := SpinBox.new()
+	dur_spin.min_value = 0.5
+	dur_spin.max_value = 30.0
+	dur_spin.step = 0.5
+	dur_spin.suffix = "s"
+	dur_spin.value = 3.0
+	dur_spin.value_changed.connect(func(_v: float) -> void: _apply_point_dialog_line_edit(target_kind))
+	var pause_chk := CheckBox.new()
+	pause_chk.text = "Anhalten" if target_kind == "char" else "Am Punkt schweben"
+	pause_chk.tooltip_text = "Angehakt = bleibt beim Sprechen an diesem Punkt stehen/schweben; Aus = spricht während des Laufens/Fliegens weiter!"
+	pause_chk.button_pressed = true
+	pause_chk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pause_chk.toggled.connect(func(_v: bool) -> void: _apply_point_dialog_line_edit(target_kind))
+	time_row.add_child(tlbl)
+	time_row.add_child(dur_spin)
+	time_row.add_child(pause_chk)
+	edit_box.add_child(time_row)
+
+	var text_edit := LineEdit.new()
+	text_edit.placeholder_text = "Dialogtext für diese Zeile …"
+	text_edit.text_changed.connect(func(_t: String) -> void: _apply_point_dialog_line_edit(target_kind))
+	edit_box.add_child(text_edit)
+
+	var voice_row := HBoxContainer.new()
+	voice_row.add_theme_constant_override("separation", 4)
+	var vlbl := Label.new()
+	vlbl.text = "Sprache:"
+	var voice_ed := LineEdit.new()
+	voice_ed.placeholder_text = "Optional (MP3/OGG/WAV)"
+	voice_ed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	voice_ed.text_changed.connect(func(_t: String) -> void: _apply_point_dialog_line_edit(target_kind))
+	var vb_btn := Button.new()
+	vb_btn.text = "…"
+	vb_btn.pressed.connect(func() -> void: _open_audio_picker("char_point_voice" if target_kind == "char" else "onpc_point_voice"))
+	voice_row.add_child(vlbl)
+	voice_row.add_child(voice_ed)
+	voice_row.add_child(vb_btn)
+	edit_box.add_child(voice_row)
+
+	box.add_child(edit_box)
+	return {
+		"root": box,
+		"point_opt": pt_opt,
+		"line_list": line_list,
+		"edit_box": edit_box,
+		"facing_opt": facing_opt,
+		"dur_spin": dur_spin,
+		"pause_chk": pause_chk,
+		"text_edit": text_edit,
+		"voice_edit": voice_ed,
+	}
+
+
+func _get_pdlg_state_ui(target_kind: String) -> Dictionary:
+	return _char_pdlg_ui if target_kind == "char" else _onpc_pdlg_ui
+
+
+func _get_pdlg_point_key(target_kind: String) -> String:
+	return _char_dlg_point_key if target_kind == "char" else _onpc_dlg_point_key
+
+
+func _get_pdlg_line_idx(target_kind: String) -> int:
+	return _char_dlg_line_idx if target_kind == "char" else _onpc_dlg_line_idx
+
+
+func _set_pdlg_line_idx(target_kind: String, idx: int) -> void:
+	if target_kind == "char":
+		_char_dlg_line_idx = idx
+	else:
+		_onpc_dlg_line_idx = idx
+
+
+func _read_point_dialogs_map(target_kind: String) -> Dictionary:
+	if target_kind == "char":
+		if _focus_kind != "char" or _selected_char_id.is_empty():
+			return {}
+		var msub := _get_motion_substep(false)
+		if msub.is_empty():
+			return {}
+		var md := StorySequenceDocument.get_actor_motion(msub, _selected_char_id, _get_char_start_pos(_selected_char_id))
+		return ObjectNpcDocument.normalize_point_dialogs(md.get("point_dialogs", {}))
+	var ref := _get_selected_story_onpc_ref()
+	if ref.is_empty():
+		return {}
+	return ObjectNpcDocument.normalize_point_dialogs((ref["entry"] as Dictionary).get("point_dialogs", {}))
+
+
+func _write_point_dialogs_map(target_kind: String, pmap: Dictionary) -> void:
+	var clean := ObjectNpcDocument.normalize_point_dialogs(pmap)
+	if target_kind == "char":
+		if _focus_kind != "char" or _selected_char_id.is_empty():
+			return
+		var msub := _get_motion_substep(true)
+		if msub.is_empty():
+			return
+		var md := StorySequenceDocument.get_actor_motion(msub, _selected_char_id, _get_char_start_pos(_selected_char_id))
+		md["point_dialogs"] = clean
+		StorySequenceDocument.set_actor_motion(msub, _selected_char_id, md)
+	else:
+		var ref := _get_selected_story_onpc_ref()
+		if ref.is_empty():
+			return
+		(ref["entry"] as Dictionary)["point_dialogs"] = clean
+	StorySequenceDocument.sync_legacy_steps_mirror(_get_active_sequence())
+	ProjectManager.mark_dirty()
+
+
+func _sync_point_dialog_ui(target_kind: String, raw_pmap: Variant, waypoint_count: int, include_target: bool) -> void:
+	var ui := _get_pdlg_state_ui(target_kind)
+	if ui.is_empty():
+		return
+	var pmap := ObjectNpcDocument.normalize_point_dialogs(raw_pmap)
+	var keys: Array[String] = ["start"]
+	if include_target:
+		keys = ObjectNpcDocument.get_point_keys_for_waypoint_count(waypoint_count)
+	var cur_key := _get_pdlg_point_key(target_kind)
+	if not (cur_key in keys):
+		cur_key = "start"
+		if target_kind == "char":
+			_char_dlg_point_key = cur_key
+		else:
+			_onpc_dlg_point_key = cur_key
+
+	var prev_sync := _syncing
+	_syncing = true
+	var pt_opt: OptionButton = ui["point_opt"]
+	pt_opt.clear()
+	for k in keys:
+		var cnt := (pmap.get(k, []) as Array).size() if pmap.has(k) else 0
+		var lbl := ObjectNpcDocument.get_point_label(k)
+		if cnt > 0:
+			lbl += " (💬%d)" % cnt
+		pt_opt.add_item(lbl)
+		pt_opt.set_item_metadata(pt_opt.item_count - 1, k)
+	_select_option_by_meta(pt_opt, cur_key)
+
+	var line_list: ItemList = ui["line_list"]
+	line_list.clear()
+	var lines: Array = pmap.get(cur_key, []) if pmap.has(cur_key) else []
+	for i in range(lines.size()):
+		var ln: Dictionary = lines[i]
+		var txt := str(ln.get("text", "")).strip_edges()
+		if txt.length() > 24:
+			txt = txt.substr(0, 24) + "…"
+		var fac_lbl := ""
+		if target_kind == "char":
+			fac_lbl = str({"front": "Vorne", "back": "Hinten", "left": "Links", "right": "Rechts"}.get(str(ln.get("facing", "front")), "Vorne")) + " · "
+		var pause_lbl := "" if bool(ln.get("pause_movement", true)) else " [weiterfliegen]"
+		line_list.add_item("%d. [%s%.1fs]%s %s" % [i + 1, fac_lbl, float(ln.get("duration_sec", 3.0)), pause_lbl, txt if not txt.is_empty() else "(leer)"])
+
+	var sel_idx := _get_pdlg_line_idx(target_kind)
+	if lines.is_empty():
+		sel_idx = -1
+	else:
+		sel_idx = clampi(sel_idx if sel_idx >= 0 else 0, 0, lines.size() - 1)
+		line_list.select(sel_idx)
+	_set_pdlg_line_idx(target_kind, sel_idx)
+	_syncing = prev_sync
+	_sync_point_dialog_line_fields(target_kind)
+
+
+func _sync_point_dialog_line_fields(target_kind: String) -> void:
+	var ui := _get_pdlg_state_ui(target_kind)
+	if ui.is_empty():
+		return
+	var pmap := _read_point_dialogs_map(target_kind)
+	var pk := _get_pdlg_point_key(target_kind)
+	var lines: Array = pmap.get(pk, []) if pmap.has(pk) else []
+	var idx := _get_pdlg_line_idx(target_kind)
+	var edit_box: Control = ui["edit_box"]
+	if idx < 0 or idx >= lines.size():
+		edit_box.visible = false
+		return
+	edit_box.visible = true
+	var ln: Dictionary = lines[idx]
+	var prev_sync := _syncing
+	_syncing = true
+	if ui["facing_opt"] != null:
+		_select_option_by_meta(ui["facing_opt"] as OptionButton, str(ln.get("facing", "front")))
+	(ui["dur_spin"] as SpinBox).value = float(ln.get("duration_sec", 3.0))
+	(ui["pause_chk"] as CheckBox).button_pressed = bool(ln.get("pause_movement", true))
+	var te: LineEdit = ui["text_edit"]
+	if te.text != str(ln.get("text", "")):
+		te.text = str(ln.get("text", ""))
+	var ve: LineEdit = ui["voice_edit"]
+	if ve.text != str(ln.get("voice_file", "")):
+		ve.text = str(ln.get("voice_file", ""))
+	_syncing = prev_sync
+
+
+func _on_pdlg_add_line(target_kind: String) -> void:
+	_push_undo()
+	var pmap := _read_point_dialogs_map(target_kind)
+	var pk := _get_pdlg_point_key(target_kind)
+	var lines: Array = pmap.get(pk, []) if pmap.has(pk) else []
+	var new_ln := ObjectNpcDocument.create_point_dialog_line("Neuer Satz …", "front", 3.0, "", true)
+	lines.append(new_ln)
+	pmap[pk] = lines
+	_set_pdlg_line_idx(target_kind, lines.size() - 1)
+	_write_point_dialogs_map(target_kind, pmap)
+	_refresh_detail_and_preview()
+
+
+func _on_pdlg_move_line(target_kind: String, delta: int) -> void:
+	var pmap := _read_point_dialogs_map(target_kind)
+	var pk := _get_pdlg_point_key(target_kind)
+	var lines: Array = pmap.get(pk, []) if pmap.has(pk) else []
+	var idx := _get_pdlg_line_idx(target_kind)
+	var tgt := idx + delta
+	if idx < 0 or idx >= lines.size() or tgt < 0 or tgt >= lines.size():
+		return
+	_push_undo()
+	var item: Variant = lines[idx]
+	lines.remove_at(idx)
+	lines.insert(tgt, item)
+	pmap[pk] = lines
+	_set_pdlg_line_idx(target_kind, tgt)
+	_write_point_dialogs_map(target_kind, pmap)
+	_refresh_detail_and_preview()
+
+
+func _on_pdlg_remove_line(target_kind: String) -> void:
+	var pmap := _read_point_dialogs_map(target_kind)
+	var pk := _get_pdlg_point_key(target_kind)
+	var lines: Array = pmap.get(pk, []) if pmap.has(pk) else []
+	var idx := _get_pdlg_line_idx(target_kind)
+	if idx < 0 or idx >= lines.size():
+		return
+	_push_undo()
+	lines.remove_at(idx)
+	if lines.is_empty():
+		pmap.erase(pk)
+		_set_pdlg_line_idx(target_kind, -1)
+	else:
+		pmap[pk] = lines
+		_set_pdlg_line_idx(target_kind, mini(idx, lines.size() - 1))
+	_write_point_dialogs_map(target_kind, pmap)
+	_refresh_detail_and_preview()
+
+
+func _apply_point_dialog_line_edit(target_kind: String) -> void:
+	if _syncing:
+		return
+	var ui := _get_pdlg_state_ui(target_kind)
+	var pmap := _read_point_dialogs_map(target_kind)
+	var pk := _get_pdlg_point_key(target_kind)
+	var lines: Array = pmap.get(pk, []) if pmap.has(pk) else []
+	var idx := _get_pdlg_line_idx(target_kind)
+	if idx < 0 or idx >= lines.size():
+		return
+	var ln: Dictionary = lines[idx]
+	ln["text"] = (ui["text_edit"] as LineEdit).text
+	ln["duration_sec"] = float((ui["dur_spin"] as SpinBox).value)
+	ln["pause_movement"] = (ui["pause_chk"] as CheckBox).button_pressed
+	ln["voice_file"] = (ui["voice_edit"] as LineEdit).text.strip_edges()
+	if ui["facing_opt"] != null:
+		var fo: OptionButton = ui["facing_opt"]
+		if fo.selected >= 0:
+			ln["facing"] = str(fo.get_item_metadata(fo.selected))
+	lines[idx] = ln
+	pmap[pk] = lines
+	_write_point_dialogs_map(target_kind, pmap)
+	var line_list: ItemList = ui["line_list"]
+	if idx >= 0 and idx < line_list.item_count:
+		var txt := str(ln.get("text", "")).strip_edges()
+		if txt.length() > 24:
+			txt = txt.substr(0, 24) + "…"
+		var fac_lbl := ""
+		if target_kind == "char":
+			fac_lbl = str({"front": "Vorne", "back": "Hinten", "left": "Links", "right": "Rechts"}.get(str(ln.get("facing", "front")), "Vorne")) + " · "
+		var pause_lbl := "" if bool(ln.get("pause_movement", true)) else " [weiterfliegen]"
+		line_list.set_item_text(idx, "%d. [%s%.1fs]%s %s" % [idx + 1, fac_lbl, float(ln.get("duration_sec", 3.0)), pause_lbl, txt if not txt.is_empty() else "(leer)"])
+	stage_preview.queue_redraw()
+

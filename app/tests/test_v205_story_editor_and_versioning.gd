@@ -17,8 +17,8 @@ static func run(assert_fn: Callable, tmp_base: String, lock_manager: Node, root_
 	# A. Zentrale Versionsnummer aus res://version.json & Hilfsskript
 	# ------------------------------------------------------------------
 	var ver_info := AppConstants.load_version_info()
-	assert_fn.call(int(ver_info["major"]) == 2 and int(ver_info["minor"]) == 0 and int(ver_info["patch"]) >= 5, "res://version.json enthält major=2, minor=0, patch>=5")
-	assert_fn.call(AppConstants.get_app_title().begins_with("Point&Click Adventure Schmiede v2.0."), "Fenstertitel wird dynamisch aus res://version.json gelesen")
+	assert_fn.call(int(ver_info["major"]) == 2 and (int(ver_info["minor"]) > 0 or int(ver_info["patch"]) >= 5), "res://version.json enthält gültige v2.0.5+-Version")
+	assert_fn.call(AppConstants.get_app_title().begins_with("Point&Click Adventure Schmiede v2."), "Fenstertitel wird dynamisch aus res://version.json gelesen")
 
 	var custom_ver_path := tmp_base.path_join("custom_version.json")
 	var vf := FileAccess.open(custom_ver_path, FileAccess.WRITE)

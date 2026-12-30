@@ -79,12 +79,20 @@ func apply_step_audio(bundle: Dictionary, step_data: Dictionary) -> void:
 	voice_player.stop()
 	var vf := str(step_data.get("voice_file", step_data.get("audio_file", ""))).strip_edges()
 	var vvol := clampi(int(step_data.get("voice_volume_pct", 100)), 0, 150)
-	voice_player.volume_db = StorySequenceDocument.percent_to_db(float(vvol))
-	if not vf.is_empty():
-		var loaded := _load_audio_stream(bundle, vf)
-		if loaded != null:
-			voice_player.stream = loaded
-			voice_player.play()
+	play_voice_clip(bundle, vf, vvol)
+
+
+func play_voice_clip(bundle: Dictionary, rel_or_abs: String, volume_pct: int = 100) -> void:
+	_ensure_players()
+	voice_player.stop()
+	var vf := rel_or_abs.strip_edges()
+	voice_player.volume_db = StorySequenceDocument.percent_to_db(float(clampi(volume_pct, 0, 150)))
+	if vf.is_empty():
+		return
+	var loaded := _load_audio_stream(bundle, vf)
+	if loaded != null:
+		voice_player.stream = loaded
+		voice_player.play()
 
 
 func _apply_track_commands(bundle: Dictionary, tracks_cmd: Dictionary) -> void:

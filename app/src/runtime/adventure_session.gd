@@ -18,6 +18,7 @@ signal story_sequence_started(seq_data: Dictionary)
 signal story_sequence_finished(seq_data: Dictionary)
 signal story_step_changed(step_data: Dictionary)
 signal story_audio_state_initialized(initial_tracks: Dictionary)
+signal story_voice_requested(voice_path: String, volume_pct: int)
 
 var is_active: bool = false
 var is_test_mode: bool = false
@@ -186,6 +187,10 @@ func start_story_sequence(
 
 	var pre_state := StorySequenceDocument.compute_state_before_flat_index(active_story_sequence, story_flat_steps, start_flat)
 	story_characters = pre_state.get("characters", {})
+	for ck in story_characters.keys():
+		if typeof(story_characters[ck]) == TYPE_DICTIONARY:
+			_ensure_story_character_runtime_fields(story_characters[ck])
+	var pre_persist: Array = pre_state.get("persistent_object_npcs", [])
 
 	_log("Sequenz gestartet: „%s“ (Schritt %d/%d%s)" % [
 		str(seq_data.get("name", "Sequenz")),
@@ -195,7 +200,7 @@ func start_story_sequence(
 	])
 	story_sequence_started.emit(active_story_sequence)
 	story_audio_state_initialized.emit(pre_state.get("audio_tracks", {}))
-	_enter_story_step(start_flat, true)
+	_enter_story_step(start_flat, true, pre_persist)
 	state_changed.emit()
 	return {
 		"ok": true,
@@ -206,7 +211,203 @@ func start_story_sequence(
 	}
 
 
-func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false) -> void:
+func _ensure_story_character_runtime_fields(cd: Dictionary) -> void:
+	if not cd.has("walk_target"):
+		cd["walk_target"] = cd.get("pos", Vector2(512.0, 580.0))
+	if not cd.has("walk_path"):
+		cd["walk_path"] = []
+	if not cd.has("walk_path_idx"):
+		cd["walk_path_idx"] = 1
+	if not cd.has("walk_speed"):
+		cd["walk_speed"] = 180.0
+	if not cd.has("after_reach"):
+		cd["after_reach"] = "stay"
+	if not cd.has("visible"):
+		cd["visible"] = true
+	if not cd.has("alpha"):
+		cd["alpha"] = 1.0
+	if not cd.has("fading_out"):
+		cd["fading_out"] = false
+	if not cd.has("point_dialogs"):
+		cd["point_dialogs"] = {}
+	if not cd.has("start_delay_rem"):
+		cd["start_delay_rem"] = 0.0
+	if not cd.has("start_dialog_fired"):
+		cd["start_dialog_fired"] = false
+	if not cd.has("active_dialog_queue"):
+		cd["active_dialog_queue"] = []
+	if not cd.has("active_dialog_line"):
+		cd["active_dialog_line"] = {}
+	if not cd.has("active_dialog_timer"):
+		cd["active_dialog_timer"] = 0.0
+	if not cd.has("paused_for_dialog"):
+		cd["paused_for_dialog"] = false
+	if not cd.has("target_reached_pending_after"):
+		cd["target_reached_pending_after"] = false
+	if not cd.has("exiting_offscreen"):
+		cd["exiting_offscreen"] = false
+	if not cd.has("offscreen_exit_target"):
+		cd["offscreen_exit_target"] = Vector2.ZERO
+
+
+func _queue_story_char_point_dialog(cd: Dictionary, point_key: String) -> bool:
+	if point_key == "start":
+		cd["start_dialog_fired"] = true
+	var pmap: Dictionary = cd.get("point_dialogs", {})
+	if not pmap.has(point_key):
+		return false
+	var lines: Array = pmap[point_key]
+	if lines.is_empty():
+		return false
+	var q: Array = cd.get("active_dialog_queue", [])
+	var added_any := false
+	for ln in lines:
+		if typeof(ln) == TYPE_DICTIONARY and not str((ln as Dictionary).get("text", "")).strip_edges().is_empty():
+			q.append((ln as Dictionary).duplicate(true))
+			added_any = true
+	cd["active_dialog_queue"] = q
+	if added_any and (cd.get("active_dialog_line", {}) as Dictionary).is_empty():
+		_start_next_story_char_dialog_line(cd)
+	return added_any
+
+
+func _start_next_story_char_dialog_line(cd: Dictionary) -> bool:
+	var q: Array = cd.get("active_dialog_queue", [])
+	if q.is_empty():
+		cd["active_dialog_line"] = {}
+		cd["active_dialog_timer"] = 0.0
+		cd["paused_for_dialog"] = false
+		if bool(cd.get("is_walking", false)):
+			var wpath: Array = cd.get("walk_path", [])
+			var pidx := int(cd.get("walk_path_idx", 1))
+			if pidx >= 0 and pidx < wpath.size():
+				var cur_p: Vector2 = cd.get("pos", Vector2.ZERO)
+				var nxt_p: Vector2 = wpath[pidx]
+				cd["facing"] = StorySequenceDocument.compute_facing_from_delta(nxt_p - cur_p, str(cd.get("facing", "front")))
+		if bool(cd.get("target_reached_pending_after", false)):
+			_apply_story_char_after_reach(cd)
+		return false
+	var nxt: Dictionary = q.pop_front()
+	cd["active_dialog_queue"] = q
+	cd["active_dialog_line"] = nxt
+	cd["active_dialog_timer"] = maxf(0.2, float(nxt.get("duration_sec", 3.0)))
+	cd["paused_for_dialog"] = bool(nxt.get("pause_movement", true))
+	var lf := str(nxt.get("facing", ""))
+	if lf in ["front", "back", "left", "right"]:
+		cd["facing"] = lf
+	var vf := str(nxt.get("voice_file", "")).strip_edges()
+	if not vf.is_empty():
+		story_voice_requested.emit(vf, 100)
+	return true
+
+
+func _apply_story_char_after_reach(cd: Dictionary) -> void:
+	cd["target_reached_pending_after"] = false
+	var ar := str(cd.get("after_reach", "stay"))
+	if ObjectNpcDocument.is_offscreen_exit_mode(ar):
+		var cur_p: Vector2 = cd.get("pos", Vector2(512.0, 580.0))
+		var exit_pt := ObjectNpcDocument.compute_offscreen_exit_point(cur_p, ar)
+		cd["is_walking"] = false
+		cd["exiting_offscreen"] = true
+		cd["offscreen_exit_target"] = exit_pt
+		cd["facing"] = StorySequenceDocument.compute_facing_from_delta(exit_pt - cur_p, str(cd.get("facing", "front")))
+	elif ar == "hide_at_target":
+		cd["visible"] = false
+		cd["alpha"] = 0.0
+	elif ar == "fade_out_at_target":
+		cd["fading_out"] = true
+
+
+func has_pending_story_actions() -> bool:
+	## Liefert true, solange eine Figur oder ein ObjektNPC in diesem Abschnitt noch läuft,
+	## einen Wegpunkt-Dialog spricht, auf Start-Verzögerung wartet oder aus dem Bildschirmrand läuft.
+	for cid_k in story_characters.keys():
+		var cd: Dictionary = story_characters[cid_k]
+		if float(cd.get("start_delay_rem", 0.0)) > 0.0:
+			return true
+		if bool(cd.get("is_walking", false)) or bool(cd.get("exiting_offscreen", false)) or bool(cd.get("fading_out", false)):
+			return true
+		if not (cd.get("active_dialog_line", {}) as Dictionary).is_empty() or not (cd.get("active_dialog_queue", []) as Array).is_empty():
+			return true
+		if bool(cd.get("target_reached_pending_after", false)):
+			return true
+	for srt in story_object_npcs:
+		if typeof(srt) == TYPE_DICTIONARY and ObjectNpcDocument.has_pending_runtime_work(srt):
+			return true
+	return false
+
+
+func get_active_story_point_dialogs() -> Array[Dictionary]:
+	## Liefert alle gerade aktiv sprechenden Figuren & ObjektNPCs (Wegpunkt-, Start- oder Flug-Dialoge)
+	## zum direkten Zeichnen als Sprechblase über der Figur / dem ObjektNPC!
+	var out: Array[Dictionary] = []
+	for cid_k in story_characters.keys():
+		var cd: Dictionary = story_characters[cid_k]
+		var ln: Dictionary = cd.get("active_dialog_line", {})
+		if ln.is_empty():
+			continue
+		var txt := str(ln.get("text", "")).strip_edges()
+		if txt.is_empty():
+			continue
+		var cid := str(cd.get("character_id", cid_k))
+		var col := str(ln.get("text_color", "")).strip_edges()
+		var font_id := ""
+		var font_size := 20
+		var outline_col := "#000000"
+		var outline_sz := 3
+		if not cid.is_empty():
+			var ch := CharacterDocument.find_character(bundle, cid)
+			if not ch.is_empty():
+				if col.is_empty():
+					col = str(ch.get("dialog_color", "#FFF1A8"))
+				font_id = str(ch.get("dialog_font_id", ""))
+				font_size = int(ch.get("dialog_font_size", 20))
+				outline_col = str(ch.get("dialog_outline_color", "#000000"))
+				outline_sz = int(ch.get("dialog_outline_size", 3))
+		if col.is_empty():
+			col = "#FFF1A8"
+		out.append({
+			"kind": "char",
+			"id": cid,
+			"name": str(cd.get("name", "Figur")),
+			"pos": cd.get("pos", Vector2(512.0, 580.0)),
+			"text": txt,
+			"color": col,
+			"font_id": font_id,
+			"font_size": font_size,
+			"outline_color": outline_col,
+			"outline_size": outline_sz,
+			"voice_file": str(ln.get("voice_file", "")),
+		})
+	for srt in story_object_npcs:
+		if typeof(srt) != TYPE_DICTIONARY:
+			continue
+		var ln: Dictionary = srt.get("active_dialog_line", {})
+		if ln.is_empty():
+			continue
+		var txt := str(ln.get("text", "")).strip_edges()
+		if txt.is_empty():
+			continue
+		var col := str(ln.get("text_color", "")).strip_edges()
+		if col.is_empty():
+			col = str(srt.get("text_color", "#67E8F9"))
+		out.append({
+			"kind": "onpc",
+			"id": str(srt.get("id", "")),
+			"name": str(srt.get("name", "ObjektNPC")),
+			"pos": srt.get("pos", Vector2(512.0, 300.0)),
+			"text": txt,
+			"color": col,
+			"font_id": "",
+			"font_size": 19,
+			"outline_color": "#000000",
+			"outline_size": 3,
+			"voice_file": str(ln.get("voice_file", "")),
+		})
+	return out
+
+
+func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false, pre_persistent_onpcs: Array = []) -> void:
 	story_step_index = idx
 	var step := get_current_story_step()
 	var adv := str(step.get("advance_mode", "click"))
@@ -215,6 +416,35 @@ func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false) -> void
 	if not ch_room.is_empty() and bundle.get("rooms", {}).has(ch_room):
 		enter_room(ch_room, null, false, false)
 
+	# 1. Eventuell noch laufende Bewegungen/Ausblendungen aus dem VORHERIGEN Schritt sauber abschließen
+	for cid_k in story_characters.keys():
+		var cd: Dictionary = story_characters[cid_k]
+		_ensure_story_character_runtime_fields(cd)
+		cd["active_dialog_line"] = {}
+		cd["active_dialog_queue"] = []
+		cd["active_dialog_timer"] = 0.0
+		cd["paused_for_dialog"] = false
+		cd["start_delay_rem"] = 0.0
+		cd["target_reached_pending_after"] = false
+		if bool(cd.get("exiting_offscreen", false)):
+			cd["pos"] = cd.get("offscreen_exit_target", cd.get("pos", Vector2(512, 580)))
+			cd["exiting_offscreen"] = false
+			cd["visible"] = false
+			cd["alpha"] = 0.0
+		elif bool(cd.get("is_walking", false)):
+			cd["pos"] = cd.get("walk_target", cd.get("pos", Vector2(512, 580)))
+			cd["is_walking"] = false
+			var prev_ar := str(cd.get("after_reach", "stay"))
+			if prev_ar == "hide_at_target" or prev_ar == "fade_out_at_target" or ObjectNpcDocument.is_offscreen_exit_mode(prev_ar):
+				cd["visible"] = false
+				cd["alpha"] = 0.0
+				cd["fading_out"] = false
+		elif bool(cd.get("fading_out", false)):
+			cd["visible"] = false
+			cd["alpha"] = 0.0
+			cd["fading_out"] = false
+
+	# 2. Beim ersten Unterschritt eines Hauptschritts Grundfiguren laden (sofern nicht vorgeladen)
 	if bool(step.get("is_first_in_main", false)) and not preserve_preloaded_chars:
 		story_characters.clear()
 		for sc in step.get("scene_characters", []):
@@ -224,7 +454,7 @@ func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false) -> void
 			if cid.is_empty():
 				continue
 			var sp: Array = sc.get("start_pos", [512.0, 580.0])
-			story_characters[cid] = {
+			var entry := {
 				"character_id": cid,
 				"name": str(sc.get("name", "Figur")),
 				"pos": Vector2(float(sp[0]), float(sp[1])) if sp.size() >= 2 else Vector2(512.0, 580.0),
@@ -239,13 +469,42 @@ func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false) -> void
 				"alpha": 1.0,
 				"fading_out": false,
 			}
+			_ensure_story_character_runtime_fields(entry)
+			story_characters[cid] = entry
 
-	# ObjektNPCs dieses Haupt-/Unterschritts initialisieren (starten in Story-Sequenzen automatisch & immer an der aktuellen start_pos/target_pos!)
+	# 3. Unterschritt-eigene Änderungen anwenden (added_characters, removed_characters, char_start_overrides, char_facing_overrides)!
+	StorySequenceDocument._apply_substep_char_entry_changes(story_characters, step)
+	for ck in story_characters.keys():
+		if typeof(story_characters[ck]) == TYPE_DICTIONARY:
+			_ensure_story_character_runtime_fields(story_characters[ck])
+
+	# 4. ObjektNPCs dieses Haupt-/Unterschritts initialisieren (inkl. persist_across_substeps z. B. Schneeflocken 2.3 -> 2.4!)
 	if bool(step.get("is_first_in_main", false)) or preserve_preloaded_chars:
 		story_object_npcs.clear()
 		for mo in step.get("main_object_npcs", []):
 			if typeof(mo) == TYPE_DICTIONARY:
-				story_object_npcs.append(ObjectNpcDocument.create_runtime_state(mo, "A", true, false))
+				var mrt := ObjectNpcDocument.create_runtime_state(mo, "A", true, false)
+				mrt["_from_main_step"] = true
+				story_object_npcs.append(mrt)
+		for po in pre_persistent_onpcs:
+			if typeof(po) == TYPE_DICTIONARY:
+				var pid := str((po as Dictionary).get("id", ""))
+				var exists := false
+				for ex_rt in story_object_npcs:
+					if str(ex_rt.get("id", "")) == pid:
+						exists = true
+						break
+				if not exists:
+					var prt := ObjectNpcDocument.create_runtime_state(po, "A", true, false)
+					story_object_npcs.append(prt)
+	else:
+		# Beim Übergang innerhalb derselben Szene: Hauptschritt-ObjektNPCs & durchlaufende ObjektNPCs behalten!
+		var kept: Array[Dictionary] = []
+		for ex_rt in story_object_npcs:
+			if bool(ex_rt.get("_from_main_step", false)) or bool(ex_rt.get("persist_across_substeps", false)):
+				kept.append(ex_rt)
+		story_object_npcs = kept
+
 	for so in step.get("sub_object_npcs", []):
 		if typeof(so) == TYPE_DICTIONARY:
 			var sid := str(so.get("id", ""))
@@ -258,32 +517,25 @@ func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false) -> void
 			if not replaced:
 				story_object_npcs.append(ObjectNpcDocument.create_runtime_state(so, "A", true, false))
 
-	for cid_k in story_characters.keys():
-		var cd: Dictionary = story_characters[cid_k]
-		if bool(cd.get("is_walking", false)):
-			cd["pos"] = cd.get("walk_target", cd.get("pos", Vector2(512, 580)))
-			cd["is_walking"] = false
-			var prev_ar := str(cd.get("after_reach", "stay"))
-			if prev_ar == "hide_at_target" or prev_ar == "fade_out_at_target":
-				cd["visible"] = false
-				cd["alpha"] = 0.0
-				cd["fading_out"] = false
-		elif bool(cd.get("fading_out", false)):
-			cd["visible"] = false
-			cd["alpha"] = 0.0
-			cd["fading_out"] = false
+	# Sofort fällige Start-Sprachdateien von ObjektNPCs auslösen
+	for srt in story_object_npcs:
+		var pvf := str(srt.get("pending_voice_file", "")).strip_edges()
+		if not pvf.is_empty():
+			srt["pending_voice_file"] = ""
+			story_voice_requested.emit(pvf, 100)
 
-	# Jede Spielfigur & jeder NPC im Abschnitt führt seine EIGENE unabhängige Aktion/Laufbahn aus!
+	# 5. Jede Spielfigur & jeder NPC im Abschnitt führt seine EIGENE unabhängige Aktion, Laufbahn & Wegpunkt-Dialoge aus!
 	var step_motions := StorySequenceDocument.get_substep_actor_motions(step)
 	for aid_k in step_motions.keys():
 		var aid := str(aid_k).strip_edges()
 		var md: Dictionary = step_motions[aid_k]
 		var act := str(md.get("action", "none"))
-		if aid.is_empty() or act == "none":
+		var pmap: Dictionary = ObjectNpcDocument.normalize_point_dialogs(md.get("point_dialogs", {}))
+		if aid.is_empty() or (act == "none" and pmap.is_empty()):
 			continue
 		if not story_characters.has(aid):
 			var ch_def := CharacterDocument.find_character(bundle, aid)
-			story_characters[aid] = {
+			var new_actor := {
 				"character_id": aid,
 				"name": str(ch_def.get("name", "Figur")),
 				"pos": Vector2(512.0, 580.0),
@@ -298,13 +550,30 @@ func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false) -> void
 				"alpha": 1.0,
 				"fading_out": false,
 			}
+			_ensure_story_character_runtime_fields(new_actor)
+			story_characters[aid] = new_actor
 		var actor: Dictionary = story_characters[aid]
+		_ensure_story_character_runtime_fields(actor)
 		actor["visible"] = true
 		actor["alpha"] = 1.0
 		actor["fading_out"] = false
-		if act == "stand_look":
-			actor["facing"] = str(md.get("facing", "front"))
+		actor["exiting_offscreen"] = false
+		actor["point_dialogs"] = pmap
+		var delay_s := maxf(0.0, float(md.get("start_delay_sec", 0.0)))
+		actor["start_delay_rem"] = delay_s
+		actor["start_dialog_fired"] = false
+		actor["active_dialog_queue"] = []
+		actor["active_dialog_line"] = {}
+		actor["active_dialog_timer"] = 0.0
+		actor["paused_for_dialog"] = false
+		actor["target_reached_pending_after"] = false
+
+		if act == "stand_look" or act == "none":
+			if act == "stand_look":
+				actor["facing"] = str(md.get("facing", "front"))
 			actor["is_walking"] = false
+			if delay_s <= 0.0:
+				_queue_story_char_point_dialog(actor, "start")
 		elif act == "walk_to":
 			var tp: Array = md.get("target_pos", [640.0, 580.0])
 			var target_v := Vector2(float(tp[0]), float(tp[1])) if tp.size() >= 2 else Vector2(640.0, 580.0)
@@ -320,11 +589,18 @@ func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false) -> void
 			var first_next: Vector2 = full_path[1] if full_path.size() > 1 else target_v
 			actor["facing"] = StorySequenceDocument.compute_facing_from_delta(first_next - cur_pos, str(actor.get("facing", "front")))
 			actor["is_walking"] = (full_path.size() >= 2 and (cur_pos.distance_to(target_v) > 2.0 or full_path.size() > 2))
+			if delay_s <= 0.0:
+				_queue_story_char_point_dialog(actor, "start")
+				if not bool(actor["is_walking"]):
+					if _queue_story_char_point_dialog(actor, "target"):
+						actor["target_reached_pending_after"] = true
+					else:
+						_apply_story_char_after_reach(actor)
 
 	story_step_changed.emit(step)
 
 
-func advance_story_sequence() -> bool:
+func advance_story_sequence(force_skip_dialogs: bool = false) -> bool:
 	if not is_story_sequence_active():
 		return false
 	if not story_black_fade_state.is_empty() and _story_pending_next_idx >= 0:
@@ -335,6 +611,26 @@ func advance_story_sequence() -> bool:
 		_enter_story_step(target_i, false)
 		state_changed.emit()
 		return true
+
+	# Zuerst aktive Wegpunkt-/Startpunkt-/Flug-Dialogzeilen per „Weiter“ weiterschalten,
+	# statt den kompletten Abschnitt vorschnell zu überspringen!
+	if not force_skip_dialogs:
+		var advanced_dialog := false
+		for cid_k in story_characters.keys():
+			var cd: Dictionary = story_characters[cid_k]
+			if not (cd.get("active_dialog_line", {}) as Dictionary).is_empty():
+				_start_next_story_char_dialog_line(cd)
+				advanced_dialog = true
+		for srt in story_object_npcs:
+			if typeof(srt) == TYPE_DICTIONARY and ObjectNpcDocument.advance_runtime_dialog(srt):
+				var pvf := str(srt.get("pending_voice_file", "")).strip_edges()
+				if not pvf.is_empty():
+					srt["pending_voice_file"] = ""
+					story_voice_requested.emit(pvf, 100)
+				advanced_dialog = true
+		if advanced_dialog:
+			state_changed.emit()
+			return true
 
 	var cur_step := get_current_story_step()
 	var next_idx := story_step_index + 1
@@ -1026,9 +1322,31 @@ func advance(delta: float) -> void:
 			state_changed.emit()
 			return
 
-		# 2. Walkmap-freie Laufbewegung der Figuren in der Szene (inkl. Wegpunkte & Am-Ziel-Ausblenden!)
+		# 2. Walkmap-freie Laufbewegung, Start-/Wegpunkt-Dialoge, Blickwechsel & Rand-Verlassen der Figuren
 		for cid_k in story_characters.keys():
 			var cd: Dictionary = story_characters[cid_k]
+			_ensure_story_character_runtime_fields(cd)
+			var drem := float(cd.get("start_delay_rem", 0.0))
+			if drem > 0.0:
+				drem = maxf(0.0, drem - delta)
+				cd["start_delay_rem"] = drem
+				if drem <= 0.0 and not bool(cd.get("start_dialog_fired", false)):
+					_queue_story_char_point_dialog(cd, "start")
+					if not bool(cd.get("is_walking", false)) and (cd.get("active_dialog_line", {}) as Dictionary).is_empty():
+						if _queue_story_char_point_dialog(cd, "target"):
+							cd["target_reached_pending_after"] = true
+						else:
+							_apply_story_char_after_reach(cd)
+				else:
+					continue
+
+			if not (cd.get("active_dialog_line", {}) as Dictionary).is_empty():
+				var dtimer := float(cd.get("active_dialog_timer", 0.0)) - delta
+				if dtimer <= 0.0:
+					_start_next_story_char_dialog_line(cd)
+				else:
+					cd["active_dialog_timer"] = dtimer
+
 			if bool(cd.get("fading_out", false)):
 				var ca := maxf(0.0, float(cd.get("alpha", 1.0)) - delta / 0.40)
 				cd["alpha"] = ca
@@ -1036,6 +1354,30 @@ func advance(delta: float) -> void:
 					cd["fading_out"] = false
 					cd["visible"] = false
 				continue
+
+			if bool(cd.get("exiting_offscreen", false)):
+				var cur_e: Vector2 = cd.get("pos", Vector2(512.0, 580.0))
+				var dst_e: Vector2 = cd.get("offscreen_exit_target", cur_e)
+				var diff_e := dst_e - cur_e
+				var step_e := maxf(20.0, float(cd.get("walk_speed", 180.0))) * delta
+				if diff_e.length() <= step_e or diff_e.length() <= 2.0:
+					cd["pos"] = dst_e
+					cd["exiting_offscreen"] = false
+					cd["visible"] = false
+					cd["alpha"] = 0.0
+				else:
+					cd["pos"] = cur_e + diff_e.normalized() * step_e
+					cd["facing"] = StorySequenceDocument.compute_facing_from_delta(diff_e, str(cd.get("facing", "front")))
+				continue
+
+			if bool(cd.get("target_reached_pending_after", false)):
+				if not bool(cd.get("paused_for_dialog", false)) and (cd.get("active_dialog_line", {}) as Dictionary).is_empty():
+					_apply_story_char_after_reach(cd)
+				continue
+
+			if bool(cd.get("paused_for_dialog", false)):
+				continue
+
 			if bool(cd.get("is_walking", false)):
 				var cur_p: Vector2 = cd.get("pos", Vector2(512.0, 580.0))
 				var wpath: Array = cd.get("walk_path", [])
@@ -1051,33 +1393,42 @@ func advance(delta: float) -> void:
 					if dist <= rem or dist <= 1.5:
 						cur_p = dst_p
 						rem -= dist
+						var reached_key := ObjectNpcDocument.get_point_key_for_path_index(pidx, wpath.size())
 						pidx += 1
+						var triggered_dlg := _queue_story_char_point_dialog(cd, reached_key)
+						if triggered_dlg:
+							if pidx >= wpath.size():
+								cd["is_walking"] = false
+								cd["target_reached_pending_after"] = true
+							if bool(cd.get("paused_for_dialog", false)):
+								rem = 0.0
+								break
 					else:
 						cur_p = cur_p + diff.normalized() * rem
-						cd["facing"] = StorySequenceDocument.compute_facing_from_delta(diff, str(cd.get("facing", "front")))
+						if (cd.get("active_dialog_line", {}) as Dictionary).is_empty():
+							cd["facing"] = StorySequenceDocument.compute_facing_from_delta(diff, str(cd.get("facing", "front")))
 						rem = 0.0
 				cd["pos"] = cur_p
 				cd["walk_path_idx"] = pidx
-				if pidx >= wpath.size():
+				if pidx >= wpath.size() and not bool(cd.get("target_reached_pending_after", false)):
 					cd["is_walking"] = false
-					var ar := str(cd.get("after_reach", "stay"))
-					if ar == "hide_at_target":
-						cd["visible"] = false
-						cd["alpha"] = 0.0
-					elif ar == "fade_out_at_target":
-						cd["fading_out"] = true
+					_apply_story_char_after_reach(cd)
 
-		# 2b. ObjektNPCs in Prolog/Epilog/Zwischensequenz animieren & frei bewegen (auch in der Luft)
+		# 2b. ObjektNPCs in Prolog/Epilog/Zwischensequenz animieren, frei bewegen & sprechen lassen
 		var story_flags: Dictionary = save_data.get("global_state", {}).get("flags", {})
 		for srt in story_object_npcs:
 			if typeof(srt) == TYPE_DICTIONARY:
 				ObjectNpcDocument.tick_runtime_state(srt, delta, Vector2(-9999.0, -9999.0), story_flags)
+				var pvf := str(srt.get("pending_voice_file", "")).strip_edges()
+				if not pvf.is_empty():
+					srt["pending_voice_file"] = ""
+					story_voice_requested.emit(pvf, 100)
 
-		# 3. Optionaler Auto-Weiter-Timer
-		if story_step_timer > 0.0:
+		# 3. Optionaler Auto-Weiter-Timer (startet ERST, wenn alle Aktionen & Wegpunkt-Dialoge dieses Abschnitts fertig sind!)
+		if story_step_timer > 0.0 and not has_pending_story_actions():
 			story_step_timer -= delta
 			if story_step_timer <= 0.0:
-				advance_story_sequence()
+				advance_story_sequence(true)
 		state_changed.emit()
 		return
 
