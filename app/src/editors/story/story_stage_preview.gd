@@ -1,24 +1,27 @@
 class_name StoryStagePreview
 extends Control
 
-## Interaktive 1024×768-Kulissenvorschau (v2.0.5–v2.0.8) für Prolog, Epilog & Zwischensequenzen:
+## Interaktive 1024×768-Kulissenvorschau (v2.0.5–v2.0.9) für Prolog, Epilog & Zwischensequenzen:
 ## - Zeigt das 1024×768-Szenenbild (BMP/PNG) im korrekten 4:3-Seitenverhältnis ohne Abschneiden
-## - Zeigt alle platzierten Figuren (ohne Walkmap) & ObjektNPCs inkl. Sprites, Pfadlinien & Wegpunkten
-## - Direktes Ziehen mit der Maus:
-##     • Textboxen, Figuren-Startpunkte & Figuren-Zielpunkte
-##     • ObjektNPC-Startpunkte, ObjektNPC-Zielpunkte & beliebig viele Kurven-/Zwischen-Wegpunkte
-##     • Doppelklick / Shift+Klick auf eine Pfadlinie fügt einen neuen Wegpunkt zum Verbiegen ein
-##     • Rechtsklick auf einen Wegpunkt entfernt diesen Punkt wieder
+## - Zeigt alle platzierten Figuren (ohne Walkmap) & ObjektNPCs inkl. Sprites, eigenen Pfadlinien & Wegpunkten
+## - Sauberer, gegenseitig exklusiver Fokus:
+##     • Klick auf Figur/NPC -> Fokus wechselt auf Figur/NPC (goldener Rahmen)
+##     • Klick auf ObjektNPC -> Fokus wechselt auf ObjektNPC (goldener Rahmen)
+##     • Klick auf leere Fläche -> Fokus wird komplett aufgehoben!
+## - JEDE Spielfigur & JEDER NPC besitzt seine EIGENE gestrichelte Strich-Linie, Zielpunkt & Wegpunkte!
 ## - Pfeiltasten (←/→/↑/↓, mit Shift = 10 px) zum exakten Nachjustieren des ausgewählten Punkts!
 
 signal edit_started()
+signal empty_stage_clicked()
 signal text_pos_changed(new_pos: Vector2)
+signal character_selected(char_id: String)
 signal scene_char_pos_changed(char_id: String, new_pos: Vector2)
 signal place_char_clicked(stage_pos: Vector2)
 signal walk_target_clicked(stage_pos: Vector2)
-signal actor_waypoint_moved(wp_idx: int, new_pos: Vector2)
-signal actor_waypoint_added(stage_pos: Vector2)
-signal actor_waypoint_removed(wp_idx: int)
+signal actor_target_moved(char_id: String, new_pos: Vector2)
+signal actor_waypoint_moved_for(char_id: String, wp_idx: int, new_pos: Vector2)
+signal actor_waypoint_added_for(char_id: String, stage_pos: Vector2)
+signal actor_waypoint_removed_for(char_id: String, wp_idx: int)
 signal object_npc_selected(onpc_id: String)
 signal object_npc_start_moved(onpc_id: String, new_pos: Vector2)
 signal object_npc_target_moved(onpc_id: String, new_pos: Vector2)
@@ -38,7 +41,9 @@ var preview_tool: int = PreviewTool.DRAG_ELEMENTS
 var background_image_path: String = ""
 var scene_characters: Array = [] # [{character_id, name, start_pos:[x,y], start_facing}]
 var scene_object_npcs: Array = [] # ObjektNPCs des aktiven Haupt-/Unterschritts
+var active_actor_motions: Dictionary = {} # char_id -> {action, facing, target_pos, walk_speed, after_reach, path_profile, waypoints}
 var selected_object_npc_id: String = ""
+var selected_character_id: String = ""
 var simulated_positions: Dictionary = {} # char_id -> {pos: Vector2, facing: String}
 var active_substep: Dictionary = {}
 var show_black_fade_badge: bool = false
@@ -75,15 +80,20 @@ func set_preview_state(
 	p_substep: Dictionary,
 	p_black_fade: bool = false,
 	p_object_npcs: Array = [],
-	p_selected_onpc_id: String = ""
+	p_selected_onpc_id: String = "",
+	p_selected_char_id: String = "",
+	p_actor_motions: Dictionary = {}
 ) -> void:
 	background_image_path = bg_path
 	scene_characters = p_scene_chars
 	scene_object_npcs = p_object_npcs
-	if not p_selected_onpc_id.is_empty() or selected_object_npc_id.is_empty():
-		selected_object_npc_id = p_selected_onpc_id
+	selected_object_npc_id = p_selected_onpc_id
+	selected_character_id = p_selected_char_id
+	if not selected_character_id.is_empty():
+		selected_object_npc_id = ""
 	simulated_positions = p_sim_positions
 	active_substep = p_substep
+	active_actor_motions = p_actor_motions if not p_actor_motions.is_empty() else StorySequenceDocument.get_substep_actor_motions(p_substep)
 	show_black_fade_badge = p_black_fade
 	queue_redraw()
 
@@ -91,9 +101,37 @@ func set_preview_state(
 func set_selected_object_npc_id(onpc_id: String) -> void:
 	selected_object_npc_id = onpc_id
 	if not onpc_id.is_empty():
+		selected_character_id = ""
 		_nudge_kind = "onpc_start"
 		_nudge_id = onpc_id
 		_nudge_wp_idx = -1
+	elif _nudge_kind.begins_with("onpc_"):
+		_nudge_kind = ""
+		_nudge_id = ""
+		_nudge_wp_idx = -1
+	queue_redraw()
+
+
+func set_selected_character_id(char_id: String) -> void:
+	selected_character_id = char_id
+	if not char_id.is_empty():
+		selected_object_npc_id = ""
+		_nudge_kind = "char"
+		_nudge_id = char_id
+		_nudge_wp_idx = -1
+	elif _nudge_kind in ["char", "walk_target", "actor_wp"]:
+		_nudge_kind = ""
+		_nudge_id = ""
+		_nudge_wp_idx = -1
+	queue_redraw()
+
+
+func clear_selection() -> void:
+	selected_object_npc_id = ""
+	selected_character_id = ""
+	_nudge_kind = ""
+	_nudge_id = ""
+	_nudge_wp_idx = -1
 	queue_redraw()
 
 
@@ -145,6 +183,27 @@ func _find_onpc_by_id(oid: String) -> Dictionary:
 	return {}
 
 
+func _get_char_display_pos(cid: String) -> Vector2:
+	if simulated_positions.has(cid):
+		var sim: Dictionary = simulated_positions[cid]
+		if sim.has("pos"):
+			return sim["pos"]
+	for sc in scene_characters:
+		if typeof(sc) == TYPE_DICTIONARY and str(sc.get("character_id", "")) == cid:
+			var spa: Array = sc.get("start_pos", [512.0, 580.0])
+			if spa.size() >= 2:
+				return Vector2(float(spa[0]), float(spa[1]))
+	return Vector2(512.0, 580.0)
+
+
+func _get_char_name(cid: String) -> String:
+	for sc in scene_characters:
+		if typeof(sc) == TYPE_DICTIONARY and str(sc.get("character_id", "")) == cid:
+			return str(sc.get("name", "Figur"))
+	var ch := CharacterDocument.find_character(_get_bundle(), cid)
+	return str(ch.get("name", "Figur")) if not ch.is_empty() else "Figur"
+
+
 func _get_onpc_display_waypoints(onpc: Dictionary) -> Array[Vector2]:
 	var sp: Array = onpc.get("start_pos", [360.0, 220.0])
 	var tp: Array = onpc.get("target_pos", [620.0, 140.0])
@@ -155,29 +214,32 @@ func _get_onpc_display_waypoints(onpc: Dictionary) -> Array[Vector2]:
 	return ObjectNpcDocument.build_full_path_points(sv, tv, prof, wps)
 
 
-func _get_actor_walk_full_path() -> Array[Vector2]:
-	if str(active_substep.get("actor_action", "none")) != "walk_to":
+func _get_actor_walk_full_path_for(cid: String) -> Array[Vector2]:
+	if cid.is_empty() or not active_actor_motions.has(cid):
 		return []
-	var aid := str(active_substep.get("actor_character_id", ""))
-	var from_l := Vector2(512.0, 580.0)
-	if not aid.is_empty():
-		if simulated_positions.has(aid):
-			from_l = simulated_positions[aid].get("pos", from_l)
-		else:
-			for sc2 in scene_characters:
-				if typeof(sc2) == TYPE_DICTIONARY and str(sc2.get("character_id", "")) == aid:
-					var spa: Array = sc2.get("start_pos", [512.0, 580.0])
-					if spa.size() >= 2:
-						from_l = Vector2(float(spa[0]), float(spa[1]))
-					break
-	var wpa: Array = active_substep.get("actor_target_pos", [640.0, 580.0])
+	var md: Dictionary = active_actor_motions[cid]
+	if str(md.get("action", "none")) != "walk_to":
+		return []
+	var from_l := _get_char_display_pos(cid)
+	var wpa: Array = md.get("target_pos", [640.0, 580.0])
 	var tgt_l := Vector2(float(wpa[0]), float(wpa[1])) if wpa.size() >= 2 else Vector2(640.0, 580.0)
 	return ObjectNpcDocument.build_full_path_points(
 		from_l,
 		tgt_l,
-		str(active_substep.get("actor_path_profile", "straight")),
-		active_substep.get("actor_waypoints", [])
+		str(md.get("path_profile", "straight")),
+		md.get("waypoints", [])
 	)
+
+
+func _ordered_motion_char_ids() -> Array[String]:
+	var out: Array[String] = []
+	if not selected_character_id.is_empty() and active_actor_motions.has(selected_character_id):
+		out.append(selected_character_id)
+	for k in active_actor_motions.keys():
+		var cid := str(k)
+		if not cid.is_empty() and not (cid in out):
+			out.append(cid)
+	return out
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -225,7 +287,25 @@ func _gui_input(event: InputEvent) -> void:
 						accept_event()
 						return
 
-				# 1. ObjektNPC-Zwischenwegpunkte treffen? (höchste Priorität fürs Biegen!)
+				# 1. Figuren-Geh-Zwischenwegpunkt treffen? (für JEDE Figur unabhängig!)
+				for cid in _ordered_motion_char_ids():
+					var a_pts := _get_actor_walk_full_path_for(cid)
+					for wi in range(1, a_pts.size() - 1):
+						if mb.position.distance_to(stage_to_screen(a_pts[wi])) <= 13.0:
+							edit_started.emit()
+							selected_character_id = cid
+							selected_object_npc_id = ""
+							character_selected.emit(cid)
+							_drag_kind = "actor_wp"
+							_drag_char_id = cid
+							_drag_wp_idx = wi - 1
+							_nudge_kind = "actor_wp"
+							_nudge_id = cid
+							_nudge_wp_idx = wi - 1
+							accept_event()
+							return
+
+				# 2. ObjektNPC-Zwischenwegpunkte treffen?
 				for onpc in scene_object_npcs:
 					if typeof(onpc) != TYPE_DICTIONARY or str(onpc.get("behavior", "animate_in_place")) != "move_to_target":
 						continue
@@ -235,6 +315,7 @@ func _gui_input(event: InputEvent) -> void:
 						if mb.position.distance_to(stage_to_screen(pts[wi])) <= 13.0:
 							edit_started.emit()
 							selected_object_npc_id = oid
+							selected_character_id = ""
 							object_npc_selected.emit(oid)
 							_drag_kind = "onpc_wp"
 							_drag_onpc_id = oid
@@ -245,7 +326,29 @@ func _gui_input(event: InputEvent) -> void:
 							accept_event()
 							return
 
-				# 2. ObjektNPC-Zielpunkt-Kreis treffen? -> Zielpunkt live mit der Maus ziehen!
+				# 3. Figuren-Geh-Zielpunkt treffen? (für JEDE Figur unabhängig!)
+				for cid in _ordered_motion_char_ids():
+					var md: Dictionary = active_actor_motions[cid]
+					if str(md.get("action", "none")) != "walk_to":
+						continue
+					var wpa: Array = md.get("target_pos", [640.0, 580.0])
+					if wpa.size() >= 2:
+						var tgt_v := Vector2(float(wpa[0]), float(wpa[1]))
+						if mb.position.distance_to(stage_to_screen(tgt_v)) <= 16.0:
+							edit_started.emit()
+							selected_character_id = cid
+							selected_object_npc_id = ""
+							character_selected.emit(cid)
+							_drag_kind = "walk_target"
+							_drag_char_id = cid
+							_drag_offset = tgt_v - lpos
+							_nudge_kind = "walk_target"
+							_nudge_id = cid
+							_nudge_wp_idx = -1
+							accept_event()
+							return
+
+				# 4. ObjektNPC-Zielpunkt-Kreis treffen?
 				for onpc in scene_object_npcs:
 					if typeof(onpc) != TYPE_DICTIONARY or str(onpc.get("behavior", "animate_in_place")) != "move_to_target":
 						continue
@@ -256,6 +359,7 @@ func _gui_input(event: InputEvent) -> void:
 						if mb.position.distance_to(stage_to_screen(tgt_v)) <= 16.0:
 							edit_started.emit()
 							selected_object_npc_id = oid
+							selected_character_id = ""
 							object_npc_selected.emit(oid)
 							_drag_kind = "onpc_target"
 							_drag_onpc_id = oid
@@ -266,7 +370,29 @@ func _gui_input(event: InputEvent) -> void:
 							accept_event()
 							return
 
-				# 3. ObjektNPC-Startpunkt (Sprite / Marker) treffen? -> ObjektNPC direkt mit der Maus verschieben!
+				# 5. Figur / NPC treffen? (Fokus wechselt sauber auf Figur/NPC!)
+				for sc in scene_characters:
+					if typeof(sc) != TYPE_DICTIONARY:
+						continue
+					var cid := str(sc.get("character_id", ""))
+					var cpos := _get_char_display_pos(cid)
+					var cs := stage_to_screen(cpos)
+					var hit_r := Rect2(cs.x - 36.0, cs.y - 112.0, 72.0, 122.0)
+					if hit_r.has_point(mb.position):
+						edit_started.emit()
+						selected_character_id = cid
+						selected_object_npc_id = ""
+						character_selected.emit(cid)
+						_drag_kind = "char"
+						_drag_char_id = cid
+						_drag_offset = cpos - lpos
+						_nudge_kind = "char"
+						_nudge_id = cid
+						_nudge_wp_idx = -1
+						accept_event()
+						return
+
+				# 6. ObjektNPC-Startpunkt (Sprite / Marker) treffen?
 				for onpc in scene_object_npcs:
 					if typeof(onpc) != TYPE_DICTIONARY:
 						continue
@@ -278,6 +404,7 @@ func _gui_input(event: InputEvent) -> void:
 						if mb.position.distance_to(ss) <= 28.0:
 							edit_started.emit()
 							selected_object_npc_id = oid
+							selected_character_id = ""
 							object_npc_selected.emit(oid)
 							_drag_kind = "onpc_start"
 							_drag_onpc_id = oid
@@ -288,7 +415,7 @@ func _gui_input(event: InputEvent) -> void:
 							accept_event()
 							return
 
-				# 4. Textbox treffen?
+				# 7. Textbox treffen?
 				if _last_text_rect_screen.size.x > 4.0 and _last_text_rect_screen.has_point(mb.position):
 					edit_started.emit()
 					var tpa: Array = active_substep.get("text_pos", [512.0, 645.0])
@@ -300,46 +427,11 @@ func _gui_input(event: InputEvent) -> void:
 					accept_event()
 					return
 
-				# 5. Figuren-Geh-Zwischenwegpunkt oder Geh-Zielpunkt treffen?
-				if str(active_substep.get("actor_action", "none")) == "walk_to":
-					var a_pts := _get_actor_walk_full_path()
-					for wi in range(1, a_pts.size() - 1):
-						if mb.position.distance_to(stage_to_screen(a_pts[wi])) <= 13.0:
-							edit_started.emit()
-							_drag_kind = "actor_wp"
-							_drag_wp_idx = wi - 1
-							_nudge_kind = "actor_wp"
-							_nudge_wp_idx = wi - 1
-							accept_event()
-							return
-					var wpa: Array = active_substep.get("actor_target_pos", [640.0, 580.0])
-					if wpa.size() >= 2:
-						var ws := stage_to_screen(Vector2(float(wpa[0]), float(wpa[1])))
-						if mb.position.distance_to(ws) <= 18.0:
-							edit_started.emit()
-							_drag_kind = "walk_target"
-							_nudge_kind = "walk_target"
-							accept_event()
-							return
-
-				# 6. Figur treffen?
-				for sc in scene_characters:
-					if typeof(sc) != TYPE_DICTIONARY:
-						continue
-					var cid := str(sc.get("character_id", ""))
-					var sp: Array = sc.get("start_pos", [512.0, 580.0])
-					var cpos := Vector2(float(sp[0]), float(sp[1])) if sp.size() >= 2 else Vector2(512.0, 580.0)
-					var cs := stage_to_screen(cpos)
-					var hit_r := Rect2(cs.x - 32.0, cs.y - 104.0, 64.0, 112.0)
-					if hit_r.has_point(mb.position):
-						edit_started.emit()
-						_drag_kind = "char"
-						_drag_char_id = cid
-						_drag_offset = cpos - lpos
-						_nudge_kind = "char"
-						_nudge_id = cid
-						accept_event()
-						return
+				# 8. Klick in eine leere Fläche der Szene -> Fokus komplett aufheben!
+				clear_selection()
+				empty_stage_clicked.emit()
+				accept_event()
+				return
 			else:
 				_drag_kind = ""
 				_drag_char_id = ""
@@ -357,12 +449,12 @@ func _gui_input(event: InputEvent) -> void:
 		elif _drag_kind == "char" and not _drag_char_id.is_empty():
 			var np2 := Vector2(clampf(roundf(lpos.x + _drag_offset.x), 16.0, 1008.0), clampf(roundf(lpos.y + _drag_offset.y), 32.0, 760.0))
 			scene_char_pos_changed.emit(_drag_char_id, np2)
-		elif _drag_kind == "walk_target":
-			var np3 := Vector2(clampf(roundf(lpos.x), 16.0, 1008.0), clampf(roundf(lpos.y), 32.0, 760.0))
-			walk_target_clicked.emit(np3)
-		elif _drag_kind == "actor_wp" and _drag_wp_idx >= 0:
+		elif _drag_kind == "walk_target" and not _drag_char_id.is_empty():
+			var np3 := Vector2(clampf(roundf(lpos.x + _drag_offset.x), 16.0, 1008.0), clampf(roundf(lpos.y + _drag_offset.y), 32.0, 760.0))
+			actor_target_moved.emit(_drag_char_id, np3)
+		elif _drag_kind == "actor_wp" and not _drag_char_id.is_empty() and _drag_wp_idx >= 0:
 			var np_aw := Vector2(clampf(roundf(lpos.x), 8.0, 1016.0), clampf(roundf(lpos.y), 8.0, 760.0))
-			actor_waypoint_moved.emit(_drag_wp_idx, np_aw)
+			actor_waypoint_moved_for.emit(_drag_char_id, _drag_wp_idx, np_aw)
 		elif _drag_kind == "onpc_start" and not _drag_onpc_id.is_empty():
 			var np_os := Vector2(clampf(roundf(lpos.x + _drag_offset.x), 0.0, 1024.0), clampf(roundf(lpos.y + _drag_offset.y), 0.0, 768.0))
 			object_npc_start_moved.emit(_drag_onpc_id, np_os)
@@ -376,7 +468,21 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _try_insert_waypoint_on_line(screen_pos: Vector2, stage_pos: Vector2) -> bool:
-	# 1. Prüfen, ob auf einer ObjektNPC-Pfadlinie geklickt wurde (zuerst markierter, dann alle)
+	# 1. Prüfen, ob auf einer Figuren-Geh-Linie geklickt wurde (zuerst markierte Figur, dann alle!)
+	for cid in _ordered_motion_char_ids():
+		var apts := _get_actor_walk_full_path_for(cid)
+		for i in range(apts.size() - 1):
+			var a := stage_to_screen(apts[i])
+			var b := stage_to_screen(apts[i + 1])
+			if screen_pos.distance_to(Geometry2D.get_closest_point_to_segment(screen_pos, a, b)) <= 14.0:
+				edit_started.emit()
+				selected_character_id = cid
+				selected_object_npc_id = ""
+				character_selected.emit(cid)
+				actor_waypoint_added_for.emit(cid, stage_pos)
+				return true
+
+	# 2. Prüfen, ob auf einer ObjektNPC-Pfadlinie geklickt wurde
 	var ordered: Array = []
 	for o in scene_object_npcs:
 		if typeof(o) == TYPE_DICTIONARY and str(o.get("id", "")) == selected_object_npc_id:
@@ -395,23 +501,21 @@ func _try_insert_waypoint_on_line(screen_pos: Vector2, stage_pos: Vector2) -> bo
 				edit_started.emit()
 				var oid := str(onpc.get("id", ""))
 				selected_object_npc_id = oid
+				selected_character_id = ""
 				object_npc_selected.emit(oid)
 				object_npc_waypoint_added.emit(oid, stage_pos)
 				return true
-
-	# 2. Prüfen, ob auf der Figuren-Geh-Linie geklickt wurde
-	var apts := _get_actor_walk_full_path()
-	for i in range(apts.size() - 1):
-		var a := stage_to_screen(apts[i])
-		var b := stage_to_screen(apts[i + 1])
-		if screen_pos.distance_to(Geometry2D.get_closest_point_to_segment(screen_pos, a, b)) <= 14.0:
-			edit_started.emit()
-			actor_waypoint_added.emit(stage_pos)
-			return true
 	return false
 
 
 func _try_remove_waypoint_at(screen_pos: Vector2) -> bool:
+	for cid in _ordered_motion_char_ids():
+		var apts := _get_actor_walk_full_path_for(cid)
+		for wi in range(1, apts.size() - 1):
+			if screen_pos.distance_to(stage_to_screen(apts[wi])) <= 14.0:
+				edit_started.emit()
+				actor_waypoint_removed_for.emit(cid, wi - 1)
+				return true
 	for onpc in scene_object_npcs:
 		if typeof(onpc) != TYPE_DICTIONARY or str(onpc.get("behavior", "animate_in_place")) != "move_to_target":
 			continue
@@ -421,20 +525,17 @@ func _try_remove_waypoint_at(screen_pos: Vector2) -> bool:
 				edit_started.emit()
 				object_npc_waypoint_removed.emit(str(onpc.get("id", "")), wi - 1)
 				return true
-	var apts := _get_actor_walk_full_path()
-	for wi in range(1, apts.size() - 1):
-		if screen_pos.distance_to(stage_to_screen(apts[wi])) <= 14.0:
-			edit_started.emit()
-			actor_waypoint_removed.emit(wi - 1)
-			return true
 	return false
 
 
 func _apply_keyboard_nudge(delta: Vector2) -> bool:
-	# Fallback auf ausgewählten ObjektNPC, falls noch nichts direkt geklickt wurde
-	if _nudge_kind.is_empty() and not selected_object_npc_id.is_empty():
-		_nudge_kind = "onpc_start"
-		_nudge_id = selected_object_npc_id
+	if _nudge_kind.is_empty():
+		if not selected_character_id.is_empty():
+			_nudge_kind = "char"
+			_nudge_id = selected_character_id
+		elif not selected_object_npc_id.is_empty():
+			_nudge_kind = "onpc_start"
+			_nudge_id = selected_object_npc_id
 	if _nudge_kind == "onpc_start" and not _nudge_id.is_empty():
 		var o := _find_onpc_by_id(_nudge_id)
 		if o.is_empty():
@@ -467,11 +568,18 @@ func _apply_keyboard_nudge(delta: Vector2) -> bool:
 				var np := Vector2(clampf(float(sp[0]) + delta.x, 16.0, 1008.0), clampf(float(sp[1]) + delta.y, 32.0, 760.0))
 				scene_char_pos_changed.emit(_nudge_id, np)
 				return true
-	if _nudge_kind == "walk_target" and str(active_substep.get("actor_action", "none")) == "walk_to":
-		var wpa: Array = active_substep.get("actor_target_pos", [640.0, 580.0])
+	if _nudge_kind == "walk_target" and not _nudge_id.is_empty() and active_actor_motions.has(_nudge_id):
+		var md: Dictionary = active_actor_motions[_nudge_id]
+		var wpa: Array = md.get("target_pos", [640.0, 580.0])
 		if wpa.size() >= 2:
 			var np := Vector2(clampf(float(wpa[0]) + delta.x, 16.0, 1008.0), clampf(float(wpa[1]) + delta.y, 32.0, 760.0))
-			walk_target_clicked.emit(np)
+			actor_target_moved.emit(_nudge_id, np)
+			return true
+	if _nudge_kind == "actor_wp" and not _nudge_id.is_empty() and _nudge_wp_idx >= 0:
+		var apts := _get_actor_walk_full_path_for(_nudge_id)
+		if _nudge_wp_idx + 1 < apts.size() - 1:
+			var wp := apts[_nudge_wp_idx + 1] + delta
+			actor_waypoint_moved_for.emit(_nudge_id, _nudge_wp_idx, Vector2(clampf(wp.x, 8.0, 1016.0), clampf(wp.y, 8.0, 760.0)))
 			return true
 	if _nudge_kind == "text" and not active_substep.is_empty():
 		var tpa: Array = active_substep.get("text_pos", [512.0, 645.0])
@@ -506,7 +614,40 @@ func _draw() -> void:
 		)
 	draw_rect(stage_rect, Color("#3B82F6"), false, 1.8)
 
-	# 2. Platzierte Figuren (ohne Walkmap!)
+	# 2. Eigene Geh-Pfade, Zwischenpunkte & Zielpunkte für JEDE Spielfigur & JEDEN NPC!
+	for cid in _ordered_motion_char_ids():
+		var apts := _get_actor_walk_full_path_for(cid)
+		if apts.size() < 2:
+			continue
+		var is_sel_char := (cid == selected_character_id and not cid.is_empty())
+		var line_col := Color("#FACC15") if is_sel_char else Color("#22D3EE")
+		var line_w := 2.8 if is_sel_char else 2.0
+		for pi in range(apts.size() - 1):
+			draw_dashed_line(stage_to_screen(apts[pi]), stage_to_screen(apts[pi + 1]), line_col, line_w, 7.0)
+		for wi in range(1, apts.size() - 1):
+			var ws := stage_to_screen(apts[wi])
+			draw_circle(ws, 6.5 if is_sel_char else 4.8, Color("#F97316") if is_sel_char else Color("#FB923C"))
+			draw_arc(ws, 6.5 if is_sel_char else 4.8, 0.0, TAU, 16, Color("#FFFFFF"), 1.4)
+			if is_sel_char:
+				draw_string(font, Vector2(ws.x - 16.0, ws.y - 9.0), "P%d" % wi, HORIZONTAL_ALIGNMENT_CENTER, 32.0, 10, Color("#FDBA74"))
+		var target_l := apts[apts.size() - 1]
+		var target_s := stage_to_screen(target_l)
+		var tr := 8.5 if is_sel_char else 6.8
+		draw_circle(target_s, tr, line_col)
+		draw_arc(target_s, tr, 0.0, TAU, 18, Color("#0F172A"), 1.8)
+		draw_circle(target_s, 3.0, Color("#0F172A"))
+		var cname := _get_char_name(cid)
+		draw_string(
+			font,
+			Vector2(target_s.x - 75.0, target_s.y - 13.0),
+			"%s → Ziel (%d,%d)" % [cname, int(target_l.x), int(target_l.y)],
+			HORIZONTAL_ALIGNMENT_CENTER,
+			150.0,
+			10,
+			Color("#FEF08A") if is_sel_char else Color("#67E8F9")
+		)
+
+	# 3. Platzierte Figuren (ohne Walkmap!) – mit goldenem Fokus-Rahmen wenn ausgewählt!
 	for sc in scene_characters:
 		if typeof(sc) != TYPE_DICTIONARY:
 			continue
@@ -518,9 +659,10 @@ func _draw() -> void:
 			var sim: Dictionary = simulated_positions[cid]
 			lpos = sim.get("pos", lpos)
 			facing = str(sim.get("facing", facing))
-		_draw_preview_character(bundle, cid, str(sc.get("name", "Figur")), lpos, facing, stage_rect, scale_f, font)
+		var is_sel_c := (cid == selected_character_id and not cid.is_empty())
+		_draw_preview_character(bundle, cid, str(sc.get("name", "Figur")), lpos, facing, stage_rect, scale_f, font, is_sel_c)
 
-	# 2b. Platzierte ObjektNPCs inkl. ziehbarer Start-/Zielpunkte & Kurven-/Wegpunkt-Linien!
+	# 4. Platzierte ObjektNPCs inkl. ziehbarer Start-/Zielpunkte & Kurven-/Wegpunkt-Linien!
 	for onpc in scene_object_npcs:
 		if typeof(onpc) != TYPE_DICTIONARY:
 			continue
@@ -533,21 +675,18 @@ func _draw() -> void:
 		var tex: Texture2D = _load_tex(str(frames[0])) if not frames.is_empty() else null
 		var sc_f := clampf(float(onpc.get("scale", 1.0)), 0.1, 4.0)
 
-		# Pfadlinie + Zwischenwegpunkte + Zielpunkt ZUERST zeichnen, damit Startsprite sauber darüber liegt
 		if str(onpc.get("behavior", "animate_in_place")) == "move_to_target":
 			var pts := _get_onpc_display_waypoints(onpc)
 			var line_col := Color("#FACC15") if is_sel else Color("#2DD4BF")
 			var line_w := 2.8 if is_sel else 2.0
 			for pi in range(pts.size() - 1):
 				draw_dashed_line(stage_to_screen(pts[pi]), stage_to_screen(pts[pi + 1]), line_col, line_w, 6.0)
-			# Zwischenwegpunkte (mit Maus ziehbar!)
 			for wi in range(1, pts.size() - 1):
 				var ws := stage_to_screen(pts[wi])
 				draw_circle(ws, 6.5 if is_sel else 4.8, Color("#F97316") if is_sel else Color("#FB923C"))
 				draw_arc(ws, 6.5 if is_sel else 4.8, 0.0, TAU, 16, Color("#FFF7ED"), 1.4)
 				if is_sel:
 					draw_string(font, Vector2(ws.x - 16.0, ws.y - 9.0), "P%d" % wi, HORIZONTAL_ALIGNMENT_CENTER, 32.0, 10, Color("#FDBA74"))
-			# Ziehbarer Zielpunkt-Anfasser
 			var tgt_l := pts[pts.size() - 1]
 			var tgt_s := stage_to_screen(tgt_l)
 			var tgt_r := 8.5 if is_sel else 6.8
@@ -563,30 +702,14 @@ func _draw() -> void:
 			var trect := Rect2(start_s.x - sw * 0.5, start_s.y - sh * 0.5, sw, sh)
 			draw_texture_rect(tex, trect, false)
 			if is_sel:
-				draw_rect(trect.grow(3.0), Color("#FACC15"), false, 2.0)
+				draw_rect(trect.grow(3.0), Color("#FACC15"), false, 2.2)
 		else:
 			draw_circle(start_s, 14.0, Color("#14B8A6"))
 			draw_arc(start_s, 14.0, 0.0, TAU, 20, Color("#FACC15") if is_sel else Color("#CCFBF1"), 2.2 if is_sel else 1.6)
 		var lbl_col := Color("#FEF08A") if is_sel else Color("#5EEAD4")
 		draw_string(font, Vector2(start_s.x - 65.0, start_s.y - 18.0), "🐦 %s" % str(onpc.get("name", "ObjektNPC")), HORIZONTAL_ALIGNMENT_CENTER, 130.0, 11, lbl_col)
 
-	# 3. Geh-Pfad, Zwischenpunkte & Zielpunkt, wenn im aktuellen Unterschritt „Gehen bis Zielpunkt“ aktiv ist
-	if str(active_substep.get("actor_action", "none")) == "walk_to":
-		var apts := _get_actor_walk_full_path()
-		if apts.size() >= 2:
-			for pi in range(apts.size() - 1):
-				draw_dashed_line(stage_to_screen(apts[pi]), stage_to_screen(apts[pi + 1]), Color("#22D3EE"), 2.4, 7.0)
-			for wi in range(1, apts.size() - 1):
-				var ws := stage_to_screen(apts[wi])
-				draw_circle(ws, 6.0, Color("#F97316"))
-				draw_arc(ws, 6.0, 0.0, TAU, 16, Color("#FFFFFF"), 1.4)
-			var target_l := apts[apts.size() - 1]
-			var target_s := stage_to_screen(target_l)
-			draw_circle(target_s, 8.0, Color("#22D3EE"))
-			draw_circle(target_s, 3.5, Color("#0F172A"))
-			draw_string(font, Vector2(target_s.x - 55.0, target_s.y - 12.0), "Ziel (%d,%d)" % [int(target_l.x), int(target_l.y)], HORIZONTAL_ALIGNMENT_CENTER, 110.0, 11, Color("#67E8F9"))
-
-	# 4. Frei ziehbare Textbox des aktuellen Unterschritts
+	# 5. Frei ziehbare Textbox des aktuellen Unterschritts
 	_last_text_rect_screen = Rect2()
 	var text := str(active_substep.get("text", "")).strip_edges()
 	if not text.is_empty():
@@ -629,7 +752,7 @@ func _draw() -> void:
 			draw_string(step_font, pos, ln, HORIZONTAL_ALIGNMENT_CENTER, box.size.x - pad_x * 2.0, fsize, text_col)
 			ty += line_h
 
-	# 5. Kleines Black.bmp-Badge oben rechts, wenn aktiviert
+	# 6. Kleines Black.bmp-Badge oben rechts, wenn aktiviert
 	if show_black_fade_badge:
 		var br := Rect2(stage_rect.end.x - 172.0, stage_rect.position.y + 6.0, 166.0, 22.0)
 		draw_rect(br, Color(0.05, 0.05, 0.08, 0.85), true)
@@ -645,7 +768,8 @@ func _draw_preview_character(
 	facing: String,
 	stage_rect: Rect2,
 	scale_f: float,
-	font: Font
+	font: Font,
+	is_selected: bool = false
 ) -> void:
 	var foot := stage_rect.position + lpos * scale_f
 	var ch := CharacterDocument.find_character(bundle, cid) if not cid.is_empty() else {}
@@ -653,22 +777,27 @@ func _draw_preview_character(
 	var tex := _load_tex(frame_path) if not frame_path.is_empty() else null
 	var cscale := clampf(float(ch.get("scale", 1.0)), 0.1, 5.0) if not ch.is_empty() else 1.0
 	var top_y := foot.y - 84.0 * scale_f
+	var box_rect := Rect2(foot.x - 20.0 * scale_f, foot.y - 86.0 * scale_f, 40.0 * scale_f, 88.0 * scale_f)
 	if tex != null:
 		var sw := float(tex.get_width()) * cscale * scale_f
 		var sh := float(tex.get_height()) * cscale * scale_f
 		var srect := Rect2(foot.x - sw * 0.5, foot.y - sh, sw, sh)
 		draw_texture_rect(tex, srect, false)
 		top_y = srect.position.y
+		box_rect = srect
 	else:
 		var w := 34.0 * scale_f
 		var h := 82.0 * scale_f
 		draw_rect(Rect2(foot.x - w * 0.5, foot.y - h * 0.72, w, h * 0.72), Color("#38BDF8"), true)
 		draw_circle(Vector2(foot.x, foot.y - h * 0.86), w * 0.36, Color("#FDE68A"))
 		top_y = foot.y - h
-	draw_circle(foot, 4.5, Color("#F59E0B"))
+		box_rect = Rect2(foot.x - w * 0.5, foot.y - h, w, h)
+	if is_selected:
+		draw_rect(box_rect.grow(4.0), Color("#FACC15"), false, 2.4)
+	draw_circle(foot, 5.5 if is_selected else 4.5, Color("#FACC15") if is_selected else Color("#F59E0B"))
 	var dir_lbl: String = str({"front": "↓", "back": "↑", "left": "←", "right": "→"}.get(facing, "↓"))
 	var cname := str(ch.get("name", fallback_name)) if not ch.is_empty() else fallback_name
-	draw_string(font, Vector2(foot.x - 75.0, top_y - 6.0), "%s %s" % [cname, dir_lbl], HORIZONTAL_ALIGNMENT_CENTER, 150.0, 11, Color("#FEF08A"))
+	draw_string(font, Vector2(foot.x - 75.0, top_y - 7.0), "%s %s" % [cname, dir_lbl], HORIZONTAL_ALIGNMENT_CENTER, 150.0, 11, Color("#FEF08A") if is_selected else Color("#E2E8F0"))
 
 
 func _wrap_lines(font: Font, text: String, fsize: int, max_w: float) -> Array[String]:

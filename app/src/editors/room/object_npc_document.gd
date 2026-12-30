@@ -140,7 +140,100 @@ static func instantiate_from_library(
 	var sp := Vector2(float(inst["start_pos"][0]), float(inst["start_pos"][1]))
 	var tp := Vector2(float(inst["target_pos"][0]), float(inst["target_pos"][1]))
 	inst["waypoints"] = generate_profile_waypoints(sp, tp, str(inst["path_profile"]))
+	sync_start_target_to_state_a(inst)
 	return inst
+
+
+static func sync_start_target_to_state_a(entry: Dictionary) -> void:
+	## Hält state_transforms["A"] synchron zu start_pos und target_pos, damit Story- und Raum-Laufzeit immer die aktuelle Position nutzen.
+	if not entry.has("state_transforms") or typeof(entry["state_transforms"]) != TYPE_DICTIONARY:
+		entry["state_transforms"] = {}
+	var st_map: Dictionary = entry["state_transforms"]
+	if not st_map.has("A") or typeof(st_map["A"]) != TYPE_DICTIONARY:
+		st_map["A"] = {}
+	var sp: Array = entry.get("start_pos", [360.0, 220.0])
+	var tp: Array = entry.get("target_pos", [620.0, 140.0])
+	st_map["A"]["position"] = [float(sp[0]), float(sp[1])] if sp.size() >= 2 else [360.0, 220.0]
+	st_map["A"]["target_pos"] = [float(tp[0]), float(tp[1])] if tp.size() >= 2 else [620.0, 140.0]
+
+
+static func sync_library_from_bundle(bundle: Dictionary) -> int:
+	## Übernimmt im Projekt platzierte ObjektNPCs (Prolog, Epilog, Zwischensequenzen, Räume) automatisch in die Bibliothek (Werkzeuge -> ObjektNPC),
+	## sofern sie dort noch nicht vorhanden sind – ideal für ältere Projekte & das Test-Adventure!
+	var lib := get_library(bundle)
+	var existing_ids: Dictionary = {}
+	var existing_sigs: Dictionary = {}
+	for e in lib:
+		if typeof(e) == TYPE_DICTIONARY:
+			existing_ids[str(e.get("id", ""))] = true
+			var sig := "%s|%s" % [str(e.get("name", "")).strip_edges().to_lower(), "|".join(PackedStringArray(e.get("frames", [])))]
+			existing_sigs[sig] = true
+
+	var candidates: Array = []
+	var ss: Variant = bundle.get("story_sequences", {})
+	if typeof(ss) == TYPE_DICTIONARY:
+		for bucket_key in ["prologs", "epilogs", "named_cutscenes"]:
+			var bucket: Variant = (ss as Dictionary).get(bucket_key, {})
+			if typeof(bucket) != TYPE_DICTIONARY:
+				continue
+			for seq_v in (bucket as Dictionary).values():
+				if typeof(seq_v) != TYPE_DICTIONARY:
+					continue
+				for ms in (seq_v as Dictionary).get("main_steps", []):
+					if typeof(ms) != TYPE_DICTIONARY:
+						continue
+					for o1 in (ms as Dictionary).get("object_npcs", []):
+						if typeof(o1) == TYPE_DICTIONARY:
+							candidates.append(o1)
+					for sub in (ms as Dictionary).get("substeps", []):
+						if typeof(sub) == TYPE_DICTIONARY:
+							for o2 in (sub as Dictionary).get("object_npcs", []):
+								if typeof(o2) == TYPE_DICTIONARY:
+									candidates.append(o2)
+	var rooms: Variant = bundle.get("rooms", {})
+	if typeof(rooms) == TYPE_DICTIONARY:
+		for rv in (rooms as Dictionary).values():
+			if typeof(rv) == TYPE_DICTIONARY:
+				for o3 in (rv as Dictionary).get("object_npcs", []):
+					if typeof(o3) == TYPE_DICTIONARY:
+						candidates.append(o3)
+
+	var added := 0
+	for cand in candidates:
+		var o: Dictionary = cand
+		ensure_defaults(o)
+		var src_id := str(o.get("source_library_id", ""))
+		if not src_id.is_empty() and existing_ids.has(src_id):
+			continue
+		var frames_arr: Array = o.get("frames", [])
+		var name_str := str(o.get("name", "ObjektNPC")).strip_edges()
+		if name_str.is_empty():
+			name_str = "ObjektNPC"
+		var sig := "%s|%s" % [name_str.to_lower(), "|".join(PackedStringArray(frames_arr))]
+		if existing_sigs.has(sig):
+			continue
+		var tpl_id := "objlib_" + IdGenerator.slugify(name_str)
+		if existing_ids.has(tpl_id):
+			tpl_id = IdGenerator.generate("objlib", name_str)
+		var tpl := {
+			"id": tpl_id,
+			"name": name_str,
+			"category": str(o.get("category", "tiere")),
+			"frames": frames_arr.duplicate(),
+			"frame_interval_sec": maxf(0.03, float(o.get("frame_interval_sec", 0.25))),
+			"behavior": str(o.get("behavior", "animate_in_place")),
+			"move_speed": maxf(10.0, float(o.get("move_speed", 180.0))),
+			"after_reach": str(o.get("after_reach", "hide_at_target")),
+			"path_profile": str(o.get("path_profile", "straight")),
+			"scale": clampf(float(o.get("scale", 1.0)), 0.1, 5.0),
+			"layer_level": int(o.get("layer_level", 4)),
+		}
+		lib.append(tpl)
+		o["source_library_id"] = tpl_id
+		existing_ids[tpl_id] = true
+		existing_sigs[sig] = true
+		added += 1
+	return added
 
 
 # ==============================================================================
@@ -473,18 +566,19 @@ static func import_media_as_frames(file_path: String, project_dir: String) -> Di
 	return {"ok": true, "paths": out_paths, "error": ""}
 
 
-static func create_runtime_state(entry: Dictionary, state_key: String = "A", auto_trigger: bool = false) -> Dictionary:
+static func create_runtime_state(entry: Dictionary, state_key: String = "A", auto_trigger: bool = false, use_state_transforms: bool = true) -> Dictionary:
 	ensure_defaults(entry)
 	var sp: Array = entry.get("start_pos", [360.0, 220.0])
 	var tp: Array = entry.get("target_pos", [620.0, 140.0])
-	var st_map: Dictionary = entry.get("state_transforms", {})
-	var sk := RoomDocument.normalize_state_key(state_key)
-	if st_map.has(sk) and typeof(st_map[sk]) == TYPE_DICTIONARY:
-		var td: Dictionary = st_map[sk]
-		if td.has("position") and typeof(td["position"]) == TYPE_ARRAY and (td["position"] as Array).size() >= 2:
-			sp = td["position"]
-		if td.has("target_pos") and typeof(td["target_pos"]) == TYPE_ARRAY and (td["target_pos"] as Array).size() >= 2:
-			tp = td["target_pos"]
+	if use_state_transforms:
+		var st_map: Dictionary = entry.get("state_transforms", {})
+		var sk := RoomDocument.normalize_state_key(state_key)
+		if st_map.has(sk) and typeof(st_map[sk]) == TYPE_DICTIONARY:
+			var td: Dictionary = st_map[sk]
+			if td.has("position") and typeof(td["position"]) == TYPE_ARRAY and (td["position"] as Array).size() >= 2:
+				sp = td["position"]
+			if td.has("target_pos") and typeof(td["target_pos"]) == TYPE_ARRAY and (td["target_pos"] as Array).size() >= 2:
+				tp = td["target_pos"]
 
 	var start_v := Vector2(float(sp[0]), float(sp[1])) if sp.size() >= 2 else Vector2(360.0, 220.0)
 	var target_v := Vector2(float(tp[0]), float(tp[1])) if tp.size() >= 2 else Vector2(620.0, 140.0)

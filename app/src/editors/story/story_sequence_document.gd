@@ -121,6 +121,7 @@ static func create_default_substep(text: String = "Hier steht dein Text …") ->
 		"actor_after_reach": "stay", # "stay", "hide_at_target", "fade_out_at_target"
 		"actor_path_profile": "straight",
 		"actor_waypoints": [],
+		"actor_motions": {}, # char_id -> {action, facing, target_pos, walk_speed, after_reach, path_profile, waypoints}
 		"object_npcs": [], # ObjektNPCs, die exakt bei diesem Unterschritt starten
 		"voice_file": "",
 		"voice_volume_pct": 100,
@@ -192,6 +193,23 @@ static func ensure_substep_defaults(sub: Dictionary) -> Dictionary:
 		sub["actor_path_profile"] = "straight"
 	if not sub.has("actor_waypoints") or typeof(sub["actor_waypoints"]) != TYPE_ARRAY:
 		sub["actor_waypoints"] = []
+	if not sub.has("actor_motions") or typeof(sub["actor_motions"]) != TYPE_DICTIONARY:
+		sub["actor_motions"] = {}
+	# Abwärtskompatibel: falls eine alte Sequenz nur actor_character_id + actor_action gesetzt hat, automatisch in actor_motions spiegeln
+	var legacy_aid := str(sub.get("actor_character_id", "")).strip_edges()
+	var legacy_act := str(sub.get("actor_action", "none"))
+	var amap: Dictionary = sub["actor_motions"]
+	if not legacy_aid.is_empty() and legacy_act != "none" and not amap.has(legacy_aid):
+		amap[legacy_aid] = {
+			"character_id": legacy_aid,
+			"action": legacy_act,
+			"facing": str(sub.get("actor_facing", "front")),
+			"target_pos": (sub.get("actor_target_pos", [640.0, 580.0]) as Array).duplicate(),
+			"walk_speed": maxf(20.0, float(sub.get("actor_walk_speed", 180.0))),
+			"after_reach": str(sub.get("actor_after_reach", "stay")),
+			"path_profile": str(sub.get("actor_path_profile", "straight")),
+			"waypoints": (sub.get("actor_waypoints", []) as Array).duplicate(true),
+		}
 	if not sub.has("object_npcs") or typeof(sub["object_npcs"]) != TYPE_ARRAY:
 		sub["object_npcs"] = []
 	if not sub.has("voice_file"):
@@ -486,11 +504,138 @@ static func set_scene_character(main_step: Dictionary, char_id: String, char_nam
 
 static func remove_scene_character(main_step: Dictionary, char_id: String) -> bool:
 	var chars: Array = main_step.get("scene_characters", [])
+	var removed := false
 	for i in range(chars.size()):
 		if typeof(chars[i]) == TYPE_DICTIONARY and str(chars[i].get("character_id", "")) == char_id:
 			chars.remove_at(i)
-			return true
-	return false
+			removed = true
+			break
+	if removed:
+		for sub in main_step.get("substeps", []):
+			if typeof(sub) == TYPE_DICTIONARY:
+				if sub.has("actor_motions") and typeof(sub["actor_motions"]) == TYPE_DICTIONARY:
+					(sub["actor_motions"] as Dictionary).erase(char_id)
+				if str(sub.get("actor_character_id", "")) == char_id:
+					sub["actor_character_id"] = ""
+					sub["actor_action"] = "none"
+	return removed
+
+
+static func get_substep_actor_motions(sub: Dictionary) -> Dictionary:
+	## Liefert eine Map char_id -> eigenes Bewegungs-/Blick-Profil für ALLE Figuren dieses Unterschritts.
+	## Jede Spielfigur und jeder NPC hat damit seine EIGENE Strich-Linie, Zielpunkt, Wegpunkte & Zielverhalten!
+	var out: Dictionary = {}
+	var raw_map: Variant = sub.get("actor_motions", {})
+	if typeof(raw_map) == TYPE_DICTIONARY:
+		for k in (raw_map as Dictionary).keys():
+			var cid := str(k).strip_edges()
+			var mv: Variant = (raw_map as Dictionary)[k]
+			if cid.is_empty() or typeof(mv) != TYPE_DICTIONARY:
+				continue
+			var md: Dictionary = mv
+			var act := str(md.get("action", "none"))
+			if not (act in ["none", "stand_look", "walk_to"]):
+				act = "none"
+			var tp: Array = md.get("target_pos", [640.0, 580.0]) if typeof(md.get("target_pos", [])) == TYPE_ARRAY else [640.0, 580.0]
+			out[cid] = {
+				"character_id": cid,
+				"action": act,
+				"facing": str(md.get("facing", "front")),
+				"target_pos": [float(tp[0]), float(tp[1])] if tp.size() >= 2 else [640.0, 580.0],
+				"walk_speed": maxf(20.0, float(md.get("walk_speed", 180.0))),
+				"after_reach": str(md.get("after_reach", "stay")),
+				"path_profile": str(md.get("path_profile", "straight")),
+				"waypoints": (md.get("waypoints", []) as Array).duplicate(true) if typeof(md.get("waypoints", [])) == TYPE_ARRAY else [],
+			}
+	# Legacy-Fallback (falls ein Test oder eine alte JSON-Datei direkt actor_character_id / actor_action gesetzt hat)
+	var legacy_aid := str(sub.get("actor_character_id", "")).strip_edges()
+	var legacy_act := str(sub.get("actor_action", "none"))
+	if not legacy_aid.is_empty() and legacy_act != "none" and not out.has(legacy_aid):
+		var ltp: Array = sub.get("actor_target_pos", [640.0, 580.0]) if typeof(sub.get("actor_target_pos", [])) == TYPE_ARRAY else [640.0, 580.0]
+		out[legacy_aid] = {
+			"character_id": legacy_aid,
+			"action": legacy_act,
+			"facing": str(sub.get("actor_facing", "front")),
+			"target_pos": [float(ltp[0]), float(ltp[1])] if ltp.size() >= 2 else [640.0, 580.0],
+			"walk_speed": maxf(20.0, float(sub.get("actor_walk_speed", 180.0))),
+			"after_reach": str(sub.get("actor_after_reach", "stay")),
+			"path_profile": str(sub.get("actor_path_profile", "straight")),
+			"waypoints": (sub.get("actor_waypoints", []) as Array).duplicate(true) if typeof(sub.get("actor_waypoints", [])) == TYPE_ARRAY else [],
+		}
+	return out
+
+
+static func get_actor_motion(sub: Dictionary, char_id: String, default_start_pos: Vector2 = Vector2(512.0, 580.0)) -> Dictionary:
+	## Liefert das eigene Bewegungs-Objekt genau einer Figur (oder einen frischen Standard-Vorschlag neben ihrem Startpunkt).
+	var motions := get_substep_actor_motions(sub)
+	if motions.has(char_id):
+		return motions[char_id]
+	var default_tx := clampf(roundf(default_start_pos.x + (150.0 if default_start_pos.x < 780.0 else -150.0)), 40.0, 984.0)
+	var default_ty := clampf(roundf(default_start_pos.y), 40.0, 740.0)
+	return {
+		"character_id": char_id,
+		"action": "none",
+		"facing": "front",
+		"target_pos": [default_tx, default_ty],
+		"walk_speed": 180.0,
+		"after_reach": "stay",
+		"path_profile": "straight",
+		"waypoints": [],
+	}
+
+
+static func set_actor_motion(sub: Dictionary, char_id: String, motion: Dictionary) -> Dictionary:
+	## Speichert Aktion, eigenen Zielpunkt, eigenes Weg-Profil & Zielverhalten exklusiv für diese Figur.
+	if char_id.is_empty():
+		return {}
+	if not sub.has("actor_motions") or typeof(sub["actor_motions"]) != TYPE_DICTIONARY:
+		sub["actor_motions"] = {}
+	var tp: Array = motion.get("target_pos", [640.0, 580.0]) if typeof(motion.get("target_pos", [])) == TYPE_ARRAY else [640.0, 580.0]
+	var clean := {
+		"character_id": char_id,
+		"action": str(motion.get("action", "none")) if str(motion.get("action", "none")) in ["none", "stand_look", "walk_to"] else "none",
+		"facing": str(motion.get("facing", "front")) if str(motion.get("facing", "front")) in ["front", "back", "left", "right"] else "front",
+		"target_pos": [clampf(roundf(float(tp[0])), 0.0, 1024.0), clampf(roundf(float(tp[1])), 0.0, 768.0)] if tp.size() >= 2 else [640.0, 580.0],
+		"walk_speed": maxf(20.0, float(motion.get("walk_speed", 180.0))),
+		"after_reach": str(motion.get("after_reach", "stay")) if str(motion.get("after_reach", "stay")) in ["stay", "hide_at_target", "fade_out_at_target"] else "stay",
+		"path_profile": str(motion.get("path_profile", "straight")),
+		"waypoints": (motion.get("waypoints", []) as Array).duplicate(true) if typeof(motion.get("waypoints", [])) == TYPE_ARRAY else [],
+	}
+	var amap: Dictionary = sub["actor_motions"]
+	if str(clean["action"]) == "none":
+		amap.erase(char_id)
+	else:
+		amap[char_id] = clean
+
+	# Legacy-Felder für die primäre Figur sauber synchron halten (100 % abwärtskompatibel!)
+	var cur_legacy := str(sub.get("actor_character_id", "")).strip_edges()
+	if cur_legacy == char_id or (cur_legacy.is_empty() and str(clean["action"]) != "none"):
+		if str(clean["action"]) == "none":
+			# Falls eine andere Figur noch eine Aktion hat, diese als Legacy-Spiegel setzen
+			if not amap.is_empty():
+				var first_k := str(amap.keys()[0])
+				var fm: Dictionary = amap[first_k]
+				sub["actor_character_id"] = first_k
+				sub["actor_action"] = str(fm["action"])
+				sub["actor_facing"] = str(fm["facing"])
+				sub["actor_target_pos"] = (fm["target_pos"] as Array).duplicate()
+				sub["actor_walk_speed"] = float(fm["walk_speed"])
+				sub["actor_after_reach"] = str(fm["after_reach"])
+				sub["actor_path_profile"] = str(fm["path_profile"])
+				sub["actor_waypoints"] = (fm["waypoints"] as Array).duplicate(true)
+			else:
+				sub["actor_character_id"] = ""
+				sub["actor_action"] = "none"
+		else:
+			sub["actor_character_id"] = char_id
+			sub["actor_action"] = str(clean["action"])
+			sub["actor_facing"] = str(clean["facing"])
+			sub["actor_target_pos"] = (clean["target_pos"] as Array).duplicate()
+			sub["actor_walk_speed"] = float(clean["walk_speed"])
+			sub["actor_after_reach"] = str(clean["after_reach"])
+			sub["actor_path_profile"] = str(clean["path_profile"])
+			sub["actor_waypoints"] = (clean["waypoints"] as Array).duplicate(true)
+	return clean
 
 
 static func add_object_npc_to_main_step(main_step: Dictionary, obj_npc: Dictionary) -> Dictionary:
@@ -620,6 +765,7 @@ static func _make_flat_entry(
 		"actor_after_reach": str(sub.get("actor_after_reach", "stay")),
 		"actor_path_profile": str(sub.get("actor_path_profile", "straight")),
 		"actor_waypoints": (sub.get("actor_waypoints", []) as Array).duplicate(true),
+		"actor_motions": get_substep_actor_motions(sub).duplicate(true),
 		"voice_file": str(sub.get("voice_file", "")),
 		"voice_volume_pct": clampi(int(sub.get("voice_volume_pct", 100)), 0, 150),
 		"advance_mode": str(sub.get("advance_mode", "click")),
@@ -722,27 +868,30 @@ static func compute_state_before_flat_index(seq: Dictionary, flat_steps: Array[D
 		var fs := flat_steps[i]
 		if int(fs["main_idx"]) != target_main_idx:
 			continue
-		var aid := str(fs.get("actor_character_id", ""))
-		if aid.is_empty() or not char_map.has(aid):
-			continue
-		var act := str(fs.get("actor_action", "none"))
-		if act == "stand_look":
-			char_map[aid]["facing"] = str(fs.get("actor_facing", "front"))
-			char_map[aid]["visible"] = true
-			char_map[aid]["alpha"] = 1.0
-		elif act == "walk_to":
-			var tp: Array = fs.get("actor_target_pos", [640.0, 580.0])
-			var target_v := Vector2(float(tp[0]), float(tp[1])) if tp.size() >= 2 else Vector2(640.0, 580.0)
-			var old_v: Vector2 = char_map[aid]["pos"]
-			char_map[aid]["facing"] = compute_facing_from_delta(target_v - old_v, str(char_map[aid]["facing"]))
-			char_map[aid]["pos"] = target_v
-			var ar := str(fs.get("actor_after_reach", "stay"))
-			if ar == "hide_at_target" or ar == "fade_out_at_target":
-				char_map[aid]["visible"] = false
-				char_map[aid]["alpha"] = 0.0
-			else:
+		var motions := get_substep_actor_motions(fs)
+		for aid_k in motions.keys():
+			var aid := str(aid_k)
+			if aid.is_empty() or not char_map.has(aid):
+				continue
+			var md: Dictionary = motions[aid_k]
+			var act := str(md.get("action", "none"))
+			if act == "stand_look":
+				char_map[aid]["facing"] = str(md.get("facing", "front"))
 				char_map[aid]["visible"] = true
 				char_map[aid]["alpha"] = 1.0
+			elif act == "walk_to":
+				var tp: Array = md.get("target_pos", [640.0, 580.0])
+				var target_v := Vector2(float(tp[0]), float(tp[1])) if tp.size() >= 2 else Vector2(640.0, 580.0)
+				var old_v: Vector2 = char_map[aid]["pos"]
+				char_map[aid]["facing"] = compute_facing_from_delta(target_v - old_v, str(char_map[aid]["facing"]))
+				char_map[aid]["pos"] = target_v
+				var ar := str(md.get("after_reach", "stay"))
+				if ar == "hide_at_target" or ar == "fade_out_at_target":
+					char_map[aid]["visible"] = false
+					char_map[aid]["alpha"] = 0.0
+				else:
+					char_map[aid]["visible"] = true
+					char_map[aid]["alpha"] = 1.0
 
 	return {
 		"audio_tracks": audio_state,

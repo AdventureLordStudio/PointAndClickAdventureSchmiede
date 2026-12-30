@@ -240,23 +240,23 @@ func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false) -> void
 				"fading_out": false,
 			}
 
-	# ObjektNPCs dieses Haupt-/Unterschritts initialisieren (starten in Story-Sequenzen automatisch!)
+	# ObjektNPCs dieses Haupt-/Unterschritts initialisieren (starten in Story-Sequenzen automatisch & immer an der aktuellen start_pos/target_pos!)
 	if bool(step.get("is_first_in_main", false)) or preserve_preloaded_chars:
 		story_object_npcs.clear()
 		for mo in step.get("main_object_npcs", []):
 			if typeof(mo) == TYPE_DICTIONARY:
-				story_object_npcs.append(ObjectNpcDocument.create_runtime_state(mo, "A", true))
+				story_object_npcs.append(ObjectNpcDocument.create_runtime_state(mo, "A", true, false))
 	for so in step.get("sub_object_npcs", []):
 		if typeof(so) == TYPE_DICTIONARY:
 			var sid := str(so.get("id", ""))
 			var replaced := false
 			for i in range(story_object_npcs.size()):
 				if str(story_object_npcs[i].get("id", "")) == sid:
-					story_object_npcs[i] = ObjectNpcDocument.create_runtime_state(so, "A", true)
+					story_object_npcs[i] = ObjectNpcDocument.create_runtime_state(so, "A", true, false)
 					replaced = true
 					break
 			if not replaced:
-				story_object_npcs.append(ObjectNpcDocument.create_runtime_state(so, "A", true))
+				story_object_npcs.append(ObjectNpcDocument.create_runtime_state(so, "A", true, false))
 
 	for cid_k in story_characters.keys():
 		var cd: Dictionary = story_characters[cid_k]
@@ -273,9 +273,14 @@ func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false) -> void
 			cd["alpha"] = 0.0
 			cd["fading_out"] = false
 
-	var aid := str(step.get("actor_character_id", "")).strip_edges()
-	var act := str(step.get("actor_action", "none"))
-	if not aid.is_empty() and act != "none":
+	# Jede Spielfigur & jeder NPC im Abschnitt führt seine EIGENE unabhängige Aktion/Laufbahn aus!
+	var step_motions := StorySequenceDocument.get_substep_actor_motions(step)
+	for aid_k in step_motions.keys():
+		var aid := str(aid_k).strip_edges()
+		var md: Dictionary = step_motions[aid_k]
+		var act := str(md.get("action", "none"))
+		if aid.is_empty() or act == "none":
+			continue
 		if not story_characters.has(aid):
 			var ch_def := CharacterDocument.find_character(bundle, aid)
 			story_characters[aid] = {
@@ -298,20 +303,20 @@ func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false) -> void
 		actor["alpha"] = 1.0
 		actor["fading_out"] = false
 		if act == "stand_look":
-			actor["facing"] = str(step.get("actor_facing", "front"))
+			actor["facing"] = str(md.get("facing", "front"))
 			actor["is_walking"] = false
 		elif act == "walk_to":
-			var tp: Array = step.get("actor_target_pos", [640.0, 580.0])
+			var tp: Array = md.get("target_pos", [640.0, 580.0])
 			var target_v := Vector2(float(tp[0]), float(tp[1])) if tp.size() >= 2 else Vector2(640.0, 580.0)
 			var cur_pos: Vector2 = actor.get("pos", Vector2(512.0, 580.0))
-			var prof := str(step.get("actor_path_profile", "straight"))
-			var wps: Array = step.get("actor_waypoints", [])
+			var prof := str(md.get("path_profile", "straight"))
+			var wps: Array = md.get("waypoints", [])
 			var full_path := ObjectNpcDocument.build_full_path_points(cur_pos, target_v, prof, wps)
 			actor["walk_target"] = target_v
 			actor["walk_path"] = full_path
 			actor["walk_path_idx"] = 1
-			actor["walk_speed"] = maxf(20.0, float(step.get("actor_walk_speed", 180.0)))
-			actor["after_reach"] = str(step.get("actor_after_reach", "stay"))
+			actor["walk_speed"] = maxf(20.0, float(md.get("walk_speed", 180.0)))
+			actor["after_reach"] = str(md.get("after_reach", "stay"))
 			var first_next: Vector2 = full_path[1] if full_path.size() > 1 else target_v
 			actor["facing"] = StorySequenceDocument.compute_facing_from_delta(first_next - cur_pos, str(actor.get("facing", "front")))
 			actor["is_walking"] = (full_path.size() >= 2 and (cur_pos.distance_to(target_v) > 2.0 or full_path.size() > 2))

@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release Tag (z. B. v2.0.8)"
+        description: "Release Tag (z. B. v2.0.9)"
         required: true
-        default: "v2.0.8"
+        default: "v2.0.9"
   push:
     tags:
       - "v*"
@@ -44,6 +44,7 @@ jobs:
           "$HOME/.local/bin/godot" --headless --path app --script res://tests/run_tests.gd
           "$HOME/.local/bin/godot" --headless --path app -s res://tests/test_v2_0_6.gd
           "$HOME/.local/bin/godot" --headless --path app -s res://tests/test_v2_0_8.gd
+          "$HOME/.local/bin/godot" --headless --path app -s res://tests/test_v2_0_9.gd
           if [ -f test_adventure_geisterhaus_v2_0_6/project.pnc.json ]; then
             "$HOME/.local/bin/godot" --headless --path app -s res://tests/test_geisterhaus_playthrough.gd
           fi
@@ -96,7 +97,7 @@ jobs:
 
           python3 -c '
           import os, zipfile
-          tag = os.environ.get("RELEASE_TAG", "v2.0.8")
+          tag = os.environ.get("RELEASE_TAG", "v2.0.9")
           src = "build/windows"
           out = f"build/PointAndClickAdventureSchmiede_{tag}_Windows64.zip"
           with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
@@ -114,7 +115,7 @@ jobs:
           with open("/tmp/ci_pack_geisterhaus.gd", "w", encoding="utf-8") as f:
               f.write("extends SceneTree\nfunc _init() -> void:\n\tcall_deferred(\"_go\")\nfunc _go() -> void:\n\tvar repo := ProjectSettings.globalize_path(\"res://..\").simplify_path()\n\tvar res := GamePackage.pack_directory_to_file(repo.path_join(\"test_adventure_geisterhaus_v2_0_6\"), repo.path_join(\"build/geisterhaus_spielbar/game_data.pncpack\"))\n\tquit(0 if bool(res.get(\"ok\", false)) else 1)\n")
           with open("build/geisterhaus_spielbar/LIESMICH.txt", "w", encoding="utf-8") as f:
-              f.write("========================================================================\n  Horror im Alten Geisterhaus – Eigenständig spielbares Test-Adventure\n  Erstellt mit Point&Click Adventure Schmiede v2.0.8 (Windows 10/11+)\n========================================================================\n\nSO SPIELST DU SOFORT LOS (OHNE ADVENTURE MAKER):\n  1. Entpacke diesen ZIP-Ordner an einen beliebigen Ort.\n  2. Starte \"HorrorImAltenGeisterhaus.exe\" per Doppelklick!\n     (Das ist der reine AdventurePlayer zusammen mit \"game_data.pncpack\".)\n\nPROJEKT IM MAKER ANSEHEN / BEARBEITEN:\n  Lade zusätzlich \"Horror_im_Alten_Geisterhaus_Projekt.zip\" herunter,\n  entpacke den Ordner \"test_adventure_geisterhaus_v2_0_6\" und öffne ihn\n  in \"PointAndClickAdventureSchmiede.exe\" über \"Projekt öffnen\".\n")
+              f.write("========================================================================\n  Horror im Alten Geisterhaus – Eigenständig spielbares Test-Adventure\n  Erstellt mit Point&Click Adventure Schmiede v2.0.9 (Windows 10/11+)\n========================================================================\n\nSO SPIELST DU SOFORT LOS (OHNE ADVENTURE MAKER):\n  1. Entpacke diesen ZIP-Ordner an einen beliebigen Ort.\n  2. Starte \"HorrorImAltenGeisterhaus.exe\" per Doppelklick!\n     (Das ist der reine AdventurePlayer zusammen mit \"game_data.pncpack\".)\n\nPROJEKT IM MAKER ANSEHEN / BEARBEITEN:\n  Lade zusätzlich \"Horror_im_Alten_Geisterhaus_Projekt.zip\" herunter,\n  entpacke den Ordner \"test_adventure_geisterhaus_v2_0_6\" und öffne ihn\n  in \"PointAndClickAdventureSchmiede.exe\" über \"Projekt öffnen\".\n")
           '
             "$HOME/.local/bin/godot" --headless --path app -s /tmp/ci_pack_geisterhaus.gd
             rm -f /tmp/ci_pack_geisterhaus.gd

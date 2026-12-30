@@ -290,6 +290,7 @@ static func load_project(path_or_dir: String) -> Dictionary:
 		"puzzle_profiles": puzzle_profiles,
 	}
 
+	ObjectNpcDocument.sync_library_from_bundle(bundle)
 	return {"ok": true, "bundle": bundle, "error": ""}
 
 

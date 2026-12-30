@@ -1,0 +1,77 @@
+{
+	"schema_version": 2,
+	"object_npcs": [
+		{
+			"id": "objlib_kraehe_1",
+			"name": "Krähe 1",
+			"category": "tiere",
+			"frames": [
+				"assets/kraehe_flug_1.png",
+				"assets/kraehe_flug_2.png",
+				"assets/kraehe_flug_3.png",
+				"assets/kraehe_flug_2.png"
+			],
+			"frame_interval_sec": 0.16,
+			"behavior": "move_to_target",
+			"move_speed": 210.0,
+			"after_reach": "hide",
+			"path_profile": "straight",
+			"scale": 0.92,
+			"layer_level": 4
+		},
+		{
+			"id": "objlib_kraehe_2",
+			"name": "Krähe 2",
+			"category": "tiere",
+			"frames": [
+				"assets/kraehe_flug_1.png",
+				"assets/kraehe_flug_2.png",
+				"assets/kraehe_flug_3.png",
+				"assets/kraehe_flug_2.png"
+			],
+			"frame_interval_sec": 0.19,
+			"behavior": "move_to_target",
+			"move_speed": 175.0,
+			"after_reach": "hide",
+			"path_profile": "straight",
+			"scale": 0.78,
+			"layer_level": 4
+		},
+		{
+			"id": "objlib_kraehe_3",
+			"name": "Krähe 3",
+			"category": "tiere",
+			"frames": [
+				"assets/kraehe_flug_1.png",
+				"assets/kraehe_flug_2.png",
+				"assets/kraehe_flug_3.png",
+				"assets/kraehe_flug_2.png"
+			],
+			"frame_interval_sec": 0.14,
+			"behavior": "move_to_target",
+			"move_speed": 235.0,
+			"after_reach": "hide",
+			"path_profile": "straight",
+			"scale": 0.85,
+			"layer_level": 4
+		},
+		{
+			"id": "objlib_furchterregende_kraehe",
+			"name": "Furchterregende Krähe",
+			"category": "tiere",
+			"frames": [
+				"assets/kraehe_gelaender_1.png",
+				"assets/kraehe_gelaender_2.png",
+				"assets/kraehe_gelaender_3.png",
+				"assets/kraehe_gelaender_2.png"
+			],
+			"frame_interval_sec": 0.2,
+			"behavior": "animate_in_place",
+			"move_speed": 180.0,
+			"after_reach": "hide",
+			"path_profile": "straight",
+			"scale": 1.0,
+			"layer_level": 4
+		}
+	]
+}

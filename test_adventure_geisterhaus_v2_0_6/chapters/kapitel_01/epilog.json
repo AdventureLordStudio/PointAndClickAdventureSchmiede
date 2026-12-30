@@ -81,11 +81,12 @@
 								385.0
 							],
 							"target_pos": [
-								492.0,
-								305.0
+								252.0,
+								385.0
 							]
 						}
-					}
+					},
+					"source_library_id": "objlib_furchterregende_kraehe"
 				}
 			],
 			"substeps": [

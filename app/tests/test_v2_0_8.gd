@@ -36,8 +36,8 @@ func _run() -> void:
 
 	# 1. Version & Fenstertitel
 	var ver := AppConstants.load_version_info()
-	_assert(int(ver["major"]) == 2 and int(ver["minor"]) == 0 and int(ver["patch"]) == 8, "1. res://version.json enthält major=2, minor=0, patch=8")
-	_assert(AppConstants.get_app_title() == "Point&Click Adventure Schmiede v2.0.8", "1. Fenstertitel ist exakt „Point&Click Adventure Schmiede v2.0.8“")
+	_assert(int(ver["major"]) == 2 and int(ver["minor"]) == 0 and int(ver["patch"]) >= 8, "1. res://version.json enthält gültige v2.0.8+-Version (%s)" % AppConstants.get_app_title())
+	_assert(AppConstants.get_app_title() == "Point&Click Adventure Schmiede v%d.%d.%d" % [int(ver["major"]), int(ver["minor"]), int(ver["patch"])], "1. Fenstertitel entspricht exakt res://version.json (%s)" % AppConstants.get_app_title())
 
 	# Test-Projekt + 2 kleine Test-PNGs anlegen
 	var pm := root.get_node("ProjectManager")
@@ -147,6 +147,7 @@ func _run() -> void:
 	story_panel._confirm_remove_scene_character()
 	_assert((story_panel._get_selected_main_step()["scene_characters"] as Array).size() == before_chars - 1, "5. Erst nach Bestätigung wird die Figur aus der Szene entfernt")
 
+	story_panel._on_preview_object_npc_selected(onpc_id)
 	story_panel._on_request_remove_story_object_npc()
 	_assert(
 		story_panel._collect_visible_story_onpc_refs().size() == 1 and story_panel._confirm_remove_onpc_dlg.dialog_text.find("Sind Sie sicher") >= 0,

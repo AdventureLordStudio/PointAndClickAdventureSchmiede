@@ -71,11 +71,12 @@
 								155.0
 							],
 							"target_pos": [
-								280.0,
-								75.0
+								990.0,
+								95.0
 							]
 						}
-					}
+					},
+					"source_library_id": "objlib_kraehe_1"
 				},
 				{
 					"id": "objnpc_kraehe_2_345125_93",
@@ -115,11 +116,12 @@
 								235.0
 							],
 							"target_pos": [
-								360.0,
-								155.0
+								980.0,
+								165.0
 							]
 						}
-					}
+					},
+					"source_library_id": "objlib_kraehe_2"
 				},
 				{
 					"id": "objnpc_kraehe_3_345125_94",
@@ -159,11 +161,12 @@
 								105.0
 							],
 							"target_pos": [
-								250.0,
-								25.0
+								960.0,
+								220.0
 							]
 						}
-					}
+					},
+					"source_library_id": "objlib_kraehe_3"
 				}
 			],
 			"substeps": [
