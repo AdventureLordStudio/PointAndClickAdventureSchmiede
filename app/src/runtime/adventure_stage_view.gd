@@ -398,6 +398,9 @@ func _draw_room_object(obj: Dictionary, current_state: int, stage_rect: Rect2, s
 func _draw_object_npc(rt: Dictionary, stage_rect: Rect2, scale_f: float, font: Font) -> void:
 	if not bool(rt.get("visible", true)):
 		return
+	var alpha := clampf(float(rt.get("alpha", 1.0)), 0.0, 1.0)
+	if alpha <= 0.005:
+		return
 	var lpos: Vector2 = rt.get("pos", Vector2(360.0, 220.0))
 	var spos := stage_rect.position + lpos * scale_f
 	var fpath := ObjectNpcDocument.get_current_frame_path(rt)
@@ -406,12 +409,12 @@ func _draw_object_npc(rt: Dictionary, stage_rect: Rect2, scale_f: float, font: F
 	if tex != null:
 		var sw := float(tex.get_width()) * sc * scale_f
 		var sh := float(tex.get_height()) * sc * scale_f
-		draw_texture_rect(tex, Rect2(spos.x - sw * 0.5, spos.y - sh * 0.5, sw, sh), false)
+		draw_texture_rect(tex, Rect2(spos.x - sw * 0.5, spos.y - sh * 0.5, sw, sh), false, Color(1, 1, 1, alpha))
 	else:
 		var r := maxf(12.0, 20.0 * sc * scale_f)
-		draw_circle(spos, r, Color(0.24, 0.78, 0.68, 0.88))
-		draw_arc(spos, r, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.9), 1.6)
-		draw_string(font, spos + Vector2(-45, -r - 6), str(rt.get("name", "ObjektNPC")), HORIZONTAL_ALIGNMENT_CENTER, 90.0, 11, Color(0.88, 1.0, 0.95))
+		draw_circle(spos, r, Color(0.24, 0.78, 0.68, 0.88 * alpha))
+		draw_arc(spos, r, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.9 * alpha), 1.6)
+		draw_string(font, spos + Vector2(-45, -r - 6), str(rt.get("name", "ObjektNPC")), HORIZONTAL_ALIGNMENT_CENTER, 90.0, 11, Color(0.88, 1.0, 0.95, alpha))
 
 
 func _draw_room_item(entry: Dictionary, stage_rect: Rect2, scale_f: float, font: Font) -> void:
@@ -480,6 +483,11 @@ func _advance_idle_for_character(cid: String, ch: Dictionary, delta: float, is_b
 
 
 func _draw_character(info: Dictionary, is_player: bool, stage_rect: Rect2, scale_f: float, font: Font) -> void:
+	if not bool(info.get("visible", true)):
+		return
+	var char_alpha := clampf(float(info.get("alpha", 1.0)), 0.0, 1.0)
+	if char_alpha <= 0.005:
+		return
 	var cid := str(info.get("character_id", ""))
 	var lpos: Vector2 = info.get("position", Vector2(512, 540))
 	var spos := stage_rect.position + lpos * scale_f
@@ -487,6 +495,7 @@ func _draw_character(info: Dictionary, is_player: bool, stage_rect: Rect2, scale
 	if ch.is_empty() and is_player:
 		ch = CharacterDocument.find_main_hero(session.bundle)
 	var col := Color.html(str(ch.get("text_color", "#FFE066" if is_player else "#A7D8FF")))
+	col.a *= char_alpha
 	var label := str(info.get("display_name", "")).strip_edges()
 	if label.is_empty():
 		label = str(ch.get("name", cid))
@@ -521,19 +530,19 @@ func _draw_character(info: Dictionary, is_player: bool, stage_rect: Rect2, scale
 		var sw := float(sprite_tex.get_width()) * char_scale * scale_f
 		var sh := float(sprite_tex.get_height()) * char_scale * scale_f
 		var draw_rect := Rect2(spos.x - sw * 0.5, spos.y - sh, sw, sh)
-		draw_texture_rect(sprite_tex, draw_rect, false)
+		draw_texture_rect(sprite_tex, draw_rect, false, Color(1, 1, 1, char_alpha))
 		top_y = draw_rect.position.y
 	else:
 		var body_h := maxf(36.0, 74.0 * char_scale * scale_f)
 		var body_w := maxf(20.0, 34.0 * char_scale * scale_f)
 		var body_rect := Rect2(spos.x - body_w * 0.5, spos.y - body_h, body_w, body_h)
 		draw_rect(body_rect, col.darkened(0.2), true)
-		draw_rect(body_rect, Color(1, 1, 1, 0.85), false, 1.8)
+		draw_rect(body_rect, Color(1, 1, 1, 0.85 * char_alpha), false, 1.8)
 		top_y = body_rect.position.y
 
 	# Name exakt zentriert über dem Kopf + per-Figur Feinjustierung (X/Y)
 	var name_pos := Vector2(spos.x - label_box_w * 0.5 + name_off_x, top_y + name_off_y)
-	draw_string_outline(font, name_pos, label, HORIZONTAL_ALIGNMENT_CENTER, label_box_w, 12, 3, Color(0, 0, 0, 0.9))
+	draw_string_outline(font, name_pos, label, HORIZONTAL_ALIGNMENT_CENTER, label_box_w, 12, 3, Color(0, 0, 0, 0.9 * char_alpha))
 	draw_string(font, name_pos, label, HORIZONTAL_ALIGNMENT_CENTER, label_box_w, 12, col)
 
 
@@ -589,12 +598,12 @@ func _draw_story_sequence_overlay(stage_rect: Rect2, scale_f: float, fallback_fo
 	elif str(session.active_story_sequence.get("kind", "")) in ["prolog", "epilog"]:
 		draw_rect(stage_rect, Color(0.05, 0.07, 0.11, 0.94), true)
 
-	# Walkmap-freie Figuren / NPCs dieses Hauptschritts (nach Y sortiert, inkl. Lauf-/Sprechanimation)
+	# Walkmap-freie Figuren / NPCs dieses Hauptschritts (nach Y sortiert, inkl. Lauf-/Sprechanimation & Ausblenden!)
 	var speaker_cid := str(step.get("speaker_character_id", "")).strip_edges()
 	var chars_to_draw: Array[Dictionary] = []
 	for cid_k in session.story_characters.keys():
 		var cd: Variant = session.story_characters[cid_k]
-		if typeof(cd) == TYPE_DICTIONARY:
+		if typeof(cd) == TYPE_DICTIONARY and bool(cd.get("visible", true)):
 			chars_to_draw.append(cd)
 	chars_to_draw.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var pa: Vector2 = a.get("pos", Vector2.ZERO)
@@ -612,6 +621,8 @@ func _draw_story_sequence_overlay(stage_rect: Rect2, scale_f: float, fallback_fo
 			"facing": str(cd.get("facing", "front")),
 			"is_moving": is_walk,
 			"is_talking": is_talk,
+			"visible": bool(cd.get("visible", true)),
+			"alpha": float(cd.get("alpha", 1.0)),
 		}, false, stage_rect, scale_f, fallback_font)
 
 	# Bewegliche ObjektNPCs in Prolog / Epilog / Zwischensequenz (z. B. fliegende Krähen, Vögel, Hasen)

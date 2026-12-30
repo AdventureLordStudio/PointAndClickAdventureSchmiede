@@ -65,6 +65,7 @@ static func create_new_project(
 		"startmenu": StartMenuDocument.create_default(title),
 		"story_sequences": {"prologs": {}, "epilogs": {}, "named_cutscenes": {}},
 		"puzzle_profiles": {},
+		"object_npcs": {"schema_version": AppConstants.SCHEMA_VERSION, "object_npcs": []},
 	}
 
 	if create_starter_sample:
@@ -97,6 +98,7 @@ static func save_project(bundle: Dictionary) -> Dictionary:
 		[project_dir.path_join("chapters/chapters.json"), bundle.get("chapters", ProjectSchema.create_default_chapters())],
 		[project_dir.path_join("items/items.json"), bundle.get("items", ProjectSchema.create_empty_collection("items"))],
 		[project_dir.path_join("characters/characters.json"), bundle.get("characters", ProjectSchema.create_default_characters(false))],
+		[project_dir.path_join("characters/object_npcs.json"), ObjectNpcDocument.ensure_library_container(bundle)],
 		[project_dir.path_join("dialogs/dialogs.json"), bundle.get("dialogs", ProjectSchema.create_empty_collection("dialogs"))],
 		[project_dir.path_join("events/events.json"), bundle.get("events", ProjectSchema.create_empty_collection("events"))],
 		[project_dir.path_join("puzzles/puzzles.json"), bundle.get("puzzles", ProjectSchema.create_empty_collection("puzzles"))],
@@ -274,6 +276,7 @@ static func load_project(path_or_dir: String) -> Dictionary:
 		"rooms": rooms,
 		"items": _read_json_or_default(project_dir.path_join("items/items.json"), ProjectSchema.create_empty_collection("items")),
 		"characters": _read_json_or_default(project_dir.path_join("characters/characters.json"), ProjectSchema.create_default_characters(false)),
+		"object_npcs": _read_json_or_default(project_dir.path_join("characters/object_npcs.json"), {"schema_version": AppConstants.SCHEMA_VERSION, "object_npcs": []}),
 		"dialogs": _read_json_or_default(project_dir.path_join("dialogs/dialogs.json"), ProjectSchema.create_empty_collection("dialogs")),
 		"events": _read_json_or_default(project_dir.path_join("events/events.json"), ProjectSchema.create_empty_collection("events")),
 		"puzzles": _read_json_or_default(project_dir.path_join("puzzles/puzzles.json"), ProjectSchema.create_empty_collection("puzzles")),

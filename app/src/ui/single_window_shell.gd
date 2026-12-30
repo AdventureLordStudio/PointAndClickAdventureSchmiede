@@ -197,6 +197,7 @@ const TOOLS_MENU_ITEMS := [
 	{"id": 8, "label": "Rätsel-Profile"},
 	{"id": 9, "label": "Gegenstände"},
 	{"id": 10, "label": "Figuren"},
+	{"id": 13, "label": "ObjektNPC (Tiere, Wetter & Effekte)"},
 	{"id": 11, "label": "Dialoge"},
 	{"id": 12, "label": "Aktionen"},
 ]
@@ -242,6 +243,7 @@ func open_tool_by_id(tool_id: int) -> void:
 				_set_status("Hinweis: Es ist noch kein Gegenstand vorhanden – lege hier neue Gegenstände an oder lade Bilder.")
 			open_popup("items", "Gegenstände & Inventar", "res://src/editors/item/item_editor_panel.tscn", Vector2i(1120, 740))
 		10: open_popup("characters", "Figuren & Animationen", "res://src/editors/character/character_editor_panel.tscn", Vector2i(1120, 740))
+		13: open_popup("object_npcs", "ObjektNPCs & Animationen", "res://src/editors/object_npc/object_npc_editor_panel.tscn", Vector2i(1120, 740))
 		11: open_popup("dialogs", "Dialoge", "res://src/editors/dialog/dialog_editor_panel.tscn", Vector2i(1120, 740))
 		12: open_popup("events", "Aktionen & Bedingungen", "res://src/editors/event/event_editor_panel.tscn", Vector2i(1140, 740))
 

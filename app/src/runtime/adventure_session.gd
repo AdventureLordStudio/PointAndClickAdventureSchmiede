@@ -231,7 +231,13 @@ func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false) -> void
 				"facing": str(sc.get("start_facing", "front")),
 				"is_walking": false,
 				"walk_target": Vector2.ZERO,
+				"walk_path": [],
+				"walk_path_idx": 1,
 				"walk_speed": 180.0,
+				"after_reach": "stay",
+				"visible": true,
+				"alpha": 1.0,
+				"fading_out": false,
 			}
 
 	# ObjektNPCs dieses Haupt-/Unterschritts initialisieren (starten in Story-Sequenzen automatisch!)
@@ -257,6 +263,15 @@ func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false) -> void
 		if bool(cd.get("is_walking", false)):
 			cd["pos"] = cd.get("walk_target", cd.get("pos", Vector2(512, 580)))
 			cd["is_walking"] = false
+			var prev_ar := str(cd.get("after_reach", "stay"))
+			if prev_ar == "hide_at_target" or prev_ar == "fade_out_at_target":
+				cd["visible"] = false
+				cd["alpha"] = 0.0
+				cd["fading_out"] = false
+		elif bool(cd.get("fading_out", false)):
+			cd["visible"] = false
+			cd["alpha"] = 0.0
+			cd["fading_out"] = false
 
 	var aid := str(step.get("actor_character_id", "")).strip_edges()
 	var act := str(step.get("actor_action", "none"))
@@ -270,9 +285,18 @@ func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false) -> void
 				"facing": "front",
 				"is_walking": false,
 				"walk_target": Vector2(512.0, 580.0),
+				"walk_path": [],
+				"walk_path_idx": 1,
 				"walk_speed": 180.0,
+				"after_reach": "stay",
+				"visible": true,
+				"alpha": 1.0,
+				"fading_out": false,
 			}
 		var actor: Dictionary = story_characters[aid]
+		actor["visible"] = true
+		actor["alpha"] = 1.0
+		actor["fading_out"] = false
 		if act == "stand_look":
 			actor["facing"] = str(step.get("actor_facing", "front"))
 			actor["is_walking"] = false
@@ -280,10 +304,17 @@ func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false) -> void
 			var tp: Array = step.get("actor_target_pos", [640.0, 580.0])
 			var target_v := Vector2(float(tp[0]), float(tp[1])) if tp.size() >= 2 else Vector2(640.0, 580.0)
 			var cur_pos: Vector2 = actor.get("pos", Vector2(512.0, 580.0))
+			var prof := str(step.get("actor_path_profile", "straight"))
+			var wps: Array = step.get("actor_waypoints", [])
+			var full_path := ObjectNpcDocument.build_full_path_points(cur_pos, target_v, prof, wps)
 			actor["walk_target"] = target_v
+			actor["walk_path"] = full_path
+			actor["walk_path_idx"] = 1
 			actor["walk_speed"] = maxf(20.0, float(step.get("actor_walk_speed", 180.0)))
-			actor["facing"] = StorySequenceDocument.compute_facing_from_delta(target_v - cur_pos, str(actor.get("facing", "front")))
-			actor["is_walking"] = (cur_pos.distance_to(target_v) > 2.0)
+			actor["after_reach"] = str(step.get("actor_after_reach", "stay"))
+			var first_next: Vector2 = full_path[1] if full_path.size() > 1 else target_v
+			actor["facing"] = StorySequenceDocument.compute_facing_from_delta(first_next - cur_pos, str(actor.get("facing", "front")))
+			actor["is_walking"] = (full_path.size() >= 2 and (cur_pos.distance_to(target_v) > 2.0 or full_path.size() > 2))
 
 	story_step_changed.emit(step)
 
@@ -990,21 +1021,46 @@ func advance(delta: float) -> void:
 			state_changed.emit()
 			return
 
-		# 2. Walkmap-freie Laufbewegung der Figuren in der Szene
+		# 2. Walkmap-freie Laufbewegung der Figuren in der Szene (inkl. Wegpunkte & Am-Ziel-Ausblenden!)
 		for cid_k in story_characters.keys():
 			var cd: Dictionary = story_characters[cid_k]
+			if bool(cd.get("fading_out", false)):
+				var ca := maxf(0.0, float(cd.get("alpha", 1.0)) - delta / 0.40)
+				cd["alpha"] = ca
+				if ca <= 0.0:
+					cd["fading_out"] = false
+					cd["visible"] = false
+				continue
 			if bool(cd.get("is_walking", false)):
 				var cur_p: Vector2 = cd.get("pos", Vector2(512.0, 580.0))
-				var dst_p: Vector2 = cd.get("walk_target", cur_p)
-				var spd := maxf(20.0, float(cd.get("walk_speed", 180.0)))
-				var diff := dst_p - cur_p
-				var dist := diff.length()
-				if dist <= spd * delta or dist <= 1.5:
-					cd["pos"] = dst_p
+				var wpath: Array = cd.get("walk_path", [])
+				if wpath.size() < 2:
+					wpath = [cur_p, cd.get("walk_target", cur_p)]
+					cd["walk_path"] = wpath
+				var pidx := clampi(int(cd.get("walk_path_idx", 1)), 1, wpath.size() - 1)
+				var rem := maxf(20.0, float(cd.get("walk_speed", 180.0))) * delta
+				while rem > 0.0 and pidx < wpath.size():
+					var dst_p: Vector2 = wpath[pidx]
+					var diff := dst_p - cur_p
+					var dist := diff.length()
+					if dist <= rem or dist <= 1.5:
+						cur_p = dst_p
+						rem -= dist
+						pidx += 1
+					else:
+						cur_p = cur_p + diff.normalized() * rem
+						cd["facing"] = StorySequenceDocument.compute_facing_from_delta(diff, str(cd.get("facing", "front")))
+						rem = 0.0
+				cd["pos"] = cur_p
+				cd["walk_path_idx"] = pidx
+				if pidx >= wpath.size():
 					cd["is_walking"] = false
-				else:
-					cd["pos"] = cur_p + diff.normalized() * spd * delta
-					cd["facing"] = StorySequenceDocument.compute_facing_from_delta(diff, str(cd.get("facing", "front")))
+					var ar := str(cd.get("after_reach", "stay"))
+					if ar == "hide_at_target":
+						cd["visible"] = false
+						cd["alpha"] = 0.0
+					elif ar == "fade_out_at_target":
+						cd["fading_out"] = true
 
 		# 2b. ObjektNPCs in Prolog/Epilog/Zwischensequenz animieren & frei bewegen (auch in der Luft)
 		var story_flags: Dictionary = save_data.get("global_state", {}).get("flags", {})

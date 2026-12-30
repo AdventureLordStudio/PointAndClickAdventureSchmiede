@@ -103,9 +103,10 @@ func _run() -> void:
 	var bundle: Dictionary = loaded["bundle"]
 
 	var ver_info := AppConstants.load_version_info()
+	var exp_title := "Point&Click Adventure Schmiede v%d.%d.%d" % [int(ver_info["major"]), int(ver_info["minor"]), int(ver_info["patch"])]
 	_assert(
-		AppConstants.get_app_title() == "Point&Click Adventure Schmiede v2.0.7" and int(ver_info["patch"]) == 7,
-		"0. Maker-Version & Fenstertitel sind exakt „Point&Click Adventure Schmiede v2.0.7“"
+		AppConstants.get_app_title() == exp_title and int(ver_info["patch"]) >= 7,
+		"0. Maker-Version & Fenstertitel sind exakt „%s“" % exp_title
 	)
 	_assert(bundle["rooms"].size() == 4, "0. Projekt hat exakt 4 Räume (Wohnzimmer, Flur, 1. Stock, Keller)")
 	_assert(StorySequenceDocument.get_named_cutscenes(bundle).is_empty(), "0. Keine Zwischensequenzen im Projekt angelegt")

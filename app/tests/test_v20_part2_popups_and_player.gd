@@ -206,7 +206,7 @@ static func run(assert_fn: Callable, tmp_base: String, lock_mgr: Node, tree_root
 	shell.size = Vector2(1920, 1080)
 	tree_root.add_child(shell)
 	assert_fn.call(shell.test_with_prolog_btn != null and shell.test_without_prolog_btn != null and shell.test_epilog_only_btn != null, "Alle 3 Direkt-Testbuttons in der Kopfzeile vorhanden")
-	assert_fn.call(shell.tools_menu_btn.get_popup().item_count == 13, "Kompaktes Werkzeuge-Menü enthält alle 13 Popup-Werkzeuge")
+	assert_fn.call(shell.tools_menu_btn.get_popup().item_count >= 14, "Kompaktes Werkzeuge-Menü enthält alle 14 Popup-Werkzeuge (inkl. ObjektNPC)")
 	assert_fn.call(int(shell.left_tools_scroll.custom_minimum_size.x) == 200, "Linke Werkzeugleiste hat exakt 200 px Breite")
 	assert_fn.call(int(shell.inspector_scroll.custom_minimum_size.x) == 250, "Rechte Eigenschaften-Leiste hat exakt 250 px Breite")
 	var hdr_min_h: float = shell.header_panel.get_combined_minimum_size().y

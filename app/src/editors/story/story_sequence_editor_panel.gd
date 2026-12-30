@@ -112,12 +112,14 @@ var _audio_browse_target: String = "music" # "music", "ambient", "nature", "voic
 var _undo_stack: Array[Dictionary] = []
 var _redo_stack: Array[Dictionary] = []
 
-# Kompakte ObjektNPC-Baukasten-Steuerelemente (v2.0.6) für Haupt- & Unterschritte
+# Kompakte ObjektNPC-Baukasten-Steuerelemente (v2.0.6–v2.0.8) für Haupt- & Unterschritte
+var _onpc_lib_opt: OptionButton
 var _onpc_list: ItemList
 var _onpc_name_edit: LineEdit
 var _onpc_frames_lbl: Label
 var _onpc_interval_spin: SpinBox
 var _onpc_behavior_opt: OptionButton
+var _onpc_path_profile_opt: OptionButton
 var _onpc_sx_spin: SpinBox
 var _onpc_sy_spin: SpinBox
 var _onpc_tx_spin: SpinBox
@@ -126,13 +128,29 @@ var _onpc_speed_spin: SpinBox
 var _onpc_after_opt: OptionButton
 var _onpc_img_dialog: FileDialog
 var _selected_onpc_idx: int = -1
+var _selected_onpc_id: String = ""
+var _onpc_row_refs: Array[Dictionary] = [] # [{owner: Dictionary, index: int, entry: Dictionary}]
+
+# Erweiterte Figuren-Ziel- & Weg-Profile (v2.0.8) für NPCs, Hauptcharakter & Spielcharaktere
+var _actor_after_reach_opt: OptionButton
+var _actor_path_profile_opt: OptionButton
+
+# Sicherheitsabfragen („Sind Sie sicher?“) + Weg-Profil-Speicherdialog (v2.0.8)
+var _confirm_remove_char_dlg: ConfirmationDialog
+var _confirm_remove_onpc_dlg: ConfirmationDialog
+var _save_profile_dlg: ConfirmationDialog
+var _save_profile_name_edit: LineEdit
+var _pending_remove_char_id: String = ""
+var _pending_remove_onpc_id: String = ""
 
 
 func _ready() -> void:
 	AppTheme.style_primary_button(test_this_seq_btn)
 	AppTheme.style_primary_button(test_from_selected_btn)
 	test_from_selected_btn.text = "▶ Nur gewählten Abschnitt testen"
+	_build_v208_actor_walk_controls()
 	_build_story_object_npc_section()
+	_build_v208_dialogs()
 	_populate_static_options()
 	_connect_signals()
 	refresh_from_project()
@@ -171,10 +189,20 @@ func _connect_signals() -> void:
 	tool_place_char_btn.pressed.connect(func() -> void: _set_preview_tool(StoryStagePreview.PreviewTool.CLICK_CHAR_START))
 	tool_walk_target_btn.pressed.connect(func() -> void: _set_preview_tool(StoryStagePreview.PreviewTool.CLICK_WALK_TARGET))
 
+	stage_preview.edit_started.connect(_push_undo)
 	stage_preview.text_pos_changed.connect(_on_preview_text_pos_dragged)
 	stage_preview.scene_char_pos_changed.connect(_on_preview_scene_char_dragged)
 	stage_preview.place_char_clicked.connect(_on_preview_place_char_clicked)
 	stage_preview.walk_target_clicked.connect(_on_preview_walk_target_clicked)
+	stage_preview.actor_waypoint_moved.connect(_on_preview_actor_waypoint_moved)
+	stage_preview.actor_waypoint_added.connect(_on_preview_actor_waypoint_added)
+	stage_preview.actor_waypoint_removed.connect(_on_preview_actor_waypoint_removed)
+	stage_preview.object_npc_selected.connect(_on_preview_object_npc_selected)
+	stage_preview.object_npc_start_moved.connect(_on_preview_object_npc_start_moved)
+	stage_preview.object_npc_target_moved.connect(_on_preview_object_npc_target_moved)
+	stage_preview.object_npc_waypoint_moved.connect(_on_preview_object_npc_waypoint_moved)
+	stage_preview.object_npc_waypoint_added.connect(_on_preview_object_npc_waypoint_added)
+	stage_preview.object_npc_waypoint_removed.connect(_on_preview_object_npc_waypoint_removed)
 
 	browse_img_btn.pressed.connect(func() -> void: image_dialog.popup_centered(Vector2i(780, 520)))
 	image_dialog.file_selected.connect(_on_image_selected)
@@ -186,7 +214,7 @@ func _connect_signals() -> void:
 	browse_nature_btn.pressed.connect(func() -> void: _open_audio_picker("nature"))
 
 	add_scene_char_btn.pressed.connect(_on_add_scene_character)
-	remove_scene_char_btn.pressed.connect(_on_remove_scene_character)
+	remove_scene_char_btn.pressed.connect(_on_request_remove_scene_character)
 
 	# Hauptschritt-Felder
 	main_title_edit.text_changed.connect(func(_t: String) -> void: _apply_changes())
@@ -427,7 +455,7 @@ func _set_preview_tool(tool_id: int) -> void:
 	elif tool_id == StoryStagePreview.PreviewTool.CLICK_WALK_TARGET:
 		info_label.text = "Klicke jetzt auf die 1024×768-Kulisse, um den Geh-Zielpunkt (X/Y) für diesen Unterschritt festzulegen."
 	else:
-		info_label.text = "Tipp: Ziehe Texte oder Figuren direkt mit der Maus auf die gewünschte Stelle im 1024×768-Bild."
+		info_label.text = "Tipp: Ziehe Texte, Figuren, ObjektNPCs, Zielpunkte oder Wegpunkte direkt mit der Maus (Doppelklick auf Linie = Wegpunkt, Pfeiltasten = Feinjustierung)."
 
 
 func _refresh_step_list() -> void:
@@ -531,6 +559,8 @@ func _refresh_detail_and_preview() -> void:
 	sub_sec_box.visible = has_sub
 
 	_syncing = true
+	_rebuild_all_path_profile_dropdowns()
+	_refresh_object_npc_library_dropdown()
 	main_title_edit.text = str(ms.get("title", ""))
 	step_image_edit.text = str(ms.get("image", ""))
 	black_fade_check.button_pressed = bool(ms.get("fade_with_black_bmp", false))
@@ -567,6 +597,10 @@ func _refresh_detail_and_preview() -> void:
 		walk_target_x_spin.value = float(wpa[0]) if wpa.size() >= 2 else 640.0
 		walk_target_y_spin.value = float(wpa[1]) if wpa.size() >= 2 else 580.0
 		walk_speed_spin.value = float(sub.get("actor_walk_speed", 180.0))
+		if _actor_after_reach_opt != null:
+			_select_option_by_meta(_actor_after_reach_opt, str(sub.get("actor_after_reach", "stay")))
+		if _actor_path_profile_opt != null:
+			_select_option_by_meta(_actor_path_profile_opt, str(sub.get("actor_path_profile", "straight")))
 		voice_edit.text = str(sub.get("voice_file", ""))
 		voice_vol_spin.value = int(sub.get("voice_volume_pct", 100))
 		_update_actor_action_visibility()
@@ -607,7 +641,8 @@ func _refresh_detail_and_preview() -> void:
 		sim_chars,
 		sub if has_sub else {},
 		bool(ms.get("fade_with_black_bmp", false)),
-		preview_onpcs
+		preview_onpcs,
+		_selected_onpc_id
 	)
 
 
@@ -678,6 +713,8 @@ func _apply_changes() -> void:
 			sub["actor_facing"] = str(actor_facing_option.get_item_metadata(actor_facing_option.selected))
 		sub["actor_target_pos"] = [roundf(walk_target_x_spin.value), roundf(walk_target_y_spin.value)]
 		sub["actor_walk_speed"] = float(walk_speed_spin.value)
+		if _actor_after_reach_opt != null and _actor_after_reach_opt.selected >= 0:
+			sub["actor_after_reach"] = str(_actor_after_reach_opt.get_item_metadata(_actor_after_reach_opt.selected))
 		sub["voice_file"] = voice_edit.text.strip_edges()
 		sub["voice_volume_pct"] = int(voice_vol_spin.value)
 
@@ -840,16 +877,31 @@ func _on_add_scene_character() -> void:
 	info_label.text = "Figur „%s“ in die Szene gesetzt – ziehe sie einfach auf der 1024×768-Kulisse an ihre Startposition." % cname
 
 
-func _on_remove_scene_character() -> void:
+func _on_request_remove_scene_character() -> void:
 	var ms := _get_selected_main_step()
 	var sel := scene_char_list.get_selected_items()
 	if ms.is_empty() or sel.is_empty():
 		return
-	_push_undo()
 	var cid := str(scene_char_list.get_item_metadata(sel[0]))
-	StorySequenceDocument.remove_scene_character(ms, cid)
+	var cname := scene_char_list.get_item_text(sel[0]).split(" (")[0]
+	_pending_remove_char_id = cid
+	if _confirm_remove_char_dlg != null:
+		_confirm_remove_char_dlg.dialog_text = "Sind Sie sicher, dass Sie „%s“ aus dieser Szene entfernen möchten?" % cname
+		_confirm_remove_char_dlg.popup_centered()
+	else:
+		_confirm_remove_scene_character()
+
+
+func _confirm_remove_scene_character() -> void:
+	var ms := _get_selected_main_step()
+	if ms.is_empty() or _pending_remove_char_id.is_empty():
+		return
+	_push_undo()
+	StorySequenceDocument.remove_scene_character(ms, _pending_remove_char_id)
+	_pending_remove_char_id = ""
 	ProjectManager.mark_dirty()
 	_refresh_detail_and_preview()
+	info_label.text = "Figur wurde aus dieser Szene entfernt."
 
 
 func _on_preview_text_pos_dragged(new_pos: Vector2) -> void:
@@ -904,10 +956,73 @@ func _on_preview_walk_target_clicked(stage_pos: Vector2) -> void:
 		var schars: Array = ms.get("scene_characters", [])
 		if not schars.is_empty() and typeof(schars[0]) == TYPE_DICTIONARY:
 			sub["actor_character_id"] = str(schars[0].get("character_id", ""))
+	var prof := str(sub.get("actor_path_profile", "straight"))
+	if prof != "straight" and prof != "custom":
+		var from_v := _get_active_actor_start_pos(sub)
+		sub["actor_waypoints"] = ObjectNpcDocument.generate_profile_waypoints(from_v, stage_pos, prof)
 	ProjectManager.mark_dirty()
 	_set_preview_tool(StoryStagePreview.PreviewTool.DRAG_ELEMENTS)
 	_refresh_detail_and_preview()
 	info_label.text = "Geh-Zielpunkt auf (%d, %d) gesetzt (ohne Walkmap)." % [int(stage_pos.x), int(stage_pos.y)]
+
+
+func _get_active_actor_start_pos(sub: Dictionary) -> Vector2:
+	var aid := str(sub.get("actor_character_id", ""))
+	var ms := _get_selected_main_step()
+	for sc in ms.get("scene_characters", []):
+		if typeof(sc) == TYPE_DICTIONARY and str(sc.get("character_id", "")) == aid:
+			var sp: Array = sc.get("start_pos", [512.0, 580.0])
+			if sp.size() >= 2:
+				return Vector2(float(sp[0]), float(sp[1]))
+	return Vector2(512.0, 580.0)
+
+
+func _on_preview_actor_waypoint_moved(wp_idx: int, new_pos: Vector2) -> void:
+	var sub := _get_selected_substep()
+	if sub.is_empty():
+		return
+	var wps: Array = sub.get("actor_waypoints", [])
+	if wps.is_empty():
+		var prof := str(sub.get("actor_path_profile", "straight"))
+		var tp: Array = sub.get("actor_target_pos", [640.0, 580.0])
+		wps = ObjectNpcDocument.generate_profile_waypoints(_get_active_actor_start_pos(sub), Vector2(float(tp[0]), float(tp[1])), prof)
+		sub["actor_waypoints"] = wps
+	if wp_idx >= 0 and wp_idx < wps.size():
+		wps[wp_idx] = [roundf(new_pos.x), roundf(new_pos.y)]
+		sub["actor_path_profile"] = "custom"
+		ProjectManager.mark_dirty()
+		_refresh_detail_and_preview()
+
+
+func _on_preview_actor_waypoint_added(stage_pos: Vector2) -> void:
+	var sub := _get_selected_substep()
+	if sub.is_empty():
+		return
+	var tp: Array = sub.get("actor_target_pos", [640.0, 580.0])
+	var tmp := {
+		"start_pos": [_get_active_actor_start_pos(sub).x, _get_active_actor_start_pos(sub).y],
+		"target_pos": [float(tp[0]), float(tp[1])],
+		"path_profile": str(sub.get("actor_path_profile", "straight")),
+		"waypoints": (sub.get("actor_waypoints", []) as Array).duplicate(true),
+	}
+	ObjectNpcDocument.insert_waypoint_on_path(tmp, stage_pos)
+	sub["actor_waypoints"] = tmp["waypoints"]
+	sub["actor_path_profile"] = "custom"
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+	info_label.text = "Neuer Zwischen-Wegpunkt auf dem Geh-Pfad eingefügt – einfach mit der Maus ziehen!"
+
+
+func _on_preview_actor_waypoint_removed(wp_idx: int) -> void:
+	var sub := _get_selected_substep()
+	if sub.is_empty():
+		return
+	var wps: Array = sub.get("actor_waypoints", [])
+	if wp_idx >= 0 and wp_idx < wps.size():
+		wps.remove_at(wp_idx)
+		sub["actor_path_profile"] = "straight" if wps.is_empty() else "custom"
+		ProjectManager.mark_dirty()
+		_refresh_detail_and_preview()
 
 
 # ------------------------------------------------------------------------------
@@ -985,35 +1100,134 @@ func _on_test_from_selected() -> void:
 
 
 # ------------------------------------------------------------------------------
-# ObjektNPCs in Prolog / Epilog / Zwischensequenz (Tiere & bewegliche Objekte)
+# v2.0.8 Erweiterungen: Figuren-Zielverhalten („Am Ziel ausblenden“), Weg-Profile & Bestätigungen
+# ------------------------------------------------------------------------------
+func _build_v208_actor_walk_controls() -> void:
+	if actor_walk_box == null:
+		return
+	var ar_row := HBoxContainer.new()
+	ar_row.add_theme_constant_override("separation", 4)
+	var ar_lbl := Label.new()
+	ar_lbl.text = "Am Ziel:"
+	_actor_after_reach_opt = OptionButton.new()
+	_actor_after_reach_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for ao in ObjectNpcDocument.ACTOR_AFTER_REACH_MODES:
+		_actor_after_reach_opt.add_item(str(ao["label"]))
+		_actor_after_reach_opt.set_item_metadata(_actor_after_reach_opt.item_count - 1, str(ao["id"]))
+	_actor_after_reach_opt.item_selected.connect(func(_i: int) -> void: _apply_changes())
+	ar_row.add_child(ar_lbl)
+	ar_row.add_child(_actor_after_reach_opt)
+	actor_walk_box.add_child(ar_row)
+
+	var pp_row := HBoxContainer.new()
+	pp_row.add_theme_constant_override("separation", 4)
+	var pp_lbl := Label.new()
+	pp_lbl.text = "Weg-Profil:"
+	_actor_path_profile_opt = OptionButton.new()
+	_actor_path_profile_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_actor_path_profile_opt.item_selected.connect(_on_actor_path_profile_selected)
+	pp_row.add_child(pp_lbl)
+	pp_row.add_child(_actor_path_profile_opt)
+	actor_walk_box.add_child(pp_row)
+
+
+func _on_actor_path_profile_selected(idx: int) -> void:
+	if _syncing or idx < 0:
+		return
+	var sub := _get_selected_substep()
+	if sub.is_empty():
+		return
+	_push_undo()
+	var pid := str(_actor_path_profile_opt.get_item_metadata(idx))
+	sub["actor_path_profile"] = pid
+	var tp: Array = sub.get("actor_target_pos", [640.0, 580.0])
+	var target_v := Vector2(float(tp[0]), float(tp[1])) if tp.size() >= 2 else Vector2(640.0, 580.0)
+	if pid == "straight":
+		sub["actor_waypoints"] = []
+	elif pid != "custom":
+		sub["actor_waypoints"] = ObjectNpcDocument.generate_profile_waypoints(_get_active_actor_start_pos(sub), target_v, pid)
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+
+
+func _build_v208_dialogs() -> void:
+	_confirm_remove_char_dlg = ConfirmationDialog.new()
+	_confirm_remove_char_dlg.title = "Figur aus Szene entfernen?"
+	_confirm_remove_char_dlg.ok_button_text = "Ja, entfernen"
+	_confirm_remove_char_dlg.cancel_button_text = "Abbrechen"
+	_confirm_remove_char_dlg.confirmed.connect(_confirm_remove_scene_character)
+	add_child(_confirm_remove_char_dlg)
+
+	_confirm_remove_onpc_dlg = ConfirmationDialog.new()
+	_confirm_remove_onpc_dlg.title = "ObjektNPC entfernen?"
+	_confirm_remove_onpc_dlg.ok_button_text = "Ja, entfernen"
+	_confirm_remove_onpc_dlg.cancel_button_text = "Abbrechen"
+	_confirm_remove_onpc_dlg.confirmed.connect(_confirm_remove_story_object_npc)
+	add_child(_confirm_remove_onpc_dlg)
+
+	_save_profile_dlg = ConfirmationDialog.new()
+	_save_profile_dlg.title = "Eigenes Wegpunkt-Profil speichern"
+	_save_profile_dlg.ok_button_text = "Profil speichern"
+	_save_profile_dlg.cancel_button_text = "Abbrechen"
+	var svb := VBoxContainer.new()
+	var slbl := Label.new()
+	slbl.text = "Name für dieses wiederverwendbare Weg-Profil (z. B. Sturzflug links):"
+	slbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_save_profile_name_edit = LineEdit.new()
+	_save_profile_name_edit.placeholder_text = "z. B. Krähen-Sturzflug"
+	svb.add_child(slbl)
+	svb.add_child(_save_profile_name_edit)
+	_save_profile_dlg.add_child(svb)
+	_save_profile_dlg.confirmed.connect(_confirm_save_custom_path_profile)
+	add_child(_save_profile_dlg)
+
+
+# ------------------------------------------------------------------------------
+# ObjektNPCs in Prolog / Epilog / Zwischensequenz (Tiere, Wetter & bewegliche Objekte)
 # ------------------------------------------------------------------------------
 func _build_story_object_npc_section() -> void:
 	var sep := HSeparator.new()
 	detail_vbox.add_child(sep)
 
 	var hdr := Label.new()
-	hdr.text = "5. ObjektNPCs im Abschnitt (Tiere / bewegliche Objekte)"
+	hdr.text = "5. ObjektNPCs im Abschnitt (Tiere / Wetter / Effekte)"
 	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail_vbox.add_child(hdr)
+
+	# Bibliothek-Auswahl (aus Werkzeuge -> ObjektNPC)
+	var lib_row := HBoxContainer.new()
+	lib_row.add_theme_constant_override("separation", 4)
+	_onpc_lib_opt = OptionButton.new()
+	_onpc_lib_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var ins_lib_b := Button.new()
+	ins_lib_b.text = "+ Einfügen"
+	ins_lib_b.tooltip_text = "Ausgewählten ObjektNPC aus der Bibliothek (Werkzeuge → ObjektNPC) hier einfügen"
+	ins_lib_b.pressed.connect(_on_story_insert_library_object_npc)
+	lib_row.add_child(_onpc_lib_opt)
+	lib_row.add_child(ins_lib_b)
+	detail_vbox.add_child(lib_row)
 
 	var btn_row := HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 4)
 	var add_b := Button.new()
-	add_b.text = "+ ObjektNPC"
+	add_b.text = "+ Neuer ObjektNPC"
 	add_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_b.pressed.connect(_on_story_add_object_npc)
 	var del_b := Button.new()
 	del_b.text = "✕"
-	del_b.tooltip_text = "Markierten ObjektNPC entfernen"
-	del_b.pressed.connect(_on_story_remove_object_npc)
+	del_b.tooltip_text = "Markierten ObjektNPC entfernen (mit Bestätigung)"
+	del_b.pressed.connect(_on_request_remove_story_object_npc)
 	btn_row.add_child(add_b)
 	btn_row.add_child(del_b)
 	detail_vbox.add_child(btn_row)
 
 	_onpc_list = ItemList.new()
-	_onpc_list.custom_minimum_size = Vector2(0, 64)
+	_onpc_list.custom_minimum_size = Vector2(0, 72)
 	_onpc_list.item_selected.connect(func(idx: int) -> void:
 		_selected_onpc_idx = idx
+		if idx >= 0 and idx < _onpc_row_refs.size():
+			_selected_onpc_id = str(_onpc_row_refs[idx]["entry"].get("id", ""))
+			stage_preview.set_selected_object_npc_id(_selected_onpc_id)
 		_sync_selected_story_object_npc()
 	)
 	detail_vbox.add_child(_onpc_list)
@@ -1043,9 +1257,9 @@ func _build_story_object_npc_section() -> void:
 	var il := Label.new()
 	il.text = "Bildwechsel (Sek.):"
 	_onpc_interval_spin = SpinBox.new()
-	_onpc_interval_spin.min_value = 0.05
+	_onpc_interval_spin.min_value = 0.04
 	_onpc_interval_spin.max_value = 5.0
-	_onpc_interval_spin.step = 0.05
+	_onpc_interval_spin.step = 0.04
 	_onpc_interval_spin.value = 0.25
 	_onpc_interval_spin.value_changed.connect(func(_v: float) -> void: _apply_story_object_npc_changes())
 	int_row.add_child(il)
@@ -1079,6 +1293,37 @@ func _build_story_object_npc_section() -> void:
 	t_row.add_child(_onpc_ty_spin)
 	detail_vbox.add_child(t_row)
 
+	# Wegpunkt-Profil & Pfad-Biegen (v2.0.8)
+	var prof_row := HBoxContainer.new()
+	prof_row.add_theme_constant_override("separation", 4)
+	var plbl := Label.new()
+	plbl.text = "Weg-Profil:"
+	_onpc_path_profile_opt = OptionButton.new()
+	_onpc_path_profile_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_onpc_path_profile_opt.item_selected.connect(_on_story_onpc_path_profile_selected)
+	prof_row.add_child(plbl)
+	prof_row.add_child(_onpc_path_profile_opt)
+	detail_vbox.add_child(prof_row)
+
+	var wp_row := HBoxContainer.new()
+	wp_row.add_theme_constant_override("separation", 4)
+	var add_wp_b := Button.new()
+	add_wp_b.text = "+ Wegpunkt"
+	add_wp_b.tooltip_text = "Fügt einen ziehbaren Zwischenpunkt auf der Pfadlinie ein (oder Doppelklick auf Linie)"
+	add_wp_b.pressed.connect(_on_story_onpc_add_midpoint_waypoint)
+	var clr_wp_b := Button.new()
+	clr_wp_b.text = "Gerade"
+	clr_wp_b.tooltip_text = "Alle Zwischenpunkte entfernen (wieder gerade Linie)"
+	clr_wp_b.pressed.connect(_on_story_onpc_clear_waypoints)
+	var save_wp_b := Button.new()
+	save_wp_b.text = "💾 Profil"
+	save_wp_b.tooltip_text = "Aktuelle Kurve als eigenes Weg-Profil für alle Projekte speichern"
+	save_wp_b.pressed.connect(_on_request_save_custom_path_profile)
+	wp_row.add_child(add_wp_b)
+	wp_row.add_child(clr_wp_b)
+	wp_row.add_child(save_wp_b)
+	detail_vbox.add_child(wp_row)
+
 	var sp_row := HBoxContainer.new()
 	var spl := Label.new()
 	spl.text = "Tempo:"
@@ -1107,11 +1352,42 @@ func _build_story_object_npc_section() -> void:
 	add_child(_onpc_img_dialog)
 
 
+func _rebuild_all_path_profile_dropdowns() -> void:
+	var all_p := ObjectNpcDocument.get_all_path_profiles()
+	for opt in [_onpc_path_profile_opt, _actor_path_profile_opt]:
+		if opt == null:
+			continue
+		var prev_id := str(opt.get_item_metadata(opt.selected)) if opt.selected >= 0 else "straight"
+		opt.clear()
+		for p in all_p:
+			opt.add_item(str(p.get("label", p.get("id", ""))))
+			opt.set_item_metadata(opt.item_count - 1, str(p.get("id", "straight")))
+		_select_option_by_meta(opt, prev_id)
+
+
+func _refresh_object_npc_library_dropdown() -> void:
+	if _onpc_lib_opt == null or not ProjectManager.is_project_open:
+		return
+	var prev := str(_onpc_lib_opt.get_item_metadata(_onpc_lib_opt.selected)) if _onpc_lib_opt.selected >= 0 else ""
+	_onpc_lib_opt.clear()
+	var lib := ObjectNpcDocument.get_library(ProjectManager.current_bundle)
+	if lib.is_empty():
+		_onpc_lib_opt.add_item("(Werkzeuge → ObjektNPC noch leer)")
+		_onpc_lib_opt.set_item_metadata(0, "")
+		return
+	for e in lib:
+		if typeof(e) == TYPE_DICTIONARY:
+			_onpc_lib_opt.add_item("🐦 %s (%d Bilder)" % [str(e.get("name", "ObjektNPC")), (e.get("frames", []) as Array).size()])
+			_onpc_lib_opt.set_item_metadata(_onpc_lib_opt.item_count - 1, str(e.get("id", "")))
+	if not prev.is_empty():
+		_select_option_by_meta(_onpc_lib_opt, prev)
+
+
 func _make_coord_spin(max_v: float, init_v: float) -> SpinBox:
 	var sp := SpinBox.new()
 	sp.min_value = 0.0
 	sp.max_value = max_v
-	sp.step = 2.0
+	sp.step = 1.0
 	sp.value = init_v
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.value_changed.connect(func(_v: float) -> void: _apply_story_object_npc_changes())
@@ -1119,12 +1395,12 @@ func _make_coord_spin(max_v: float, init_v: float) -> SpinBox:
 
 
 func _get_story_object_npc_owner() -> Dictionary:
+	var ms := _get_selected_main_step()
 	var sub := _get_selected_substep()
 	if not sub.is_empty():
 		if not sub.has("object_npcs") or typeof(sub["object_npcs"]) != TYPE_ARRAY:
 			sub["object_npcs"] = []
 		return sub
-	var ms := _get_selected_main_step()
 	if not ms.is_empty():
 		if not ms.has("object_npcs") or typeof(ms["object_npcs"]) != TYPE_ARRAY:
 			ms["object_npcs"] = []
@@ -1132,33 +1408,74 @@ func _get_story_object_npc_owner() -> Dictionary:
 	return {}
 
 
+func _collect_visible_story_onpc_refs() -> Array[Dictionary]:
+	## Sammelt alle sichtbaren ObjektNPCs des gewählten Haupt- und Unterschritts,
+	## damit man Krähen/ObjektNPCs aus Szene 1 auch bei markiertem Unterschritt 1.1 direkt per Maus ziehen & bearbeiten kann!
+	var out: Array[Dictionary] = []
+	var ms := _get_selected_main_step()
+	if not ms.is_empty():
+		var arr1: Array = ms.get("object_npcs", [])
+		for i in range(arr1.size()):
+			if typeof(arr1[i]) == TYPE_DICTIONARY:
+				out.append({"owner": ms, "index": i, "entry": arr1[i], "tag": "Szene"})
+	var sub := _get_selected_substep()
+	if not sub.is_empty():
+		var arr2: Array = sub.get("object_npcs", [])
+		for i in range(arr2.size()):
+			if typeof(arr2[i]) == TYPE_DICTIONARY:
+				out.append({"owner": sub, "index": i, "entry": arr2[i], "tag": "Schritt"})
+	return out
+
+
+func _find_visible_story_onpc_ref(onpc_id: String) -> Dictionary:
+	for r in _collect_visible_story_onpc_refs():
+		if str(r["entry"].get("id", "")) == onpc_id:
+			return r
+	return {}
+
+
+func _get_selected_story_onpc_ref() -> Dictionary:
+	if _selected_onpc_idx >= 0 and _selected_onpc_idx < _onpc_row_refs.size():
+		return _onpc_row_refs[_selected_onpc_idx]
+	if not _selected_onpc_id.is_empty():
+		return _find_visible_story_onpc_ref(_selected_onpc_id)
+	return {}
+
+
 func _refresh_story_object_npc_ui() -> void:
 	if _onpc_list == null:
 		return
-	var owner := _get_story_object_npc_owner()
-	var arr: Array = owner.get("object_npcs", []) if not owner.is_empty() else []
+	_onpc_row_refs = _collect_visible_story_onpc_refs()
 	_onpc_list.clear()
-	for o in arr:
-		if typeof(o) == TYPE_DICTIONARY:
-			_onpc_list.add_item("🐦 %s (%d Bilder)" % [str(o.get("name", "ObjektNPC")), (o.get("frames", []) as Array).size()])
-	if arr.is_empty():
+	var match_idx := -1
+	for i in range(_onpc_row_refs.size()):
+		var o: Dictionary = _onpc_row_refs[i]["entry"]
+		ObjectNpcDocument.ensure_defaults(o)
+		var oid := str(o.get("id", ""))
+		_onpc_list.add_item("🐦 %s (%d Bilder)" % [str(o.get("name", "ObjektNPC")), (o.get("frames", []) as Array).size()])
+		_onpc_list.set_item_metadata(i, oid)
+		if oid == _selected_onpc_id:
+			match_idx = i
+	if _onpc_row_refs.is_empty():
 		_selected_onpc_idx = -1
+		_selected_onpc_id = ""
 	else:
-		_selected_onpc_idx = clampi(_selected_onpc_idx, 0, arr.size() - 1)
+		_selected_onpc_idx = match_idx if match_idx >= 0 else clampi(_selected_onpc_idx, 0, _onpc_row_refs.size() - 1)
+		_selected_onpc_id = str(_onpc_row_refs[_selected_onpc_idx]["entry"].get("id", ""))
 		_onpc_list.select(_selected_onpc_idx)
 	_sync_selected_story_object_npc()
 
 
 func _sync_selected_story_object_npc() -> void:
-	var owner := _get_story_object_npc_owner()
-	var arr: Array = owner.get("object_npcs", []) if not owner.is_empty() else []
-	var has_sel := (_selected_onpc_idx >= 0 and _selected_onpc_idx < arr.size() and typeof(arr[_selected_onpc_idx]) == TYPE_DICTIONARY)
-	for ctrl in [_onpc_name_edit, _onpc_interval_spin, _onpc_behavior_opt, _onpc_sx_spin, _onpc_sy_spin, _onpc_tx_spin, _onpc_ty_spin, _onpc_speed_spin, _onpc_after_opt]:
-		ctrl.visible = has_sel
+	var ref := _get_selected_story_onpc_ref()
+	var has_sel := not ref.is_empty()
+	for ctrl in [_onpc_name_edit, _onpc_interval_spin, _onpc_behavior_opt, _onpc_path_profile_opt, _onpc_sx_spin, _onpc_sy_spin, _onpc_tx_spin, _onpc_ty_spin, _onpc_speed_spin, _onpc_after_opt]:
+		if ctrl != null:
+			ctrl.visible = has_sel
 	_onpc_frames_lbl.visible = has_sel
 	if not has_sel:
 		return
-	var o: Dictionary = arr[_selected_onpc_idx]
+	var o: Dictionary = ref["entry"]
 	ObjectNpcDocument.ensure_defaults(o)
 	var prev_sync := _syncing
 	_syncing = true
@@ -1166,6 +1483,8 @@ func _sync_selected_story_object_npc() -> void:
 	_onpc_frames_lbl.text = "%d Bilder geladen" % (o.get("frames", []) as Array).size()
 	_onpc_interval_spin.value = float(o.get("frame_interval_sec", 0.25))
 	_select_option_by_meta(_onpc_behavior_opt, str(o.get("behavior", "animate_in_place")))
+	if _onpc_path_profile_opt != null:
+		_select_option_by_meta(_onpc_path_profile_opt, str(o.get("path_profile", "straight")))
 	var sp: Array = o.get("start_pos", [360.0, 220.0])
 	var tp: Array = o.get("target_pos", [620.0, 140.0])
 	_onpc_sx_spin.value = float(sp[0]) if sp.size() >= 2 else 360.0
@@ -1173,8 +1492,28 @@ func _sync_selected_story_object_npc() -> void:
 	_onpc_tx_spin.value = float(tp[0]) if tp.size() >= 2 else 620.0
 	_onpc_ty_spin.value = float(tp[1]) if tp.size() >= 2 else 140.0
 	_onpc_speed_spin.value = float(o.get("move_speed", 180.0))
-	_select_option_by_meta(_onpc_after_opt, str(o.get("after_reach", "hide")))
+	_select_option_by_meta(_onpc_after_opt, str(o.get("after_reach", "hide_at_target")))
 	_syncing = prev_sync
+
+
+func _on_story_insert_library_object_npc() -> void:
+	if _onpc_lib_opt == null or _onpc_lib_opt.selected < 0:
+		return
+	var tpl_id := str(_onpc_lib_opt.get_item_metadata(_onpc_lib_opt.selected))
+	if tpl_id.is_empty():
+		info_label.text = "Bitte lege zuerst unter „Werkzeuge → ObjektNPC“ mindestens einen ObjektNPC an."
+		return
+	var tpl := ObjectNpcDocument.find_library_entry(ProjectManager.current_bundle, tpl_id)
+	var owner := _get_story_object_npc_owner()
+	if tpl.is_empty() or owner.is_empty():
+		return
+	_push_undo()
+	var created := ObjectNpcDocument.instantiate_from_library(tpl, Vector2(220.0, 220.0), "A")
+	(owner["object_npcs"] as Array).append(created)
+	_selected_onpc_id = str(created["id"])
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+	info_label.text = "ObjektNPC „%s“ aus Bibliothek eingefügt – ziehe Start-, Ziel- oder Wegpunkte direkt mit der Maus!" % str(created["name"])
 
 
 func _on_story_add_object_npc() -> void:
@@ -1185,41 +1524,64 @@ func _on_story_add_object_npc() -> void:
 	var arr: Array = owner["object_npcs"]
 	var created := ObjectNpcDocument.create_object_npc("ObjektNPC %d" % (arr.size() + 1), Vector2(360.0, 200.0))
 	arr.append(created)
-	_selected_onpc_idx = arr.size() - 1
+	_selected_onpc_id = str(created["id"])
 	ProjectManager.mark_dirty()
 	_refresh_detail_and_preview()
 
 
-func _on_story_remove_object_npc() -> void:
-	var owner := _get_story_object_npc_owner()
-	if owner.is_empty():
+func _on_request_remove_story_object_npc() -> void:
+	var ref := _get_selected_story_onpc_ref()
+	if ref.is_empty():
 		return
-	var arr: Array = owner.get("object_npcs", [])
-	if _selected_onpc_idx < 0 or _selected_onpc_idx >= arr.size():
+	var o: Dictionary = ref["entry"]
+	_pending_remove_onpc_id = str(o.get("id", ""))
+	if _confirm_remove_onpc_dlg != null:
+		_confirm_remove_onpc_dlg.dialog_text = "Sind Sie sicher, dass Sie den ObjektNPC „%s“ aus diesem Abschnitt entfernen möchten?" % str(o.get("name", "ObjektNPC"))
+		_confirm_remove_onpc_dlg.popup_centered()
+	else:
+		_confirm_remove_story_object_npc()
+
+
+func _confirm_remove_story_object_npc() -> void:
+	if _pending_remove_onpc_id.is_empty():
+		return
+	var ref := _find_visible_story_onpc_ref(_pending_remove_onpc_id)
+	_pending_remove_onpc_id = ""
+	if ref.is_empty():
 		return
 	_push_undo()
-	arr.remove_at(_selected_onpc_idx)
-	_selected_onpc_idx = mini(_selected_onpc_idx, arr.size() - 1)
+	var owner: Dictionary = ref["owner"]
+	var arr: Array = owner.get("object_npcs", [])
+	var idx := int(ref["index"])
+	if idx >= 0 and idx < arr.size():
+		arr.remove_at(idx)
+	_selected_onpc_id = ""
+	_selected_onpc_idx = -1
 	ProjectManager.mark_dirty()
 	_refresh_detail_and_preview()
+	info_label.text = "ObjektNPC wurde entfernt."
 
 
 func _apply_story_object_npc_changes() -> void:
 	if _syncing:
 		return
-	var owner := _get_story_object_npc_owner()
-	if owner.is_empty():
+	var ref := _get_selected_story_onpc_ref()
+	if ref.is_empty():
 		return
-	var arr: Array = owner.get("object_npcs", [])
-	if _selected_onpc_idx < 0 or _selected_onpc_idx >= arr.size():
-		return
-	var o: Dictionary = arr[_selected_onpc_idx]
+	var o: Dictionary = ref["entry"]
 	o["name"] = _onpc_name_edit.text.strip_edges() if not _onpc_name_edit.text.strip_edges().is_empty() else "ObjektNPC"
 	o["frame_interval_sec"] = float(_onpc_interval_spin.value)
 	if _onpc_behavior_opt.selected >= 0:
 		o["behavior"] = str(_onpc_behavior_opt.get_item_metadata(_onpc_behavior_opt.selected))
 	o["start_pos"] = [float(_onpc_sx_spin.value), float(_onpc_sy_spin.value)]
 	o["target_pos"] = [float(_onpc_tx_spin.value), float(_onpc_ty_spin.value)]
+	var prof := str(o.get("path_profile", "straight"))
+	if prof != "straight" and prof != "custom":
+		o["waypoints"] = ObjectNpcDocument.generate_profile_waypoints(
+			Vector2(float(o["start_pos"][0]), float(o["start_pos"][1])),
+			Vector2(float(o["target_pos"][0]), float(o["target_pos"][1])),
+			prof
+		)
 	o["move_speed"] = float(_onpc_speed_spin.value)
 	if _onpc_after_opt.selected >= 0:
 		o["after_reach"] = str(_onpc_after_opt.get_item_metadata(_onpc_after_opt.selected))
@@ -1227,14 +1589,176 @@ func _apply_story_object_npc_changes() -> void:
 	_refresh_detail_and_preview()
 
 
+func _on_story_onpc_path_profile_selected(idx: int) -> void:
+	if _syncing or idx < 0:
+		return
+	var ref := _get_selected_story_onpc_ref()
+	if ref.is_empty():
+		return
+	_push_undo()
+	var o: Dictionary = ref["entry"]
+	var pid := str(_onpc_path_profile_opt.get_item_metadata(idx))
+	o["path_profile"] = pid
+	var sp: Array = o.get("start_pos", [360.0, 220.0])
+	var tp: Array = o.get("target_pos", [620.0, 140.0])
+	var sv := Vector2(float(sp[0]), float(sp[1]))
+	var tv := Vector2(float(tp[0]), float(tp[1]))
+	if pid == "straight":
+		o["waypoints"] = []
+	elif pid != "custom":
+		o["waypoints"] = ObjectNpcDocument.generate_profile_waypoints(sv, tv, pid)
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+	info_label.text = "Weg-Profil „%s“ angewendet – ziehe die orangenen Punkte bei Bedarf beliebig weiter!" % _onpc_path_profile_opt.get_item_text(idx)
+
+
+func _on_story_onpc_add_midpoint_waypoint() -> void:
+	var ref := _get_selected_story_onpc_ref()
+	if ref.is_empty():
+		return
+	_push_undo()
+	var o: Dictionary = ref["entry"]
+	var sp: Array = o.get("start_pos", [360.0, 220.0])
+	var tp: Array = o.get("target_pos", [620.0, 140.0])
+	var full := ObjectNpcDocument.build_full_path_points(Vector2(float(sp[0]), float(sp[1])), Vector2(float(tp[0]), float(tp[1])), str(o.get("path_profile", "straight")), o.get("waypoints", []))
+	var mid := full[full.size() - 2].lerp(full[full.size() - 1], 0.5)
+	ObjectNpcDocument.insert_waypoint_on_path(o, mid)
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+	info_label.text = "Wegpunkt eingefügt – ziehe den orangenen Punkt direkt mit der Maus auf der Kulisse!"
+
+
+func _on_story_onpc_clear_waypoints() -> void:
+	var ref := _get_selected_story_onpc_ref()
+	if ref.is_empty():
+		return
+	_push_undo()
+	var o: Dictionary = ref["entry"]
+	o["waypoints"] = []
+	o["path_profile"] = "straight"
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+
+
+func _on_request_save_custom_path_profile() -> void:
+	var ref := _get_selected_story_onpc_ref()
+	if ref.is_empty():
+		return
+	var o: Dictionary = ref["entry"]
+	var sp: Array = o.get("start_pos", [360.0, 220.0])
+	var tp: Array = o.get("target_pos", [620.0, 140.0])
+	var full := ObjectNpcDocument.build_full_path_points(Vector2(float(sp[0]), float(sp[1])), Vector2(float(tp[0]), float(tp[1])), str(o.get("path_profile", "straight")), o.get("waypoints", []))
+	if full.size() <= 2:
+		info_label.text = "Bitte zuerst mindestens einen Wegpunkt auf der Linie setzen (z. B. „+ Wegpunkt“ oder Doppelklick auf die Linie)."
+		return
+	_save_profile_name_edit.text = str(o.get("name", "Weg")) + "-Profil"
+	_save_profile_dlg.popup_centered(Vector2i(420, 150))
+
+
+func _confirm_save_custom_path_profile() -> void:
+	var ref := _get_selected_story_onpc_ref()
+	if ref.is_empty():
+		return
+	var o: Dictionary = ref["entry"]
+	var sp: Array = o.get("start_pos", [360.0, 220.0])
+	var tp: Array = o.get("target_pos", [620.0, 140.0])
+	var wps: Array = o.get("waypoints", [])
+	if wps.is_empty():
+		wps = ObjectNpcDocument.generate_profile_waypoints(Vector2(float(sp[0]), float(sp[1])), Vector2(float(tp[0]), float(tp[1])), str(o.get("path_profile", "straight")))
+	var res := ObjectNpcDocument.save_custom_path_profile(_save_profile_name_edit.text, Vector2(float(sp[0]), float(sp[1])), Vector2(float(tp[0]), float(tp[1])), wps)
+	if bool(res.get("ok", false)):
+		o["path_profile"] = str(res["profile"]["id"])
+		_refresh_detail_and_preview()
+		info_label.text = "Eigenes Weg-Profil „%s“ gespeichert und ab sofort für alle ObjektNPCs verfügbar!" % str(res["profile"]["name"])
+	else:
+		info_label.text = str(res.get("error", "Speichern fehlgeschlagen."))
+
+
+func _on_preview_object_npc_selected(onpc_id: String) -> void:
+	_selected_onpc_id = onpc_id
+	_refresh_story_object_npc_ui()
+	stage_preview.set_selected_object_npc_id(onpc_id)
+
+
+func _on_preview_object_npc_start_moved(onpc_id: String, new_pos: Vector2) -> void:
+	var ref := _find_visible_story_onpc_ref(onpc_id)
+	if ref.is_empty():
+		return
+	var o: Dictionary = ref["entry"]
+	o["start_pos"] = [roundf(new_pos.x), roundf(new_pos.y)]
+	var prof := str(o.get("path_profile", "straight"))
+	if prof != "straight" and prof != "custom":
+		var tp: Array = o.get("target_pos", [620.0, 140.0])
+		o["waypoints"] = ObjectNpcDocument.generate_profile_waypoints(new_pos, Vector2(float(tp[0]), float(tp[1])), prof)
+	_selected_onpc_id = onpc_id
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+
+
+func _on_preview_object_npc_target_moved(onpc_id: String, new_pos: Vector2) -> void:
+	var ref := _find_visible_story_onpc_ref(onpc_id)
+	if ref.is_empty():
+		return
+	var o: Dictionary = ref["entry"]
+	o["target_pos"] = [roundf(new_pos.x), roundf(new_pos.y)]
+	var prof := str(o.get("path_profile", "straight"))
+	if prof != "straight" and prof != "custom":
+		var sp: Array = o.get("start_pos", [360.0, 220.0])
+		o["waypoints"] = ObjectNpcDocument.generate_profile_waypoints(Vector2(float(sp[0]), float(sp[1])), new_pos, prof)
+	_selected_onpc_id = onpc_id
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+
+
+func _on_preview_object_npc_waypoint_moved(onpc_id: String, wp_idx: int, new_pos: Vector2) -> void:
+	var ref := _find_visible_story_onpc_ref(onpc_id)
+	if ref.is_empty():
+		return
+	var o: Dictionary = ref["entry"]
+	var wps: Array = o.get("waypoints", [])
+	if wps.is_empty():
+		var sp: Array = o.get("start_pos", [360.0, 220.0])
+		var tp: Array = o.get("target_pos", [620.0, 140.0])
+		wps = ObjectNpcDocument.generate_profile_waypoints(Vector2(float(sp[0]), float(sp[1])), Vector2(float(tp[0]), float(tp[1])), str(o.get("path_profile", "straight")))
+		o["waypoints"] = wps
+	if wp_idx >= 0 and wp_idx < wps.size():
+		wps[wp_idx] = [roundf(new_pos.x), roundf(new_pos.y)]
+		o["path_profile"] = "custom"
+		_selected_onpc_id = onpc_id
+		ProjectManager.mark_dirty()
+		_refresh_detail_and_preview()
+
+
+func _on_preview_object_npc_waypoint_added(onpc_id: String, stage_pos: Vector2) -> void:
+	var ref := _find_visible_story_onpc_ref(onpc_id)
+	if ref.is_empty():
+		return
+	var o: Dictionary = ref["entry"]
+	ObjectNpcDocument.insert_waypoint_on_path(o, stage_pos)
+	_selected_onpc_id = onpc_id
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+	info_label.text = "Neuer Wegpunkt auf der Linie von „%s“ eingefügt – ziehe ihn zum Biegen der Bahn!" % str(o.get("name", "ObjektNPC"))
+
+
+func _on_preview_object_npc_waypoint_removed(onpc_id: String, wp_idx: int) -> void:
+	var ref := _find_visible_story_onpc_ref(onpc_id)
+	if ref.is_empty():
+		return
+	var o: Dictionary = ref["entry"]
+	var wps: Array = o.get("waypoints", [])
+	if wp_idx >= 0 and wp_idx < wps.size():
+		wps.remove_at(wp_idx)
+		o["path_profile"] = "straight" if wps.is_empty() else "custom"
+		ProjectManager.mark_dirty()
+		_refresh_detail_and_preview()
+
+
 func _on_story_object_npc_files_selected(paths: PackedStringArray) -> void:
-	var owner := _get_story_object_npc_owner()
-	if owner.is_empty():
+	var ref := _get_selected_story_onpc_ref()
+	if ref.is_empty():
 		return
-	var arr: Array = owner.get("object_npcs", [])
-	if _selected_onpc_idx < 0 or _selected_onpc_idx >= arr.size():
-		return
-	var o: Dictionary = arr[_selected_onpc_idx]
+	var o: Dictionary = ref["entry"]
 	var pdir := ProjectManager.get_project_dir()
 	var added := 0
 	for p in paths:

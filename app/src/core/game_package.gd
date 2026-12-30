@@ -285,6 +285,7 @@ static func load_bundle_from_pack(p_pack_path: String) -> Dictionary:
 		"rooms": rooms,
 		"items": _read_pack_json_or_default(pkg, "items/items.json", ProjectSchema.create_empty_collection("items")),
 		"characters": _read_pack_json_or_default(pkg, "characters/characters.json", ProjectSchema.create_default_characters(false)),
+		"object_npcs": _read_pack_json_or_default(pkg, "characters/object_npcs.json", {"schema_version": AppConstants.SCHEMA_VERSION, "object_npcs": []}),
 		"dialogs": _read_pack_json_or_default(pkg, "dialogs/dialogs.json", ProjectSchema.create_empty_collection("dialogs")),
 		"events": _read_pack_json_or_default(pkg, "events/events.json", ProjectSchema.create_empty_collection("events")),
 		"puzzles": _read_pack_json_or_default(pkg, "puzzles/puzzles.json", ProjectSchema.create_empty_collection("puzzles")),

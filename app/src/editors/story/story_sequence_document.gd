@@ -118,6 +118,9 @@ static func create_default_substep(text: String = "Hier steht dein Text …") ->
 		"actor_facing": "front",
 		"actor_target_pos": [640.0, 580.0],
 		"actor_walk_speed": 180.0,
+		"actor_after_reach": "stay", # "stay", "hide_at_target", "fade_out_at_target"
+		"actor_path_profile": "straight",
+		"actor_waypoints": [],
 		"object_npcs": [], # ObjektNPCs, die exakt bei diesem Unterschritt starten
 		"voice_file": "",
 		"voice_volume_pct": 100,
@@ -183,6 +186,12 @@ static func ensure_substep_defaults(sub: Dictionary) -> Dictionary:
 		sub["actor_target_pos"] = [640.0, 580.0]
 	if not sub.has("actor_walk_speed"):
 		sub["actor_walk_speed"] = 180.0
+	if not sub.has("actor_after_reach") or not (str(sub["actor_after_reach"]) in ["stay", "hide_at_target", "fade_out_at_target"]):
+		sub["actor_after_reach"] = "stay"
+	if not sub.has("actor_path_profile") or str(sub["actor_path_profile"]).is_empty():
+		sub["actor_path_profile"] = "straight"
+	if not sub.has("actor_waypoints") or typeof(sub["actor_waypoints"]) != TYPE_ARRAY:
+		sub["actor_waypoints"] = []
 	if not sub.has("object_npcs") or typeof(sub["object_npcs"]) != TYPE_ARRAY:
 		sub["object_npcs"] = []
 	if not sub.has("voice_file"):
@@ -608,6 +617,9 @@ static func _make_flat_entry(
 		"actor_facing": str(sub.get("actor_facing", "front")),
 		"actor_target_pos": (sub.get("actor_target_pos", [640.0, 580.0]) as Array).duplicate(),
 		"actor_walk_speed": maxf(20.0, float(sub.get("actor_walk_speed", 180.0))),
+		"actor_after_reach": str(sub.get("actor_after_reach", "stay")),
+		"actor_path_profile": str(sub.get("actor_path_profile", "straight")),
+		"actor_waypoints": (sub.get("actor_waypoints", []) as Array).duplicate(true),
 		"voice_file": str(sub.get("voice_file", "")),
 		"voice_volume_pct": clampi(int(sub.get("voice_volume_pct", 100)), 0, 150),
 		"advance_mode": str(sub.get("advance_mode", "click")),
@@ -701,6 +713,9 @@ static func compute_state_before_flat_index(seq: Dictionary, flat_steps: Array[D
 			"pos": Vector2(float(sp[0]), float(sp[1])) if sp.size() >= 2 else Vector2(512.0, 580.0),
 			"facing": str(sc.get("start_facing", "front")),
 			"is_walking": false,
+			"visible": true,
+			"alpha": 1.0,
+			"fading_out": false,
 		}
 
 	for i in range(clamped_idx):
@@ -713,12 +728,21 @@ static func compute_state_before_flat_index(seq: Dictionary, flat_steps: Array[D
 		var act := str(fs.get("actor_action", "none"))
 		if act == "stand_look":
 			char_map[aid]["facing"] = str(fs.get("actor_facing", "front"))
+			char_map[aid]["visible"] = true
+			char_map[aid]["alpha"] = 1.0
 		elif act == "walk_to":
 			var tp: Array = fs.get("actor_target_pos", [640.0, 580.0])
 			var target_v := Vector2(float(tp[0]), float(tp[1])) if tp.size() >= 2 else Vector2(640.0, 580.0)
 			var old_v: Vector2 = char_map[aid]["pos"]
 			char_map[aid]["facing"] = compute_facing_from_delta(target_v - old_v, str(char_map[aid]["facing"]))
 			char_map[aid]["pos"] = target_v
+			var ar := str(fs.get("actor_after_reach", "stay"))
+			if ar == "hide_at_target" or ar == "fade_out_at_target":
+				char_map[aid]["visible"] = false
+				char_map[aid]["alpha"] = 0.0
+			else:
+				char_map[aid]["visible"] = true
+				char_map[aid]["alpha"] = 1.0
 
 	return {
 		"audio_tracks": audio_state,
