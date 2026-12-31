@@ -20,6 +20,7 @@ var _hover_screen_pos: Vector2 = Vector2(-1000, -1000)
 var _hover_tooltip: String = ""
 var _drawn_head_top_y: Dictionary = {} # char_id -> screen Y Oberkante Kopf (oder Name-über-Kopf)
 var _drawn_onpc_top_y: Dictionary = {} # onpc_id -> screen Y Oberkante ObjektNPC
+var _anim_clock_sec: float = 0.0
 
 
 func _ready() -> void:
@@ -33,12 +34,14 @@ func bind_session(p_session: AdventureSession) -> void:
 	_idle_runtime.clear()
 	_drawn_head_top_y.clear()
 	_drawn_onpc_top_y.clear()
+	_anim_clock_sec = 0.0
 	_hover_tooltip = ""
 	queue_redraw()
 
 
 func _process(delta: float) -> void:
 	if session != null and session.is_active:
+		_anim_clock_sec += delta
 		session.advance(delta)
 		_tick_idle_behaviors(delta)
 		queue_redraw()
@@ -595,7 +598,11 @@ func _draw_character(info: Dictionary, is_player: bool, stage_rect: Rect2, scale
 		if not active_idle.is_empty() and not is_busy:
 			anim_name = active_idle
 
-	var anim_elapsed := session.mover.anim_elapsed_sec
+	var anim_elapsed := _anim_clock_sec
+	if info.has("anim_elapsed_sec"):
+		anim_elapsed = float(info.get("anim_elapsed_sec", _anim_clock_sec))
+	elif is_player and session.mover.is_moving:
+		anim_elapsed = session.mover.anim_elapsed_sec
 	if _idle_runtime.has(str(ch.get("id", cid))) and anim_name.begins_with("idle_action_"):
 		anim_elapsed = float(_idle_runtime[str(ch.get("id", cid))].get("active_elapsed", 0.0))
 
@@ -850,6 +857,7 @@ func _draw_story_sequence_overlay(stage_rect: Rect2, scale_f: float, fallback_fo
 			"is_talking": is_talk,
 			"visible": bool(cd.get("visible", true)),
 			"alpha": float(cd.get("alpha", 1.0)),
+			"anim_elapsed_sec": float(cd.get("anim_elapsed_sec", _anim_clock_sec)),
 		}, false, stage_rect, scale_f, fallback_font)
 
 	# Bewegliche ObjektNPCs in Prolog / Epilog / Zwischensequenz (z. B. fliegende Krähen, Zauberstab, Schneeflocken)
@@ -894,10 +902,10 @@ func _draw_story_sequence_overlay(stage_rect: Rect2, scale_f: float, fallback_fo
 			pd_font = FontManager.load_font(str(step.get("font_id", "")), session.bundle)
 		if pd_font == null:
 			pd_font = fallback_font
-		var pd_fsize := clampi(int(roundf(float(pd.get("font_size", 20)) * scale_f)), 11, 44)
+		var pd_fsize := clampi(int(roundf(float(pd.get("font_size", 20)) * scale_f)), 10, 64)
 		var pd_pad_x := 14.0 * scale_f
 		var extra_left := 12.0 * scale_f if dlg_box_style == "modern_accent" else 0.0
-		var max_bubble_w := minf(500.0 * scale_f, stage_rect.size.x - 24.0)
+		var max_bubble_w := minf(520.0 * scale_f, stage_rect.size.x - 24.0)
 		var full_line := ("%s: %s" % [pd_name, pd_text]) if (show_prefix and not pd_name.is_empty()) else pd_text
 		var pd_wrapped := _wrap_text_lines(pd_font, full_line, pd_fsize, maxf(100.0, max_bubble_w - pd_pad_x * 2.0 - extra_left))
 		var longest_w := 120.0 * scale_f
@@ -905,11 +913,21 @@ func _draw_story_sequence_overlay(stage_rect: Rect2, scale_f: float, fallback_fo
 			longest_w = maxf(longest_w, pd_font.get_string_size(wln, HORIZONTAL_ALIGNMENT_LEFT, -1, pd_fsize).x)
 		var b_w := clampf(longest_w + pd_pad_x * 2.0 + extra_left, 140.0 * scale_f, max_bubble_w)
 		var b_line_h := float(pd_fsize) + 6.0 * scale_f
-		var b_h := clampf(12.0 * scale_f + float(pd_wrapped.size()) * b_line_h + 10.0 * scale_f, 34.0 * scale_f, stage_rect.size.y * 0.45)
+		var b_h := clampf(12.0 * scale_f + float(pd_wrapped.size()) * b_line_h + 10.0 * scale_f, 34.0 * scale_f, stage_rect.size.y * 0.55)
 		var sp_s := stage_rect.position + pd_lpos * scale_f
-		var head_top_y := compute_character_head_top_y(pd_id, pd_lpos, stage_rect, scale_f, is_onpc)
-		var b_rect := compute_floating_dialog_rect(stage_rect, sp_s.x, head_top_y, b_w, b_h, scale_f, 30.0)
-		_draw_styled_dialog_box(b_rect, dlg_box_style, pd_col, sp_s.x, true)
+		var b_rect: Rect2
+		var cpos: Variant = pd.get("custom_pos", [])
+		if typeof(cpos) == TYPE_ARRAY and (cpos as Array).size() >= 2:
+			var cp_arr: Array = cpos
+			var margin_c := 10.0 * clampf(scale_f, 0.75, 1.5)
+			var cs := stage_rect.position + Vector2(float(cp_arr[0]), float(cp_arr[1])) * scale_f
+			var bx := clampf(cs.x - b_w * 0.5, stage_rect.position.x + margin_c, maxf(stage_rect.position.x + margin_c, stage_rect.end.x - b_w - margin_c))
+			var by := clampf(cs.y - b_h * 0.5, stage_rect.position.y + margin_c, maxf(stage_rect.position.y + margin_c, stage_rect.end.y - b_h - 28.0))
+			b_rect = Rect2(bx, by, b_w, b_h)
+		else:
+			var head_top_y := compute_character_head_top_y(pd_id, pd_lpos, stage_rect, scale_f, is_onpc)
+			b_rect = compute_floating_dialog_rect(stage_rect, sp_s.x, head_top_y, b_w, b_h, scale_f, 30.0)
+		_draw_styled_dialog_box(b_rect, dlg_box_style, pd_col, sp_s.x, typeof(cpos) != TYPE_ARRAY or (cpos as Array).size() < 2)
 		var align_mode := HORIZONTAL_ALIGNMENT_LEFT if dlg_box_style == "modern_accent" else HORIZONTAL_ALIGNMENT_CENTER
 		var py := b_rect.position.y + float(pd_fsize) + 8.0 * scale_f
 		for wln in pd_wrapped:

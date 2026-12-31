@@ -13,6 +13,7 @@ extends Control
 ## 5. Bestehender Gesamt-Testbutton ganz oben („Prolog testen“) + neuer Button „Ab gewähltem Schritt testen“ direkt unter der Liste!
 
 signal test_sequence_requested(seq_data: Dictionary, start_main_idx: int, start_sub_idx: int, single_section_only: bool, section_is_main_step: bool)
+signal partial_fullscreen_toggled(enabled: bool)
 
 const MAX_UNDO := 60
 
@@ -21,6 +22,7 @@ const MAX_UNDO := 60
 @onready var redo_btn: Button = %SeqRedoBtn
 @onready var test_this_seq_btn: Button = %TestThisSeqBtn
 @onready var test_from_selected_btn: Button = %TestFromSelectedBtn
+var partial_fullscreen_btn: Button
 
 @onready var cutscene_picker_row: HBoxContainer = %CutscenePickerRow
 @onready var seq_select_option: OptionButton = %SeqSelectOption
@@ -231,6 +233,7 @@ func _connect_signals() -> void:
 	stage_preview.edit_started.connect(_push_undo)
 	stage_preview.empty_stage_clicked.connect(_on_preview_empty_stage_clicked)
 	stage_preview.text_pos_changed.connect(_on_preview_text_pos_dragged)
+	stage_preview.point_dialog_pos_changed.connect(_on_preview_point_dialog_dragged)
 	stage_preview.character_selected.connect(_on_preview_character_selected)
 	stage_preview.character_point_selected.connect(_on_preview_character_point_selected)
 	stage_preview.scene_char_pos_changed.connect(_on_preview_scene_char_dragged)
@@ -247,6 +250,19 @@ func _connect_signals() -> void:
 	stage_preview.object_npc_waypoint_moved.connect(_on_preview_object_npc_waypoint_moved)
 	stage_preview.object_npc_waypoint_added.connect(_on_preview_object_npc_waypoint_added)
 	stage_preview.object_npc_waypoint_removed.connect(_on_preview_object_npc_waypoint_removed)
+
+	# v2.1.2: Teils-Vollbild-Umschalter in der Kopfzeile (lässt „≡ Werkzeuge“ unter „Neues Projekt“ frei!)
+	if undo_btn != null and undo_btn.get_parent() != null:
+		partial_fullscreen_btn = Button.new()
+		partial_fullscreen_btn.toggle_mode = true
+		partial_fullscreen_btn.text = "⛶ Teils-Vollbild"
+		partial_fullscreen_btn.tooltip_text = "Zwischen zentriertem Fenster und großem Teils-Vollbild umschalten (Werkzeug-Reiter bleibt frei sichtbar!)"
+		partial_fullscreen_btn.toggled.connect(func(pressed_v: bool) -> void:
+			partial_fullscreen_btn.text = "❐ Zentriert" if pressed_v else "⛶ Teils-Vollbild"
+			partial_fullscreen_toggled.emit(pressed_v)
+		)
+		undo_btn.get_parent().add_child(partial_fullscreen_btn)
+		undo_btn.get_parent().move_child(partial_fullscreen_btn, undo_btn.get_index())
 
 	browse_img_btn.pressed.connect(func() -> void: image_dialog.popup_centered(Vector2i(780, 520)))
 	image_dialog.file_selected.connect(_on_image_selected)
@@ -384,7 +400,8 @@ func refresh_from_project() -> void:
 	step_font_option.clear()
 	for fe in FontManager.get_all_fonts(bundle):
 		var idx := step_font_option.item_count
-		step_font_option.add_item("%s (%s)" % [str(fe["name"]), str(fe.get("category_label", ""))])
+		var cat_lbl := FontManager.get_category_label(str(fe.get("category", "")))
+		step_font_option.add_item("[%s] %s" % [cat_lbl, str(fe["name"])] if not cat_lbl.is_empty() else str(fe["name"]))
 		step_font_option.set_item_metadata(idx, str(fe["id"]))
 	_refresh_pdlg_font_dropdowns(bundle)
 
@@ -796,6 +813,7 @@ func _refresh_detail_and_preview() -> void:
 		_selected_char_id if _focus_kind == "char" else "",
 		motion_map
 	)
+	_sync_stage_point_dialog_preview()
 
 
 func _sync_track_controls(td: Dictionary, act_opt: OptionButton, ed: LineEdit, vol_spin: SpinBox) -> void:
@@ -1061,6 +1079,9 @@ func _clear_stage_focus() -> void:
 	_selected_char_id = ""
 	_selected_onpc_id = ""
 	_selected_onpc_idx = -1
+	if stage_preview != null:
+		stage_preview.set_preview_point_dialog({})
+		stage_preview.set_point_dialog_font_override("")
 	scene_char_list.deselect_all()
 	if _onpc_list != null:
 		_onpc_list.deselect_all()
@@ -2755,10 +2776,20 @@ func _build_point_dialog_editor_box(target_kind: String) -> Dictionary:
 	fn_lbl.text = "Schrift:"
 	var font_opt := OptionButton.new()
 	font_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	font_opt.tooltip_text = "Mit Maus drüberfahren oder Pfeiltasten Hoch/Runter zeigt die Schrift sofort live im Textfeld!"
+	font_opt.tooltip_text = "Mit Maus drüberfahren oder Pfeiltasten Hoch/Runter zeigt die Schrift sofort live im Textfeld & direkt in der 1024×768-Kulisse!"
 	font_opt.item_selected.connect(func(_i: int) -> void: _apply_point_dialog_line_edit(target_kind))
+	var fsize_spin := SpinBox.new()
+	fsize_spin.min_value = 0
+	fsize_spin.max_value = 56
+	fsize_spin.step = 1
+	fsize_spin.value = 0
+	fsize_spin.suffix = " px"
+	fsize_spin.custom_minimum_size = Vector2(78, 0)
+	fsize_spin.tooltip_text = "Schriftgröße dieser Dialogzeile (0 = Standardgröße der Figur, sonst 10–56 px)"
+	fsize_spin.value_changed.connect(func(_v: float) -> void: _apply_point_dialog_line_edit(target_kind))
 	font_row.add_child(fn_lbl)
 	font_row.add_child(font_opt)
+	font_row.add_child(fsize_spin)
 	edit_box.add_child(font_row)
 
 	var text_edit := LineEdit.new()
@@ -2766,12 +2797,29 @@ func _build_point_dialog_editor_box(target_kind: String) -> Dictionary:
 	text_edit.text_changed.connect(func(_t: String) -> void: _apply_point_dialog_line_edit(target_kind))
 	edit_box.add_child(text_edit)
 
+	var pos_row := HBoxContainer.new()
+	pos_row.add_theme_constant_override("separation", 4)
+	var pos_lbl := Label.new()
+	pos_lbl.text = "Dialog-Pos.: Auto (über Kopf – in Kulisse ziehbar)"
+	pos_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pos_lbl.clip_text = true
+	var reset_pos_btn := Button.new()
+	reset_pos_btn.text = "↺ Über Kopf"
+	reset_pos_btn.tooltip_text = "Verschobenes Dialogfeld wieder automatisch über den Kopf setzen"
+	reset_pos_btn.pressed.connect(func() -> void: _on_pdlg_reset_pos(target_kind))
+	pos_row.add_child(pos_lbl)
+	pos_row.add_child(reset_pos_btn)
+	edit_box.add_child(pos_row)
+
 	FontLivePreviewHelper.bind(
 		font_opt,
-		func(fid: String, _idx: int) -> void: _apply_pdlg_live_font(target_kind, fid),
+		func(fid: String, _idx: int) -> void:
+			_apply_pdlg_live_font(target_kind, fid)
+			stage_preview.set_point_dialog_font_override(fid),
 		func() -> void:
 			var cur_fid := str(font_opt.get_item_metadata(font_opt.selected)) if font_opt.selected >= 0 else ""
 			_apply_pdlg_live_font(target_kind, cur_fid)
+			stage_preview.set_point_dialog_font_override("")
 	)
 
 	var voice_row := HBoxContainer.new()
@@ -2800,6 +2848,9 @@ func _build_point_dialog_editor_box(target_kind: String) -> Dictionary:
 		"dur_spin": dur_spin,
 		"pause_chk": pause_chk,
 		"font_opt": font_opt,
+		"font_size_spin": fsize_spin,
+		"pos_lbl": pos_lbl,
+		"reset_pos_btn": reset_pos_btn,
 		"text_edit": text_edit,
 		"voice_edit": voice_ed,
 	}
@@ -2816,7 +2867,8 @@ func _populate_single_pdlg_font_opt(font_opt: OptionButton, bundle: Dictionary) 
 	font_opt.set_item_metadata(0, "")
 	for fe in FontManager.get_all_fonts(bundle):
 		var idx := font_opt.item_count
-		font_opt.add_item("%s (%s)" % [str(fe["name"]), str(fe.get("category_label", ""))])
+		var cat_lbl := FontManager.get_category_label(str(fe.get("category", "")))
+		font_opt.add_item("[%s] %s" % [cat_lbl, str(fe["name"])] if not cat_lbl.is_empty() else str(fe["name"]))
 		font_opt.set_item_metadata(idx, str(fe["id"]))
 	_select_option_by_meta(font_opt, prev_id)
 
@@ -2847,6 +2899,151 @@ func _apply_pdlg_live_font(target_kind: String, font_id_override: String) -> voi
 	var bundle := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
 	var fb := _resolve_pdlg_fallback_font_id(target_kind)
 	FontLivePreviewHelper.apply_font_to_control(ui["text_edit"] as Control, font_id_override, bundle, fb)
+
+
+func _resolve_point_anchor_pos(target_kind: String, point_key: String) -> Vector2:
+	if target_kind == "char" and not _selected_char_id.is_empty():
+		var start_p := _get_char_start_pos(_selected_char_id)
+		var msub := _get_motion_substep(false)
+		if msub.is_empty() or point_key == "start":
+			return start_p
+		var md := StorySequenceDocument.get_actor_motion(msub, _selected_char_id, start_p)
+		var tpa: Array = md.get("target_pos", [start_p.x, start_p.y])
+		var tgt_p := Vector2(float(tpa[0]), float(tpa[1])) if tpa.size() >= 2 else start_p
+		if point_key == "target":
+			return tgt_p
+		if point_key.begins_with("wp_"):
+			var wi := int(point_key.substr(3))
+			var pts := ObjectNpcDocument.build_full_path_points(start_p, tgt_p, str(md.get("path_profile", "straight")), md.get("waypoints", []))
+			if wi + 1 >= 0 and wi + 1 < pts.size():
+				return pts[wi + 1]
+		return start_p
+	if target_kind == "onpc":
+		var ref := _get_selected_story_onpc_ref()
+		if ref.is_empty():
+			return Vector2(512.0, 300.0)
+		var o: Dictionary = ref["entry"]
+		var osp: Array = o.get("start_pos", [360.0, 220.0])
+		var otp: Array = o.get("target_pos", [620.0, 140.0])
+		var sv := Vector2(float(osp[0]), float(osp[1])) if osp.size() >= 2 else Vector2(360.0, 220.0)
+		var tv := Vector2(float(otp[0]), float(otp[1])) if otp.size() >= 2 else Vector2(620.0, 140.0)
+		if point_key == "start":
+			return sv
+		if point_key == "target":
+			return tv
+		if point_key.begins_with("wp_"):
+			var wi := int(point_key.substr(3))
+			var pts := ObjectNpcDocument.build_full_path_points(sv, tv, str(o.get("path_profile", "straight")), o.get("waypoints", []))
+			if wi + 1 >= 0 and wi + 1 < pts.size():
+				return pts[wi + 1]
+		return sv
+	return Vector2(512.0, 480.0)
+
+
+func _sync_stage_point_dialog_preview() -> void:
+	if stage_preview == null:
+		return
+	var target_kind := _focus_kind
+	if target_kind != "char" and target_kind != "onpc":
+		stage_preview.set_preview_point_dialog({})
+		return
+	var pmap := _read_point_dialogs_map(target_kind)
+	var pk := _get_pdlg_point_key(target_kind)
+	var lines: Array = pmap.get(pk, []) if pmap.has(pk) else []
+	var idx := _get_pdlg_line_idx(target_kind)
+	if idx < 0 or idx >= lines.size():
+		stage_preview.set_preview_point_dialog({})
+		return
+	var ln: Dictionary = lines[idx]
+	var txt := str(ln.get("text", "")).strip_edges()
+	if txt.is_empty():
+		stage_preview.set_preview_point_dialog({})
+		return
+	var bundle := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
+	var owner_id := _selected_char_id if target_kind == "char" else _selected_onpc_id
+	var owner_name := "Figur"
+	var col := str(ln.get("text_color", "")).strip_edges()
+	var out_col := "#000000"
+	var out_sz := 3
+	var fsize := int(ln.get("font_size", 0))
+	if target_kind == "char" and not _selected_char_id.is_empty():
+		var ch := CharacterDocument.find_character(bundle, _selected_char_id)
+		if not ch.is_empty():
+			owner_name = str(ch.get("name", "Figur"))
+			if col.is_empty():
+				col = str(ch.get("text_color", "#FFF1A8"))
+			if fsize <= 0:
+				fsize = int(ch.get("dialog_font_size", 20))
+			out_col = str(ch.get("outline_color", "#000000"))
+			out_sz = int(ch.get("outline_size", 3))
+	elif target_kind == "onpc":
+		var ref := _get_selected_story_onpc_ref()
+		if not ref.is_empty():
+			var o: Dictionary = ref["entry"]
+			owner_name = str(o.get("name", "ObjektNPC"))
+			if col.is_empty():
+				col = str(o.get("text_color", "#67E8F9"))
+		if fsize <= 0:
+			fsize = 19
+	if col.is_empty():
+		col = "#FFF1A8"
+	if fsize <= 0:
+		fsize = 20
+	var raw_cpos: Variant = ln.get("custom_pos", [])
+	var cpos: Array = raw_cpos if (typeof(raw_cpos) == TYPE_ARRAY and (raw_cpos as Array).size() >= 2) else []
+	stage_preview.set_preview_point_dialog({
+		"kind": target_kind,
+		"owner_id": owner_id,
+		"name": owner_name,
+		"point_key": pk,
+		"line_idx": idx,
+		"anchor_pos": _resolve_point_anchor_pos(target_kind, pk),
+		"custom_pos": cpos,
+		"text": txt,
+		"font_id": str(ln.get("font_id", "")).strip_edges(),
+		"fallback_font_id": _resolve_pdlg_fallback_font_id(target_kind),
+		"font_size": clampi(fsize, 10, 56),
+		"color": col,
+		"outline_color": out_col,
+		"outline_size": out_sz,
+	})
+
+
+func _on_preview_point_dialog_dragged(new_pos: Vector2) -> void:
+	var target_kind := _focus_kind
+	if target_kind != "char" and target_kind != "onpc":
+		return
+	var pmap := _read_point_dialogs_map(target_kind)
+	var pk := _get_pdlg_point_key(target_kind)
+	var lines: Array = pmap.get(pk, []) if pmap.has(pk) else []
+	var idx := _get_pdlg_line_idx(target_kind)
+	if idx < 0 or idx >= lines.size():
+		return
+	var ln: Dictionary = lines[idx]
+	ln["custom_pos"] = [roundf(new_pos.x), roundf(new_pos.y)]
+	lines[idx] = ln
+	pmap[pk] = lines
+	_write_point_dialogs_map(target_kind, pmap)
+	var ui := _get_pdlg_state_ui(target_kind)
+	if ui.has("pos_lbl") and ui["pos_lbl"] != null:
+		(ui["pos_lbl"] as Label).text = "Dialog-Pos.: %d, %d (frei)" % [int(roundf(new_pos.x)), int(roundf(new_pos.y))]
+	_sync_stage_point_dialog_preview()
+
+
+func _on_pdlg_reset_pos(target_kind: String) -> void:
+	var pmap := _read_point_dialogs_map(target_kind)
+	var pk := _get_pdlg_point_key(target_kind)
+	var lines: Array = pmap.get(pk, []) if pmap.has(pk) else []
+	var idx := _get_pdlg_line_idx(target_kind)
+	if idx < 0 or idx >= lines.size():
+		return
+	_push_undo()
+	var ln: Dictionary = lines[idx]
+	ln["custom_pos"] = []
+	lines[idx] = ln
+	pmap[pk] = lines
+	_write_point_dialogs_map(target_kind, pmap)
+	_sync_point_dialog_line_fields(target_kind)
 
 
 func _get_pdlg_state_ui(target_kind: String) -> Dictionary:
@@ -2968,6 +3165,8 @@ func _sync_point_dialog_line_fields(target_kind: String) -> void:
 	var edit_box: Control = ui["edit_box"]
 	if idx < 0 or idx >= lines.size():
 		edit_box.visible = false
+		if _focus_kind == target_kind:
+			_sync_stage_point_dialog_preview()
 		return
 	edit_box.visible = true
 	var ln: Dictionary = lines[idx]
@@ -2980,6 +3179,14 @@ func _sync_point_dialog_line_fields(target_kind: String) -> void:
 	var lf_id := str(ln.get("font_id", ""))
 	if ui.has("font_opt") and ui["font_opt"] != null:
 		_select_option_by_meta(ui["font_opt"] as OptionButton, lf_id)
+	if ui.has("font_size_spin") and ui["font_size_spin"] != null:
+		(ui["font_size_spin"] as SpinBox).value = int(ln.get("font_size", 0))
+	if ui.has("pos_lbl") and ui["pos_lbl"] != null:
+		var cpos_v: Variant = ln.get("custom_pos", [])
+		if typeof(cpos_v) == TYPE_ARRAY and (cpos_v as Array).size() >= 2:
+			(ui["pos_lbl"] as Label).text = "Dialog-Pos.: %d, %d (frei)" % [int(roundf(float(cpos_v[0]))), int(roundf(float(cpos_v[1])))]
+		else:
+			(ui["pos_lbl"] as Label).text = "Dialog-Pos.: Auto (über Kopf – ziehbar)"
 	var te: LineEdit = ui["text_edit"]
 	if te.text != str(ln.get("text", "")):
 		te.text = str(ln.get("text", ""))
@@ -2988,6 +3195,9 @@ func _sync_point_dialog_line_fields(target_kind: String) -> void:
 		ve.text = str(ln.get("voice_file", ""))
 	_syncing = prev_sync
 	_apply_pdlg_live_font(target_kind, lf_id)
+	stage_preview.set_point_dialog_font_override("")
+	if _focus_kind == target_kind:
+		_sync_stage_point_dialog_preview()
 
 
 func _on_pdlg_add_line(target_kind: String) -> void:
@@ -3061,7 +3271,11 @@ func _apply_point_dialog_line_edit(target_kind: String) -> void:
 		if fopt.selected >= 0:
 			lf_id = str(fopt.get_item_metadata(fopt.selected))
 	ln["font_id"] = lf_id
+	if ui.has("font_size_spin") and ui["font_size_spin"] != null:
+		var fsv := int((ui["font_size_spin"] as SpinBox).value)
+		ln["font_size"] = clampi(fsv, 10, 56) if fsv > 0 else 0
 	_apply_pdlg_live_font(target_kind, lf_id)
+	stage_preview.set_point_dialog_font_override("")
 	if ui["facing_opt"] != null:
 		var fo: OptionButton = ui["facing_opt"]
 		if fo.selected >= 0:
@@ -3079,5 +3293,6 @@ func _apply_point_dialog_line_edit(target_kind: String) -> void:
 			fac_lbl = str({"front": "Vorne", "back": "Hinten", "left": "Links", "right": "Rechts"}.get(str(ln.get("facing", "front")), "Vorne")) + " · "
 		var pause_lbl := "" if bool(ln.get("pause_movement", true)) else " [weiterfliegen]"
 		line_list.set_item_text(idx, "%d. [%s%.1fs]%s %s" % [idx + 1, fac_lbl, float(ln.get("duration_sec", 3.0)), pause_lbl, txt if not txt.is_empty() else "(leer)"])
+	_sync_stage_point_dialog_preview()
 	stage_preview.queue_redraw()
 

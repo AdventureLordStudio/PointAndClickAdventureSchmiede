@@ -1724,6 +1724,64 @@ func _on_image_import_selected(file_path: String) -> void:
 	_update_project_info_bar()
 
 
+func compute_story_partial_fullscreen_rect(
+	main_win_pos: Vector2i,
+	main_win_size: Vector2i,
+	left_sidebar_px: int,
+	row1_height_px: int,
+	full_header_height_px: int,
+	status_bar_px: int
+) -> Rect2i:
+	## Berechnet das Teils-Vollbild-Rechteck für das Prolog-/Epilog-/Zwischensequenzen-Fenster:
+	## - Lässt oben Reihe 1 (Neues Projekt / Öffnen / Speichern / ...) UND „☰ Werkzeuge ▾“
+	##   (unterhalb von „Neues Projekt“) komplett frei sichtbar!
+	## - Bei genügend Fensterbreite (>= 1380 px) bleibt zusätzlich die linke Raum-Werkzeugleiste frei
+	##   (wie in der Benutzer-Vorlage); bei schmaleren Bildschirmen startet es unterhalb der Kopfzeile
+	##   über die volle Breite, damit im Editor nichts abgeschnitten wird.
+	var pad := 4
+	var min_inner_w := 1140
+	var use_side_layout := (main_win_size.x - left_sidebar_px - pad * 2) >= min_inner_w
+	var rx := main_win_pos.x + (left_sidebar_px + pad if use_side_layout else pad)
+	var ry := main_win_pos.y + (maxi(row1_height_px + 2, 38) if use_side_layout else maxi(full_header_height_px + 2, 78))
+	var rw := maxi(760, main_win_pos.x + main_win_size.x - rx - pad)
+	var rh := maxi(520, main_win_pos.y + main_win_size.y - ry - maxi(status_bar_px, 24) - pad)
+	return Rect2i(rx, ry, rw, rh)
+
+
+func apply_story_popup_layout(win: Window, partial_fullscreen: bool) -> Rect2i:
+	if win == null or not is_instance_valid(win):
+		return Rect2i()
+	var main_win := get_window()
+	if not partial_fullscreen or main_win == null:
+		var safe_size := _compute_safe_popup_size(Vector2i(1240, 780))
+		win.mode = Window.MODE_WINDOWED
+		win.size = safe_size
+		win.popup_centered(safe_size)
+		return Rect2i(win.position, win.size)
+
+	var csf := maxf(0.5, main_win.content_scale_factor)
+	var row1 := get_node_or_null("RootVBox/HeaderPanel/HeaderVBox/Row1") as Control
+	var hdr := get_node_or_null("RootVBox/HeaderPanel") as Control
+	var tools_btn := get_node_or_null("%ToolsMenuBtn") as Control
+	var left_tools := mode_select_btn.get_parent().get_parent() as Control if (mode_select_btn != null and mode_select_btn.get_parent() != null and mode_select_btn.get_parent().get_parent() is Control) else null
+	var status_ctrl := status_hint_label.get_parent() as Control if (status_hint_label != null and status_hint_label.get_parent() is Control) else null
+
+	var row1_h := int(ceil((row1.get_global_rect().end.y if row1 != null else 38.0) * csf))
+	var hdr_h := int(ceil((hdr.get_global_rect().end.y if hdr != null else 76.0) * csf))
+	var left_w := 206
+	if left_tools != null:
+		left_w = maxi(left_w, int(ceil(left_tools.get_global_rect().end.x * csf)))
+	if tools_btn != null:
+		left_w = maxi(left_w, int(ceil((tools_btn.get_global_rect().end.x + 8.0) * csf)))
+	var status_h := int(ceil((status_ctrl.size.y if status_ctrl != null else 26.0) * csf))
+
+	var target_rect := compute_story_partial_fullscreen_rect(main_win.position, main_win.size, left_w, row1_h, hdr_h, status_h)
+	win.mode = Window.MODE_WINDOWED
+	win.size = target_rect.size
+	win.position = target_rect.position
+	return target_rect
+
+
 func _open_story_popup(seq_kind: String, title_text: String) -> void:
 	var win := open_popup("story_" + seq_kind, title_text, "res://src/editors/story/story_sequence_editor_panel.tscn", Vector2i(1240, 780))
 	if win == null or win.get_child_count() == 0:
@@ -1733,6 +1791,36 @@ func _open_story_popup(seq_kind: String, title_text: String) -> void:
 		panel.setup_mode(seq_kind, _active_chapter_id)
 	if panel.has_signal("test_sequence_requested") and not panel.test_sequence_requested.is_connected(_run_single_sequence_test):
 		panel.test_sequence_requested.connect(_run_single_sequence_test)
+	if panel.has_signal("partial_fullscreen_toggled"):
+		if not win.has_meta("_partial_fs_bound"):
+			win.set_meta("_partial_fs_bound", true)
+			panel.partial_fullscreen_toggled.connect(func(enabled: bool) -> void:
+				apply_story_popup_layout(win, enabled)
+			)
+		if panel.get("partial_fullscreen_btn") != null and (panel.get("partial_fullscreen_btn") as Button).button_pressed:
+			apply_story_popup_layout(win, true)
+
+
+func _set_testing_window_fullscreen(win: Window, enable_fullscreen: bool) -> void:
+	if win == null or not is_instance_valid(win):
+		return
+	win.set_meta("_wants_fullscreen_test", enable_fullscreen)
+	if DisplayServer.get_name() == "headless":
+		return
+	if enable_fullscreen:
+		win.mode = Window.MODE_FULLSCREEN
+	else:
+		win.mode = Window.MODE_WINDOWED
+
+
+func _close_testing_window(status_msg: String = "") -> void:
+	if _popup_windows.has("testing") and is_instance_valid(_popup_windows["testing"]):
+		var win: Window = _popup_windows["testing"]
+		if DisplayServer.get_name() != "headless":
+			win.mode = Window.MODE_WINDOWED
+		win.hide()
+	if not status_msg.is_empty():
+		_set_status(status_msg)
 
 
 func _run_test_mode(mode_str: String) -> void:
@@ -1741,6 +1829,7 @@ func _run_test_mode(mode_str: String) -> void:
 		"without_prolog": "Adventure testen – Ohne Prolog",
 		"epilog_only": "Adventure testen – Nur Epilog",
 	}
+	var is_story_fs := mode_str in ["with_prolog", "epilog_only"]
 	var win := open_popup("testing", str(title_map.get(mode_str, "Adventure testen")), "res://src/editors/testing/test_mode_panel.tscn", Vector2i(1240, 820))
 	if win == null or win.get_child_count() == 0:
 		return
@@ -1749,6 +1838,11 @@ func _run_test_mode(mode_str: String) -> void:
 		panel.epilog_test_closed.connect(_on_epilog_test_finished)
 	if panel.has_signal("single_section_test_closed") and not panel.single_section_test_closed.is_connected(_on_single_section_test_finished):
 		panel.single_section_test_closed.connect(_on_single_section_test_finished)
+	if panel.has_signal("fullscreen_exit_requested") and not panel.fullscreen_exit_requested.is_connected(_on_fullscreen_test_exit_requested):
+		panel.fullscreen_exit_requested.connect(_on_fullscreen_test_exit_requested)
+	if panel.has_method("set_story_fullscreen_presentation"):
+		panel.set_story_fullscreen_presentation(is_story_fs)
+	_set_testing_window_fullscreen(win, is_story_fs)
 	if panel.has_method("launch_quick_test_mode"):
 		var target_room := _active_room_id
 		if mode_str == "without_prolog":
@@ -1772,22 +1866,27 @@ func _run_single_sequence_test(
 	var panel := win.get_child(0)
 	if panel.has_signal("single_section_test_closed") and not panel.single_section_test_closed.is_connected(_on_single_section_test_finished):
 		panel.single_section_test_closed.connect(_on_single_section_test_finished)
+	if panel.has_signal("fullscreen_exit_requested") and not panel.fullscreen_exit_requested.is_connected(_on_fullscreen_test_exit_requested):
+		panel.fullscreen_exit_requested.connect(_on_fullscreen_test_exit_requested)
+	if panel.has_method("set_story_fullscreen_presentation"):
+		panel.set_story_fullscreen_presentation(true)
+	_set_testing_window_fullscreen(win, true)
 	if panel.has_method("launch_single_cutscene"):
 		panel.launch_single_cutscene(seq_data, _active_chapter_id, _active_room_id, start_main_idx, start_sub_idx, single_section_only, section_is_main_step)
 
 
+func _on_fullscreen_test_exit_requested() -> void:
+	_close_testing_window("Vollbild-Test beendet – zurück im Editor.")
+
+
 func _on_epilog_test_finished() -> void:
 	## Nach "Nur Epilog testen" sauber zurück in den Editor kehren!
-	if _popup_windows.has("testing") and is_instance_valid(_popup_windows["testing"]):
-		(_popup_windows["testing"] as Window).hide()
-	_set_status("Epilog-Test abgeschlossen – willkommen zurück im Editor!")
+	_close_testing_window("Epilog-Test abgeschlossen – willkommen zurück im Editor!")
 
 
 func _on_single_section_test_finished() -> void:
 	## Nach "Nur gewählten Abschnitt testen" sofort zurück in den Editor kehren!
-	if _popup_windows.has("testing") and is_instance_valid(_popup_windows["testing"]):
-		(_popup_windows["testing"] as Window).hide()
-	_set_status("Einzel-Abschnitt-Test abgeschlossen – zurück im Editor.")
+	_close_testing_window("Einzel-Abschnitt-Test abgeschlossen – zurück im Editor.")
 
 
 func _compute_safe_popup_size(requested: Vector2i) -> Vector2i:
@@ -1823,6 +1922,8 @@ func open_popup(key: String, title_text: String, scene_path: String, win_size: V
 	if get_window() != null:
 		win.content_scale_factor = get_window().content_scale_factor
 	win.close_requested.connect(func() -> void:
+		if DisplayServer.get_name() != "headless":
+			win.mode = Window.MODE_WINDOWED
 		win.hide()
 		_refresh_inspector()
 		room_viewport.invalidate_textures()

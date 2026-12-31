@@ -30,6 +30,7 @@ signal object_npc_waypoint_added(onpc_id: String, stage_pos: Vector2)
 signal object_npc_waypoint_removed(onpc_id: String, wp_idx: int)
 signal character_point_selected(char_id: String, point_key: String)
 signal object_npc_point_selected(onpc_id: String, point_key: String)
+signal point_dialog_pos_changed(new_pos: Vector2)
 
 enum PreviewTool {
 	DRAG_ELEMENTS = 0,
@@ -51,17 +52,21 @@ var simulated_positions: Dictionary = {} # char_id -> {pos: Vector2, facing: Str
 var active_substep: Dictionary = {}
 var show_black_fade_badge: bool = false
 var preview_font_override_id: String = ""
+var preview_point_dialog: Dictionary = {}
+var point_dialog_font_override_id: String = ""
 
 var _tex_cache: Dictionary = {}
-var _drag_kind: String = "" # "", "text", "char", "walk_target", "actor_wp", "onpc_start", "onpc_target", "onpc_wp"
+var _drag_kind: String = "" # "", "text", "point_dialog", "char", "walk_target", "actor_wp", "onpc_start", "onpc_target", "onpc_wp"
 var _drag_char_id: String = ""
 var _drag_onpc_id: String = ""
 var _drag_wp_idx: int = -1
 var _drag_offset: Vector2 = Vector2.ZERO
 var _last_text_rect_screen: Rect2 = Rect2()
+var _last_pdlg_rect_screen: Rect2 = Rect2()
+var _last_pdlg_center_logical: Vector2 = Vector2(512.0, 320.0)
 
 # Zuletzt ausgewähltes Element für Pfeiltasten-Feinjustierung!
-var _nudge_kind: String = "" # "onpc_start", "onpc_target", "onpc_wp", "char", "walk_target", "actor_wp", "text"
+var _nudge_kind: String = "" # "onpc_start", "onpc_target", "onpc_wp", "char", "walk_target", "actor_wp", "text", "point_dialog"
 var _nudge_id: String = ""
 var _nudge_wp_idx: int = -1
 
@@ -79,6 +84,16 @@ func invalidate_textures() -> void:
 
 func set_preview_font_override(font_id: String) -> void:
 	preview_font_override_id = font_id.strip_edges()
+	queue_redraw()
+
+
+func set_preview_point_dialog(data: Dictionary) -> void:
+	preview_point_dialog = data.duplicate(true)
+	queue_redraw()
+
+
+func set_point_dialog_font_override(font_id: String) -> void:
+	point_dialog_font_override_id = font_id.strip_edges()
 	queue_redraw()
 
 
@@ -305,6 +320,17 @@ func _gui_input(event: InputEvent) -> void:
 						accept_event()
 						return
 
+				# 0. Live-Dialogfeld (Start-/Wegpunkt-Dialog) treffen? Direkt frei verschiebbar!
+				if _last_pdlg_rect_screen.size.x > 4.0 and _last_pdlg_rect_screen.has_point(mb.position):
+					edit_started.emit()
+					_drag_kind = "point_dialog"
+					_drag_offset = _last_pdlg_center_logical - lpos
+					_nudge_kind = "point_dialog"
+					_nudge_id = ""
+					queue_redraw()
+					accept_event()
+					return
+
 				# 1. Figuren-Geh-Zwischenwegpunkt treffen? (für JEDE Figur unabhängig!)
 				for cid in _ordered_motion_char_ids():
 					var a_pts := _get_actor_walk_full_path_for(cid)
@@ -482,6 +508,10 @@ func _gui_input(event: InputEvent) -> void:
 		if _drag_kind == "text":
 			var np := Vector2(clampf(roundf(lpos.x + _drag_offset.x), 24.0, 1000.0), clampf(roundf(lpos.y + _drag_offset.y), 24.0, 744.0))
 			text_pos_changed.emit(np)
+		elif _drag_kind == "point_dialog":
+			var np_pd := Vector2(clampf(roundf(lpos.x + _drag_offset.x), 24.0, 1000.0), clampf(roundf(lpos.y + _drag_offset.y), 24.0, 744.0))
+			_last_pdlg_center_logical = np_pd
+			point_dialog_pos_changed.emit(np_pd)
 		elif _drag_kind == "char" and not _drag_char_id.is_empty():
 			var np2 := Vector2(
 				clampf(roundf(lpos.x + _drag_offset.x), ObjectNpcDocument.OFFSCREEN_MIN_X, ObjectNpcDocument.OFFSCREEN_MAX_X),
@@ -590,6 +620,11 @@ func _apply_keyboard_nudge(delta: Vector2) -> bool:
 		elif not selected_object_npc_id.is_empty():
 			_nudge_kind = "onpc_start"
 			_nudge_id = selected_object_npc_id
+	if _nudge_kind == "point_dialog" and not preview_point_dialog.is_empty():
+		var np_pd := Vector2(clampf(_last_pdlg_center_logical.x + delta.x, 24.0, 1000.0), clampf(_last_pdlg_center_logical.y + delta.y, 24.0, 744.0))
+		_last_pdlg_center_logical = np_pd
+		point_dialog_pos_changed.emit(np_pd)
+		return true
 	if _nudge_kind == "onpc_start" and not _nudge_id.is_empty():
 		var o := _find_onpc_by_id(_nudge_id)
 		if o.is_empty():
@@ -862,12 +897,141 @@ func _draw() -> void:
 			draw_string(step_font, pos, ln, HORIZONTAL_ALIGNMENT_CENTER, box.size.x - pad_x * 2.0, fsize, text_col)
 			ty += line_h
 
+	# 5b. Live-Vorschau des gerade ausgewählten Start-/Wegpunkt-Dialogs (Figuren, NPCs & ObjektNPCs)
+	_draw_preview_point_dialog(bundle, stage_rect, scale_f, font)
+
 	# 6. Kleines Black.bmp-Badge oben rechts, wenn aktiviert
 	if show_black_fade_badge:
 		var br := Rect2(stage_rect.end.x - 172.0, stage_rect.position.y + 6.0, 166.0, 22.0)
 		draw_rect(br, Color(0.05, 0.05, 0.08, 0.85), true)
 		draw_rect(br, Color("#94A3B8"), false, 1.0)
 		draw_string(font, Vector2(br.position.x + 6.0, br.end.y - 6.0), "◐ Blende: Black.bmp", HORIZONTAL_ALIGNMENT_LEFT, 156.0, 11, Color("#E2E8F0"))
+
+
+func _draw_preview_point_dialog(bundle: Dictionary, stage_rect: Rect2, scale_f: float, fallback_font: Font) -> void:
+	_last_pdlg_rect_screen = Rect2()
+	if preview_point_dialog.is_empty():
+		return
+	var pd_text := str(preview_point_dialog.get("text", "")).strip_edges()
+	if pd_text.is_empty():
+		return
+
+	var ui_style := UiStyleDocument.get_active_style(bundle) if not bundle.is_empty() else {}
+	var dlg_box_style := str(ui_style.get("dialog_box_style", "shadow_box"))
+	var show_prefix := bool(ui_style.get("show_speaker_prefix_above_head", false))
+	var pd_name := str(preview_point_dialog.get("name", "")).strip_edges()
+	var is_onpc := str(preview_point_dialog.get("kind", "char")) == "onpc"
+	var owner_id := str(preview_point_dialog.get("owner_id", "")).strip_edges()
+	var anchor_lpos: Vector2 = preview_point_dialog.get("anchor_pos", Vector2(512.0, 560.0))
+
+	var eff_fid := point_dialog_font_override_id
+	if eff_fid.is_empty():
+		eff_fid = str(preview_point_dialog.get("font_id", "")).strip_edges()
+	if eff_fid.is_empty():
+		eff_fid = str(preview_point_dialog.get("fallback_font_id", "")).strip_edges()
+	var pd_font := FontManager.load_font(eff_fid, bundle) if not eff_fid.is_empty() else null
+	if pd_font == null:
+		pd_font = fallback_font
+
+	var base_fsize := int(preview_point_dialog.get("font_size", 20))
+	if base_fsize <= 0:
+		base_fsize = 20
+	var pd_fsize := clampi(int(roundf(float(base_fsize) * scale_f)), 10, 64)
+	var pd_col := Color.html(str(preview_point_dialog.get("color", "#FFF1A8")))
+	var pd_out_col := Color.html(str(preview_point_dialog.get("outline_color", "#000000")))
+	var pd_out_sz := clampi(int(roundf(float(preview_point_dialog.get("outline_size", 3)) * scale_f)), 0, 12)
+	if dlg_box_style == "floating_outline":
+		pd_out_sz = maxi(pd_out_sz, maxi(3, int(roundf(4.0 * scale_f))))
+
+	var pd_pad_x := 14.0 * scale_f
+	var extra_left := 12.0 * scale_f if dlg_box_style == "modern_accent" else 0.0
+	var max_w := minf(520.0 * scale_f, stage_rect.size.x - 24.0)
+	var full_line := ("%s: %s" % [pd_name, pd_text]) if (show_prefix and not pd_name.is_empty()) else pd_text
+	var wrapped := _wrap_lines(pd_font, full_line, pd_fsize, maxf(100.0, max_w - pd_pad_x * 2.0 - extra_left))
+	var longest_w := 120.0 * scale_f
+	for wln in wrapped:
+		longest_w = maxf(longest_w, pd_font.get_string_size(wln, HORIZONTAL_ALIGNMENT_LEFT, -1, pd_fsize).x)
+	var b_w := clampf(longest_w + pd_pad_x * 2.0 + extra_left, 140.0 * scale_f, max_w)
+	var b_line_h := float(pd_fsize) + 6.0 * scale_f
+	var b_h := clampf(12.0 * scale_f + float(wrapped.size()) * b_line_h + 10.0 * scale_f, 34.0 * scale_f, stage_rect.size.y * 0.55)
+
+	var anchor_s := stage_to_screen(anchor_lpos)
+	var margin := 10.0 * clampf(scale_f, 0.75, 1.5)
+	var b_rect: Rect2
+	var raw_cpos: Variant = preview_point_dialog.get("custom_pos", [])
+	var has_custom := typeof(raw_cpos) == TYPE_ARRAY and (raw_cpos as Array).size() >= 2
+	if has_custom:
+		var cpa: Array = raw_cpos
+		var cs := stage_to_screen(Vector2(float(cpa[0]), float(cpa[1])))
+		var bx := clampf(cs.x - b_w * 0.5, stage_rect.position.x + margin, maxf(stage_rect.position.x + margin, stage_rect.end.x - b_w - margin))
+		var by := clampf(cs.y - b_h * 0.5, stage_rect.position.y + margin, maxf(stage_rect.position.y + margin, stage_rect.end.y - b_h - margin))
+		b_rect = Rect2(bx, by, b_w, b_h)
+	else:
+		# Echte Sprite-Oberkante der Figur am Ankerpunkt bestimmen (niemals über dem Kopf!)
+		var sprite_h := 84.0 * scale_f
+		if not is_onpc and not owner_id.is_empty():
+			var ch := CharacterDocument.find_character(bundle, owner_id)
+			var cscale := clampf(float(ch.get("scale", 1.0)), 0.1, 5.0) if not ch.is_empty() else 1.0
+			var fpath := CharacterDocument.get_frame_path_at_time(ch, "idle_front", 0.0) if not ch.is_empty() else ""
+			var tex := _load_tex(fpath) if not fpath.is_empty() else null
+			if tex != null:
+				sprite_h = float(tex.get_height()) * cscale * scale_f
+		elif is_onpc:
+			sprite_h = 46.0 * scale_f
+		var head_top_y := anchor_s.y - sprite_h
+		var gap := maxf(14.0, 18.0 * scale_f)
+		var bx := clampf(anchor_s.x - b_w * 0.5, stage_rect.position.x + margin, maxf(stage_rect.position.x + margin, stage_rect.end.x - b_w - margin))
+		var desired_by := head_top_y - gap - b_h
+		var by := clampf(desired_by, stage_rect.position.y + margin, maxf(stage_rect.position.y + margin, stage_rect.end.y - b_h - margin))
+		b_rect = Rect2(bx, by, b_w, b_h)
+
+	_last_pdlg_rect_screen = b_rect
+	_last_pdlg_center_logical = screen_to_stage(b_rect.get_center())
+
+	# Dialogbox exakt im gewählten Stil zeichnen
+	if dlg_box_style != "floating_outline":
+		var sb := StyleBoxFlat.new()
+		sb.corner_radius_top_left = 10
+		sb.corner_radius_top_right = 10
+		sb.corner_radius_bottom_left = 10
+		sb.corner_radius_bottom_right = 10
+		if dlg_box_style == "modern_accent":
+			sb.bg_color = Color(0.03, 0.04, 0.08, 0.78)
+			sb.border_width_left = 1
+			sb.border_width_top = 1
+			sb.border_width_right = 1
+			sb.border_width_bottom = 1
+			sb.border_color = Color(1.0, 1.0, 1.0, 0.12)
+			draw_style_box(sb, b_rect)
+			draw_rect(Rect2(b_rect.position.x + 8.0, b_rect.position.y + 7.0, 3.5, maxf(10.0, b_rect.size.y - 14.0)), pd_col, true)
+		elif dlg_box_style == "framed_bubble":
+			sb.bg_color = Color(0.04, 0.06, 0.11, 0.90)
+			sb.border_width_left = 2
+			sb.border_width_top = 2
+			sb.border_width_right = 2
+			sb.border_width_bottom = 2
+			sb.border_color = pd_col.darkened(0.12)
+			draw_style_box(sb, b_rect)
+		else:
+			sb.bg_color = Color(0.02, 0.03, 0.06, 0.68)
+			draw_style_box(sb, b_rect)
+
+	# Dezenter Ziehbar-Rahmen & Hinweis-Badge nur im Editor!
+	draw_rect(b_rect.grow(2.0), Color("#38BDF8") if _nudge_kind == "point_dialog" else Color(0.22, 0.74, 0.97, 0.72), false, 1.6)
+	var badge_txt := "💬 Dialog (ziehbar · frei)" if has_custom else "💬 Dialog (ziehbar)"
+	draw_string(fallback_font, Vector2(b_rect.position.x + 4.0, b_rect.position.y - 4.0), badge_txt, HORIZONTAL_ALIGNMENT_LEFT, 220.0, 10, Color("#7DD3FC"))
+
+	var align_mode := HORIZONTAL_ALIGNMENT_LEFT if dlg_box_style == "modern_accent" else HORIZONTAL_ALIGNMENT_CENTER
+	var py := b_rect.position.y + float(pd_fsize) + 8.0 * scale_f
+	var text_w := maxf(40.0, b_rect.size.x - pd_pad_x * 2.0 - extra_left)
+	for wln in wrapped:
+		if py > b_rect.end.y - 3.0:
+			break
+		var tpos := Vector2(b_rect.position.x + pd_pad_x + extra_left, py)
+		if pd_out_sz > 0:
+			draw_string_outline(pd_font, tpos, wln, align_mode, text_w, pd_fsize, pd_out_sz, pd_out_col)
+		draw_string(pd_font, tpos, wln, align_mode, text_w, pd_fsize, pd_col)
+		py += b_line_h
 
 
 func _draw_preview_character(

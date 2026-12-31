@@ -109,8 +109,17 @@ static func create_point_dialog_line(
 	voice_file: String = "",
 	pause_movement: bool = true,
 	text_color: String = "",
-	font_id: String = ""
+	font_id: String = "",
+	font_size: int = 0,
+	custom_pos: Array = []
 ) -> Dictionary:
+	var clean_pos: Array = []
+	if custom_pos.size() >= 2:
+		clean_pos = [
+			clampf(float(custom_pos[0]), 24.0, 1000.0),
+			clampf(float(custom_pos[1]), 24.0, 744.0),
+		]
+	var clean_fsize := clampi(font_size, 10, 56) if font_size > 0 else 0
 	return {
 		"text": text,
 		"facing": facing if facing in ["front", "back", "left", "right"] else "front",
@@ -119,6 +128,8 @@ static func create_point_dialog_line(
 		"pause_movement": pause_movement,
 		"text_color": text_color,
 		"font_id": font_id.strip_edges(),
+		"font_size": clean_fsize,
+		"custom_pos": clean_pos,
 	}
 
 
@@ -138,6 +149,8 @@ static func normalize_point_dialogs(raw: Variant) -> Dictionary:
 			if typeof(item) != TYPE_DICTIONARY:
 				continue
 			var d: Dictionary = item
+			var raw_cpos: Variant = d.get("custom_pos", [])
+			var cpos_arr: Array = raw_cpos if typeof(raw_cpos) == TYPE_ARRAY else []
 			clean_lines.append(create_point_dialog_line(
 				str(d.get("text", "")),
 				str(d.get("facing", "front")),
@@ -145,7 +158,9 @@ static func normalize_point_dialogs(raw: Variant) -> Dictionary:
 				str(d.get("voice_file", "")).strip_edges(),
 				bool(d.get("pause_movement", true)),
 				str(d.get("text_color", "")).strip_edges(),
-				str(d.get("font_id", "")).strip_edges()
+				str(d.get("font_id", "")).strip_edges(),
+				int(d.get("font_size", 0)),
+				cpos_arr
 			))
 		if not clean_lines.is_empty():
 			out[key] = clean_lines

@@ -248,6 +248,8 @@ func _ensure_story_character_runtime_fields(cd: Dictionary) -> void:
 		cd["exiting_offscreen"] = false
 	if not cd.has("offscreen_exit_target"):
 		cd["offscreen_exit_target"] = Vector2.ZERO
+	if not cd.has("anim_elapsed_sec"):
+		cd["anim_elapsed_sec"] = 0.0
 
 
 func _queue_story_char_point_dialog(cd: Dictionary, point_key: String) -> bool:
@@ -352,7 +354,7 @@ func get_active_story_point_dialogs() -> Array[Dictionary]:
 		var cid := str(cd.get("character_id", cid_k))
 		var col := str(ln.get("text_color", "")).strip_edges()
 		var font_id := str(ln.get("font_id", "")).strip_edges()
-		var font_size := 20
+		var font_size := int(ln.get("font_size", 0))
 		var outline_col := "#000000"
 		var outline_sz := 3
 		if not cid.is_empty():
@@ -362,20 +364,26 @@ func get_active_story_point_dialogs() -> Array[Dictionary]:
 					col = str(ch.get("text_color", ch.get("dialog_color", "#FFF1A8")))
 				if font_id.is_empty():
 					font_id = str(ch.get("dialog_font_id", ch.get("font_id", "")))
-				font_size = int(ch.get("dialog_font_size", 20))
+				if font_size <= 0:
+					font_size = int(ch.get("dialog_font_size", 20))
 				outline_col = str(ch.get("outline_color", ch.get("dialog_outline_color", "#000000")))
 				outline_sz = int(ch.get("outline_size", ch.get("dialog_outline_size", 3)))
+		if font_size <= 0:
+			font_size = 20
 		if col.is_empty():
 			col = "#FFF1A8"
+		var raw_cpos: Variant = ln.get("custom_pos", [])
+		var cpos: Array = raw_cpos if (typeof(raw_cpos) == TYPE_ARRAY and (raw_cpos as Array).size() >= 2) else []
 		out.append({
 			"kind": "char",
 			"id": cid,
 			"name": str(cd.get("name", "Figur")),
 			"pos": cd.get("pos", Vector2(512.0, 580.0)),
+			"custom_pos": cpos,
 			"text": txt,
 			"color": col,
 			"font_id": font_id,
-			"font_size": font_size,
+			"font_size": clampi(font_size, 10, 56),
 			"outline_color": outline_col,
 			"outline_size": outline_sz,
 			"voice_file": str(ln.get("voice_file", "")),
@@ -392,15 +400,21 @@ func get_active_story_point_dialogs() -> Array[Dictionary]:
 		var col := str(ln.get("text_color", "")).strip_edges()
 		if col.is_empty():
 			col = str(srt.get("text_color", "#67E8F9"))
+		var ofsize := int(ln.get("font_size", 0))
+		if ofsize <= 0:
+			ofsize = 19
+		var raw_ocpos: Variant = ln.get("custom_pos", [])
+		var ocpos: Array = raw_ocpos if (typeof(raw_ocpos) == TYPE_ARRAY and (raw_ocpos as Array).size() >= 2) else []
 		out.append({
 			"kind": "onpc",
 			"id": str(srt.get("id", "")),
 			"name": str(srt.get("name", "ObjektNPC")),
 			"pos": srt.get("pos", Vector2(512.0, 300.0)),
+			"custom_pos": ocpos,
 			"text": txt,
 			"color": col,
 			"font_id": str(ln.get("font_id", "")).strip_edges(),
-			"font_size": 19,
+			"font_size": clampi(ofsize, 10, 56),
 			"outline_color": "#000000",
 			"outline_size": 3,
 			"voice_file": str(ln.get("voice_file", "")),
@@ -1327,6 +1341,7 @@ func advance(delta: float) -> void:
 		for cid_k in story_characters.keys():
 			var cd: Dictionary = story_characters[cid_k]
 			_ensure_story_character_runtime_fields(cd)
+			cd["anim_elapsed_sec"] = float(cd.get("anim_elapsed_sec", 0.0)) + delta
 			var drem := float(cd.get("start_delay_rem", 0.0))
 			if drem > 0.0:
 				drem = maxf(0.0, drem - delta)

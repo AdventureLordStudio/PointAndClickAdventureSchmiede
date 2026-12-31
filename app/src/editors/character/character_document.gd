@@ -597,5 +597,14 @@ static func get_frame_path_at_time(character: Dictionary, anim_id: String, elaps
 		return ""
 	var dur_sec := maxf(0.016, float(anim.get("frame_duration_ms", 125)) / 1000.0)
 	var raw_index := int(floor(maxf(0.0, elapsed_sec) / dur_sec))
+	# Falls eine Sprech-Animation nur 1 Bild (Mund offen) enthält, automatisch im Wechsel mit
+	# dem passenden Stehen-Bild (Mund zu) animieren, damit der Mund beim Sprechen nicht offen stecken bleibt!
+	if frames.size() == 1 and (anim_id.begins_with("talk_") or anim_id == "talk") and (raw_index % 2) == 1:
+		var idle_key := ("idle_" + anim_id.substr(5)) if anim_id.begins_with("talk_") else "idle_front"
+		var idle_frames: Array = anims.get(idle_key, {}).get("frames", [])
+		if idle_frames.is_empty():
+			idle_frames = anims.get("idle_front", {}).get("frames", [])
+		if not idle_frames.is_empty() and str(idle_frames[0]) != str(frames[0]):
+			return str(idle_frames[0])
 	var idx := (raw_index % frames.size()) if bool(anim.get("loop", true)) else mini(raw_index, frames.size() - 1)
 	return str(frames[idx])
