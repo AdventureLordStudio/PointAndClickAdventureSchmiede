@@ -59,6 +59,8 @@ static func ensure_node_defaults(node: Dictionary) -> Dictionary:
 		node["text"] = ""
 	if not node.has("text_color_override"):
 		node["text_color_override"] = ""
+	if not node.has("font_id_override"):
+		node["font_id_override"] = ""
 	if not node.has("display_mode"):
 		node["display_mode"] = "speech_bubble"
 	if not node.has("label_position"):

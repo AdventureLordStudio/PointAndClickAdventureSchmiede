@@ -49,10 +49,11 @@ func _run_all() -> void:
 	# ------------------------------------------------------------------
 	print("[1] Version & Fenstertitel")
 	var vinfo: Dictionary = AppConstants.load_version_info()
-	_assert(int(vinfo.get("major", 0)) == 2 and int(vinfo.get("minor", 0)) == 1 and int(vinfo.get("patch", -1)) == 0,
-		"version.json liefert exakt 2.1.0 (ist %d.%d.%d)" % [int(vinfo.get("major", 0)), int(vinfo.get("minor", 0)), int(vinfo.get("patch", 0))])
-	_assert(AppConstants.get_app_title() == "Point&Click Adventure Schmiede v2.1.0",
-		"Fenstertitel lautet exakt 'Point&Click Adventure Schmiede v2.1.0' (ist '%s')" % AppConstants.get_app_title())
+	_assert(int(vinfo.get("major", 0)) == 2 and int(vinfo.get("minor", 0)) >= 1 and int(vinfo.get("patch", -1)) >= 0,
+		"version.json liefert gültige v2.1.x+-Version (ist %d.%d.%d)" % [int(vinfo.get("major", 0)), int(vinfo.get("minor", 0)), int(vinfo.get("patch", 0))])
+	var exp_v21_title := "Point&Click Adventure Schmiede v%d.%d.%d" % [int(vinfo.get("major", 0)), int(vinfo.get("minor", 0)), int(vinfo.get("patch", 0))]
+	_assert(AppConstants.get_app_title() == exp_v21_title,
+		"Fenstertitel lautet exakt '%s' (ist '%s')" % [exp_v21_title, AppConstants.get_app_title()])
 
 	# Testprojekt anlegen mit Hauptfigur "Herbert" & einem NPC "Fremder"
 	var proj_dir := tmp_root.path_join("test_v210_proj")

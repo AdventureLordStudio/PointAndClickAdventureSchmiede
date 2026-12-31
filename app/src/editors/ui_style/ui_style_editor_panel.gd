@@ -56,6 +56,11 @@ extends Control
 var _selected_style_id: String = ""
 var _rebuilding: bool = false
 
+# v2.1.1: Dialog-Stil (4 Varianten), Figuren-Namen-Anzeige (Standard: Tooltip) & Sprecher-Präfix
+var dialog_box_style_option: OptionButton
+var char_name_mode_option: OptionButton
+var show_speaker_prefix_check: CheckBox
+
 
 func _ready() -> void:
 	AppTheme.style_primary_button(save_btn)
@@ -72,6 +77,8 @@ func _ready() -> void:
 		var idx := dialog_pos_option.item_count
 		dialog_pos_option.add_item(str(dp["label"]))
 		dialog_pos_option.set_item_metadata(idx, str(dp["id"]))
+
+	_build_v211_dialog_and_name_controls()
 
 	style_list.item_selected.connect(func(idx: int) -> void:
 		if _rebuilding or idx < 0:
@@ -100,6 +107,23 @@ func _ready() -> void:
 	import_font_btn.pressed.connect(func() -> void: font_file_dialog.popup_centered(Vector2i(780, 520)))
 	font_file_dialog.file_selected.connect(_on_font_file_picked)
 
+	# v2.1.1: Live-Schriftvorschau beim Drüberfahren mit der Maus & Pfeiltasten Hoch/Runter!
+	FontLivePreviewHelper.bind(
+		title_font_option,
+		func(fid: String, _idx: int) -> void: _preview_single_font(title_font_preview_label, fid, -1),
+		func() -> void: _refresh_font_previews(_get_selected_style())
+	)
+	FontLivePreviewHelper.bind(
+		dialog_font_option,
+		func(fid: String, _idx: int) -> void: _preview_single_font(dialog_font_preview_label, fid, clampi(int(dialog_font_size_spin.value), 14, 34)),
+		func() -> void: _refresh_font_previews(_get_selected_style())
+	)
+	FontLivePreviewHelper.bind(
+		player_ui_font_option,
+		func(fid: String, _idx: int) -> void: _preview_single_font(player_ui_font_preview_label, fid, clampi(int(player_ui_font_size_spin.value), 12, 24)),
+		func() -> void: _refresh_font_previews(_get_selected_style())
+	)
+
 	for picker in [inv_bg_picker, slot_fill_picker, slot_border_picker, outer_frame_picker, action_bg_picker, action_btn_picker, action_txt_picker, tt_bg_picker, tt_txt_picker]:
 		(picker as ColorPickerButton).color_changed.connect(func(_c: Color) -> void: _apply_changes())
 
@@ -110,6 +134,68 @@ func _ready() -> void:
 	pick_cursor_btn.pressed.connect(func() -> void: cursor_dialog.popup_centered(Vector2i(780, 520)))
 	cursor_dialog.file_selected.connect(_on_cursor_file_picked)
 	clear_cursor_btn.pressed.connect(_on_clear_cursor)
+
+
+func _build_v211_dialog_and_name_controls() -> void:
+	var row_parent := dialog_pos_option.get_parent()
+	if row_parent == null:
+		return
+	var host := row_parent.get_parent() if row_parent is HBoxContainer else row_parent
+	var insert_at := (row_parent.get_index() + 1) if (row_parent is HBoxContainer and host != null) else (dialog_pos_option.get_index() + 1)
+	if host == null:
+		return
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 5)
+
+	var style_row := HBoxContainer.new()
+	style_row.add_theme_constant_override("separation", 6)
+	var style_lbl := Label.new()
+	style_lbl.text = "Dialog-Stil:"
+	style_lbl.custom_minimum_size = Vector2(150, 0)
+	dialog_box_style_option = OptionButton.new()
+	dialog_box_style_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for ds in UiStyleDocument.DIALOG_BOX_STYLES:
+		var idx := dialog_box_style_option.item_count
+		dialog_box_style_option.add_item(str(ds["label"]))
+		dialog_box_style_option.set_item_metadata(idx, str(ds["id"]))
+	dialog_box_style_option.item_selected.connect(func(_i: int) -> void: _apply_changes())
+	style_row.add_child(style_lbl)
+	style_row.add_child(dialog_box_style_option)
+	box.add_child(style_row)
+
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 6)
+	var name_lbl := Label.new()
+	name_lbl.text = "Figuren-Namen:"
+	name_lbl.custom_minimum_size = Vector2(150, 0)
+	char_name_mode_option = OptionButton.new()
+	char_name_mode_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	char_name_mode_option.tooltip_text = "Gilt für Kulissen UND für Prolog, Epilog und Zwischensequenzen!"
+	for nm in UiStyleDocument.CHARACTER_NAME_DISPLAY_MODES:
+		var idx := char_name_mode_option.item_count
+		char_name_mode_option.add_item(str(nm["label"]))
+		char_name_mode_option.set_item_metadata(idx, str(nm["id"]))
+	char_name_mode_option.item_selected.connect(func(_i: int) -> void: _apply_changes())
+	name_row.add_child(name_lbl)
+	name_row.add_child(char_name_mode_option)
+	box.add_child(name_row)
+
+	show_speaker_prefix_check = CheckBox.new()
+	show_speaker_prefix_check.text = "Sprechername vor Text über der Figur anzeigen (z. B. „Herbert: …“)"
+	show_speaker_prefix_check.button_pressed = false
+	show_speaker_prefix_check.toggled.connect(func(_v: bool) -> void: _apply_changes())
+	box.add_child(show_speaker_prefix_check)
+
+	host.add_child(box)
+	host.move_child(box, clampi(insert_at, 0, host.get_child_count() - 1))
+
+
+func _preview_single_font(lbl: Label, font_id: String, font_size: int) -> void:
+	var bundle := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
+	FontLivePreviewHelper.apply_font_to_control(lbl, font_id, bundle)
+	if font_size > 0:
+		lbl.add_theme_font_size_override("font_size", font_size)
 
 
 func refresh_from_project() -> void:
@@ -185,6 +271,12 @@ func _refresh_detail() -> void:
 	_select_option_by_meta(player_ui_font_option, str(st.get("ui_font_id", FontManager.DEFAULT_PLAYER_UI_FONT_ID)), FontManager.DEFAULT_PLAYER_UI_FONT_ID)
 	player_ui_font_size_spin.value = float(st.get("ui_font_size", 15))
 	_select_option_by_meta(dialog_pos_option, str(st.get("dialog_position_mode", "bottom")), "bottom")
+	if dialog_box_style_option != null:
+		_select_option_by_meta(dialog_box_style_option, str(st.get("dialog_box_style", "shadow_box")), "shadow_box")
+	if char_name_mode_option != null:
+		_select_option_by_meta(char_name_mode_option, str(st.get("character_name_display_mode", "hover_tooltip")), "hover_tooltip")
+	if show_speaker_prefix_check != null:
+		show_speaker_prefix_check.button_pressed = bool(st.get("show_speaker_prefix_above_head", false))
 	enable_open_close_check.button_pressed = bool(st.get("enable_open_close_verbs", true))
 	verb_open_edit.editable = enable_open_close_check.button_pressed
 	verb_close_edit.editable = enable_open_close_check.button_pressed
@@ -259,6 +351,12 @@ func _apply_changes() -> void:
 	st["ui_font_size"] = int(player_ui_font_size_spin.value)
 	if dialog_pos_option.selected >= 0:
 		st["dialog_position_mode"] = str(dialog_pos_option.get_item_metadata(dialog_pos_option.selected))
+	if dialog_box_style_option != null and dialog_box_style_option.selected >= 0:
+		st["dialog_box_style"] = str(dialog_box_style_option.get_item_metadata(dialog_box_style_option.selected))
+	if char_name_mode_option != null and char_name_mode_option.selected >= 0:
+		st["character_name_display_mode"] = str(char_name_mode_option.get_item_metadata(char_name_mode_option.selected))
+	if show_speaker_prefix_check != null:
+		st["show_speaker_prefix_above_head"] = show_speaker_prefix_check.button_pressed
 	st["enable_open_close_verbs"] = enable_open_close_check.button_pressed
 	verb_open_edit.editable = enable_open_close_check.button_pressed
 	verb_close_edit.editable = enable_open_close_check.button_pressed

@@ -272,6 +272,19 @@ func _connect_signals() -> void:
 	step_text_edit.text_changed.connect(_apply_changes)
 	show_bar_check.toggled.connect(func(_v: bool) -> void: _apply_changes())
 	step_font_option.item_selected.connect(func(_i: int) -> void: _apply_changes())
+	step_font_option.tooltip_text = "Mit Maus drüberfahren oder Pfeiltasten Hoch/Runter zeigt die Schrift sofort live im Textfeld & in der 1024×768-Vorschau!"
+	FontLivePreviewHelper.bind(
+		step_font_option,
+		func(fid: String, _idx: int) -> void:
+			var b := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
+			FontLivePreviewHelper.apply_font_to_control(step_text_edit, fid, b, FontManager.DEFAULT_DIALOG_FONT_ID)
+			stage_preview.set_preview_font_override(fid),
+		func() -> void:
+			var b := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
+			var cur_fid := str(step_font_option.get_item_metadata(step_font_option.selected)) if step_font_option.selected >= 0 else ""
+			FontLivePreviewHelper.apply_font_to_control(step_text_edit, cur_fid, b, FontManager.DEFAULT_DIALOG_FONT_ID)
+			stage_preview.set_preview_font_override("")
+	)
 	step_font_size_spin.value_changed.connect(func(_v: float) -> void: _apply_changes())
 	step_text_color_btn.color_changed.connect(func(_c: Color) -> void: _apply_changes())
 	step_outline_color_btn.color_changed.connect(func(_c: Color) -> void: _apply_changes())
@@ -373,6 +386,7 @@ func refresh_from_project() -> void:
 		var idx := step_font_option.item_count
 		step_font_option.add_item("%s (%s)" % [str(fe["name"]), str(fe.get("category_label", ""))])
 		step_font_option.set_item_metadata(idx, str(fe["id"]))
+	_refresh_pdlg_font_dropdowns(bundle)
 
 	step_change_room_option.clear()
 	step_change_room_option.add_item("(Kein Raumwechsel)")
@@ -702,7 +716,10 @@ func _refresh_detail_and_preview() -> void:
 		_select_option_by_meta(speaker_option, str(sub.get("speaker_character_id", "")))
 		step_text_edit.text = str(sub.get("text", ""))
 		show_bar_check.button_pressed = bool(sub.get("show_text_bar", true))
-		_select_option_by_meta(step_font_option, str(sub.get("font_id", FontManager.DEFAULT_DIALOG_FONT_ID)))
+		var cur_sub_fid := str(sub.get("font_id", FontManager.DEFAULT_DIALOG_FONT_ID))
+		_select_option_by_meta(step_font_option, cur_sub_fid)
+		FontLivePreviewHelper.apply_font_to_control(step_text_edit, cur_sub_fid, ProjectManager.current_bundle, FontManager.DEFAULT_DIALOG_FONT_ID)
+		stage_preview.set_preview_font_override("")
 		step_font_size_spin.value = int(sub.get("font_size", 22))
 		step_text_color_btn.color = Color.html(str(sub.get("text_color", "#FFFFFF")))
 		step_outline_color_btn.color = Color.html(str(sub.get("outline_color", "#000000")))
@@ -831,7 +848,10 @@ func _apply_changes() -> void:
 		sub["text"] = step_text_edit.text
 		sub["show_text_bar"] = show_bar_check.button_pressed
 		if step_font_option.selected >= 0:
-			sub["font_id"] = str(step_font_option.get_item_metadata(step_font_option.selected))
+			var picked_fid := str(step_font_option.get_item_metadata(step_font_option.selected))
+			sub["font_id"] = picked_fid
+			FontLivePreviewHelper.apply_font_to_control(step_text_edit, picked_fid, ProjectManager.current_bundle, FontManager.DEFAULT_DIALOG_FONT_ID)
+			stage_preview.set_preview_font_override("")
 		sub["font_size"] = int(step_font_size_spin.value)
 		sub["text_color"] = "#" + step_text_color_btn.color.to_html(false).to_upper()
 		sub["outline_color"] = "#" + step_outline_color_btn.color.to_html(false).to_upper()
@@ -2729,10 +2749,30 @@ func _build_point_dialog_editor_box(target_kind: String) -> Dictionary:
 	time_row.add_child(pause_chk)
 	edit_box.add_child(time_row)
 
+	var font_row := HBoxContainer.new()
+	font_row.add_theme_constant_override("separation", 4)
+	var fn_lbl := Label.new()
+	fn_lbl.text = "Schrift:"
+	var font_opt := OptionButton.new()
+	font_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	font_opt.tooltip_text = "Mit Maus drüberfahren oder Pfeiltasten Hoch/Runter zeigt die Schrift sofort live im Textfeld!"
+	font_opt.item_selected.connect(func(_i: int) -> void: _apply_point_dialog_line_edit(target_kind))
+	font_row.add_child(fn_lbl)
+	font_row.add_child(font_opt)
+	edit_box.add_child(font_row)
+
 	var text_edit := LineEdit.new()
 	text_edit.placeholder_text = "Dialogtext für diese Zeile …"
 	text_edit.text_changed.connect(func(_t: String) -> void: _apply_point_dialog_line_edit(target_kind))
 	edit_box.add_child(text_edit)
+
+	FontLivePreviewHelper.bind(
+		font_opt,
+		func(fid: String, _idx: int) -> void: _apply_pdlg_live_font(target_kind, fid),
+		func() -> void:
+			var cur_fid := str(font_opt.get_item_metadata(font_opt.selected)) if font_opt.selected >= 0 else ""
+			_apply_pdlg_live_font(target_kind, cur_fid)
+	)
 
 	var voice_row := HBoxContainer.new()
 	voice_row.add_theme_constant_override("separation", 4)
@@ -2751,7 +2791,7 @@ func _build_point_dialog_editor_box(target_kind: String) -> Dictionary:
 	edit_box.add_child(voice_row)
 
 	box.add_child(edit_box)
-	return {
+	var ui_dict := {
 		"root": box,
 		"point_opt": pt_opt,
 		"line_list": line_list,
@@ -2759,9 +2799,54 @@ func _build_point_dialog_editor_box(target_kind: String) -> Dictionary:
 		"facing_opt": facing_opt,
 		"dur_spin": dur_spin,
 		"pause_chk": pause_chk,
+		"font_opt": font_opt,
 		"text_edit": text_edit,
 		"voice_edit": voice_ed,
 	}
+	_populate_single_pdlg_font_opt(font_opt, ProjectManager.current_bundle if ProjectManager.is_project_open else {})
+	return ui_dict
+
+
+func _populate_single_pdlg_font_opt(font_opt: OptionButton, bundle: Dictionary) -> void:
+	if font_opt == null:
+		return
+	var prev_id := str(font_opt.get_item_metadata(font_opt.selected)) if font_opt.selected >= 0 else ""
+	font_opt.clear()
+	font_opt.add_item("(Standard der Figur)")
+	font_opt.set_item_metadata(0, "")
+	for fe in FontManager.get_all_fonts(bundle):
+		var idx := font_opt.item_count
+		font_opt.add_item("%s (%s)" % [str(fe["name"]), str(fe.get("category_label", ""))])
+		font_opt.set_item_metadata(idx, str(fe["id"]))
+	_select_option_by_meta(font_opt, prev_id)
+
+
+func _refresh_pdlg_font_dropdowns(bundle: Dictionary) -> void:
+	for ui in [_char_pdlg_ui, _onpc_pdlg_ui]:
+		if not ui.is_empty() and ui.has("font_opt"):
+			_populate_single_pdlg_font_opt(ui["font_opt"] as OptionButton, bundle)
+
+
+func _resolve_pdlg_fallback_font_id(target_kind: String) -> String:
+	var bundle := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
+	if not bundle.is_empty():
+		if target_kind == "char" and not _selected_char_id.is_empty():
+			var ch := CharacterDocument.find_character(bundle, _selected_char_id)
+			var cfid := str(ch.get("dialog_font_id", "")).strip_edges()
+			if not cfid.is_empty():
+				return cfid
+		var st := UiStyleDocument.get_active_style(bundle)
+		return str(st.get("dialog_font_id", FontManager.DEFAULT_DIALOG_FONT_ID))
+	return FontManager.DEFAULT_DIALOG_FONT_ID
+
+
+func _apply_pdlg_live_font(target_kind: String, font_id_override: String) -> void:
+	var ui := _get_pdlg_state_ui(target_kind)
+	if ui.is_empty() or not ui.has("text_edit"):
+		return
+	var bundle := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
+	var fb := _resolve_pdlg_fallback_font_id(target_kind)
+	FontLivePreviewHelper.apply_font_to_control(ui["text_edit"] as Control, font_id_override, bundle, fb)
 
 
 func _get_pdlg_state_ui(target_kind: String) -> Dictionary:
@@ -2892,6 +2977,9 @@ func _sync_point_dialog_line_fields(target_kind: String) -> void:
 		_select_option_by_meta(ui["facing_opt"] as OptionButton, str(ln.get("facing", "front")))
 	(ui["dur_spin"] as SpinBox).value = float(ln.get("duration_sec", 3.0))
 	(ui["pause_chk"] as CheckBox).button_pressed = bool(ln.get("pause_movement", true))
+	var lf_id := str(ln.get("font_id", ""))
+	if ui.has("font_opt") and ui["font_opt"] != null:
+		_select_option_by_meta(ui["font_opt"] as OptionButton, lf_id)
 	var te: LineEdit = ui["text_edit"]
 	if te.text != str(ln.get("text", "")):
 		te.text = str(ln.get("text", ""))
@@ -2899,6 +2987,7 @@ func _sync_point_dialog_line_fields(target_kind: String) -> void:
 	if ve.text != str(ln.get("voice_file", "")):
 		ve.text = str(ln.get("voice_file", ""))
 	_syncing = prev_sync
+	_apply_pdlg_live_font(target_kind, lf_id)
 
 
 func _on_pdlg_add_line(target_kind: String) -> void:
@@ -2966,6 +3055,13 @@ func _apply_point_dialog_line_edit(target_kind: String) -> void:
 	ln["duration_sec"] = float((ui["dur_spin"] as SpinBox).value)
 	ln["pause_movement"] = (ui["pause_chk"] as CheckBox).button_pressed
 	ln["voice_file"] = (ui["voice_edit"] as LineEdit).text.strip_edges()
+	var lf_id := ""
+	if ui.has("font_opt") and ui["font_opt"] != null:
+		var fopt: OptionButton = ui["font_opt"]
+		if fopt.selected >= 0:
+			lf_id = str(fopt.get_item_metadata(fopt.selected))
+	ln["font_id"] = lf_id
+	_apply_pdlg_live_font(target_kind, lf_id)
 	if ui["facing_opt"] != null:
 		var fo: OptionButton = ui["facing_opt"]
 		if fo.selected >= 0:

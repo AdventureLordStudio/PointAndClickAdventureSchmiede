@@ -107,6 +107,7 @@ const MAX_UNDO_STEPS := 60
 @onready var npc_char_option: OptionButton = %NpcCharOption
 @onready var npc_font_option: OptionButton = %NpcFontOption
 @onready var npc_font_size_spin: SpinBox = %NpcFontSizeSpin
+var _npc_font_preview_label: Label
 @onready var npc_text_color_btn: ColorPickerButton = %NpcTextColorBtn
 @onready var npc_outline_color_btn: ColorPickerButton = %NpcOutlineColorBtn
 @onready var npc_outline_size_spin: SpinBox = %NpcOutlineSizeSpin
@@ -465,6 +466,8 @@ func _connect_signals() -> void:
 	npc_name_edit.text_changed.connect(func(_t: String) -> void: _on_npc_props_changed())
 	npc_char_option.item_selected.connect(func(_i: int) -> void: _on_npc_props_changed())
 	npc_font_option.item_selected.connect(func(_i: int) -> void: _on_npc_props_changed())
+	npc_font_option.tooltip_text = "Mit Maus drüberfahren oder Pfeiltasten Hoch/Runter zeigt die Schrift sofort live darunter!"
+	_build_npc_font_live_preview()
 	npc_font_size_spin.value_changed.connect(func(_v: float) -> void: _on_npc_props_changed())
 	npc_text_color_btn.color_changed.connect(func(_c: Color) -> void: _on_npc_props_changed())
 	npc_outline_color_btn.color_changed.connect(func(_c: Color) -> void: _on_npc_props_changed())
@@ -956,6 +959,7 @@ func _refresh_inspector() -> void:
 			npc_text_color_btn.color = Color.html(str(npc.get("text_color", "#A7D8FF")))
 			npc_outline_color_btn.color = Color.html(str(npc.get("outline_color", "#000000")))
 			npc_outline_size_spin.value = float(npc.get("outline_size", 2))
+			_refresh_npc_font_preview(str(npc.get("dialog_font_id", "")))
 			var vc: Dictionary = npc.get("visible_condition", {})
 			var mode := str(vc.get("mode", "always"))
 			npc_cond_mode_option.select(1 if mode == "flag_true" else (2 if mode == "flag_false" else 0))
@@ -1260,6 +1264,43 @@ func _fill_font_option(opt: OptionButton, selected_id: String) -> void:
 	opt.select(sel)
 
 
+func _build_npc_font_live_preview() -> void:
+	_npc_font_preview_label = Label.new()
+	_npc_font_preview_label.text = "Vorschau: „So spricht dieser NPC im Spiel.“"
+	_npc_font_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_npc_font_preview_label.custom_minimum_size = Vector2(0, 24)
+	var p := npc_font_option.get_parent()
+	if p != null:
+		var host := p.get_parent() if p is HBoxContainer else p
+		var idx := (p.get_index() + 1) if (p is HBoxContainer and host != null) else (npc_font_option.get_index() + 1)
+		if host != null:
+			host.add_child(_npc_font_preview_label)
+			host.move_child(_npc_font_preview_label, clampi(idx, 0, host.get_child_count() - 1))
+	FontLivePreviewHelper.bind(
+		npc_font_option,
+		func(fid: String, _i: int) -> void: _refresh_npc_font_preview(fid),
+		func() -> void:
+			var cur := str(npc_font_option.get_item_metadata(npc_font_option.selected)) if npc_font_option.selected >= 0 else ""
+			_refresh_npc_font_preview(cur)
+	)
+
+
+func _refresh_npc_font_preview(font_id_override: String = "") -> void:
+	if _npc_font_preview_label == null:
+		return
+	var bundle := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
+	var fb := FontManager.DEFAULT_DIALOG_FONT_ID
+	if not bundle.is_empty():
+		fb = str(UiStyleDocument.get_active_style(bundle).get("dialog_font_id", fb))
+	FontLivePreviewHelper.apply_font_to_control(_npc_font_preview_label, font_id_override, bundle, fb)
+	var nm := npc_name_edit.text.strip_edges()
+	if nm.is_empty():
+		nm = "NPC"
+	_npc_font_preview_label.text = "%s: „So sieht mein Dialogtext aus.“" % nm
+	_npc_font_preview_label.add_theme_color_override("font_color", npc_text_color_btn.color)
+	_npc_font_preview_label.add_theme_font_size_override("font_size", clampi(int(npc_font_size_spin.value), 12, 22))
+
+
 func _on_viewport_room_modified() -> void:
 	ProjectManager.mark_dirty()
 	_refresh_inspector()
@@ -1397,6 +1438,7 @@ func _on_npc_props_changed() -> void:
 	npc["text_color"] = "#" + npc_text_color_btn.color.to_html(false).to_upper()
 	npc["outline_color"] = "#" + npc_outline_color_btn.color.to_html(false).to_upper()
 	npc["outline_size"] = int(npc_outline_size_spin.value)
+	_refresh_npc_font_preview(str(npc.get("dialog_font_id", "")))
 	var modes := ["always", "flag_true", "flag_false"]
 	var m: String = modes[clampi(npc_cond_mode_option.selected, 0, 2)]
 	npc["visible_condition"] = {"mode": m, "flag_name": npc_cond_flag_edit.text.strip_edges()}

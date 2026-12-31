@@ -18,6 +18,8 @@ var show_debug_hotspots: bool = false
 var _texture_cache: Dictionary = {} # rel_path -> ImageTexture
 var _hover_screen_pos: Vector2 = Vector2(-1000, -1000)
 var _hover_tooltip: String = ""
+var _drawn_head_top_y: Dictionary = {} # char_id -> screen Y Oberkante Kopf (oder Name-über-Kopf)
+var _drawn_onpc_top_y: Dictionary = {} # onpc_id -> screen Y Oberkante ObjektNPC
 
 
 func _ready() -> void:
@@ -29,6 +31,8 @@ func bind_session(p_session: AdventureSession) -> void:
 	session = p_session
 	_texture_cache.clear()
 	_idle_runtime.clear()
+	_drawn_head_top_y.clear()
+	_drawn_onpc_top_y.clear()
 	_hover_tooltip = ""
 	queue_redraw()
 
@@ -109,36 +113,98 @@ func _gui_input(event: InputEvent) -> void:
 		queue_redraw()
 
 
+func _get_character_name_display_mode() -> String:
+	if session == null or session.bundle.is_empty():
+		return "hover_tooltip"
+	var st := UiStyleDocument.get_active_style(session.bundle)
+	var m := str(st.get("character_name_display_mode", "hover_tooltip"))
+	return m if m in ["hover_tooltip", "above_head", "hidden"] else "hover_tooltip"
+
+
+func _compute_character_logical_rect(cid: String, lpos: Vector2, facing: String = "front") -> Rect2:
+	var ch := CharacterDocument.find_character(session.bundle, cid) if (session != null and not cid.is_empty()) else {}
+	if ch.is_empty() and session != null:
+		ch = CharacterDocument.find_main_hero(session.bundle)
+	var char_scale := clampf(float(ch.get("scale", 1.0)), 0.1, 5.0) if not ch.is_empty() else 1.0
+	var gflags: Dictionary = session.save_data.get("global_state", {}).get("flags", {}) if session != null else {}
+	var fp := CharacterDocument.get_frame_path_for_visual_state(ch, "idle_" + facing, 0.0, gflags) if not ch.is_empty() else ""
+	var tex: ImageTexture = _load_tex(fp) if not fp.is_empty() else null
+	var w := maxf(48.0, 34.0 * char_scale)
+	var h := maxf(74.0, 74.0 * char_scale)
+	if tex != null:
+		w = maxf(44.0, float(tex.get_width()) * char_scale)
+		h = maxf(64.0, float(tex.get_height()) * char_scale)
+	return Rect2(lpos.x - w * 0.5, lpos.y - h, w, h)
+
+
 func get_tooltip_at_logical_pos(lpos: Vector2) -> String:
-	## Ermittelt den Schwebetext unter Berücksichtigung von Raum-Zustand, Variante, Ausgängen & NPCs.
+	## Ermittelt den Schwebetext direkt oberhalb des Mauspfeils – in Kulissen UND in Prolog/Epilog/Zwischensequenzen!
 	if session == null or not session.is_active:
 		return ""
+	var name_mode := _get_character_name_display_mode()
+
+	# In Prolog / Epilog / Zwischensequenzen: Figuren & NPCs per Maus-Hover benennen (Standard: hover_tooltip!)
+	if session.is_story_sequence_active():
+		if name_mode != "hover_tooltip":
+			return ""
+		var story_chars: Array[Dictionary] = []
+		for cid_k in session.story_characters.keys():
+			var cd: Variant = session.story_characters[cid_k]
+			if typeof(cd) == TYPE_DICTIONARY and bool(cd.get("visible", true)) and float(cd.get("alpha", 1.0)) > 0.05:
+				story_chars.append(cd)
+		# Vorne stehende Figuren (höheres Y) zuerst prüfen
+		story_chars.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return (a.get("pos", Vector2.ZERO) as Vector2).y > (b.get("pos", Vector2.ZERO) as Vector2).y
+		)
+		for cd in story_chars:
+			var cid := str(cd.get("character_id", ""))
+			var cpos: Vector2 = cd.get("pos", Vector2(512.0, 580.0))
+			var cfac := str(cd.get("facing", "front"))
+			if _compute_character_logical_rect(cid, cpos, cfac).grow(6.0).has_point(lpos):
+				var nm := str(cd.get("name", "")).strip_edges()
+				if nm.is_empty():
+					var ch := CharacterDocument.find_character(session.bundle, cid)
+					nm = str(ch.get("name", "Figur"))
+				return nm
+		return ""
+
 	var hit := _hit_test(lpos)
 	var hid := str(hit.get("id", ""))
 	var hkind := str(hit.get("kind", ""))
-	if hid.is_empty():
-		return ""
-	match hkind:
-		"exit":
-			var ex := RoomDocument.find_exit(session.get_current_room(), hid)
-			return str(ex.get("name", hid))
-		"item":
-			var it := ItemDocument.find_item(session.bundle, hid)
-			return str(it.get("name", hid))
-		"npc":
-			var rnpc := RoomDocument.find_npc(session.get_current_room(), hid)
-			if not rnpc.is_empty():
-				return str(rnpc.get("name", hid))
-			var ch := CharacterDocument.find_character(session.bundle, hid)
-			return str(ch.get("name", hid))
-		"object":
-			var obj := RoomDocument.find_object(session.get_current_room(), hid)
-			var tt := str(obj.get("tooltip_text", "")).strip_edges()
-			return tt if not tt.is_empty() else str(obj.get("name", ""))
-		"object_npc":
-			for rt in session.room_object_npcs:
-				if typeof(rt) == TYPE_DICTIONARY and str(rt.get("id", "")) == hid:
-					return str(rt.get("name", hid))
+	if not hid.is_empty():
+		match hkind:
+			"exit":
+				var ex := RoomDocument.find_exit(session.get_current_room(), hid)
+				return str(ex.get("name", hid))
+			"item":
+				var it := ItemDocument.find_item(session.bundle, hid)
+				return str(it.get("name", hid))
+			"npc":
+				if name_mode == "hidden":
+					return ""
+				var rnpc := RoomDocument.find_npc(session.get_current_room(), hid)
+				if not rnpc.is_empty():
+					return str(rnpc.get("name", hid))
+				var ch := CharacterDocument.find_character(session.bundle, hid)
+				return str(ch.get("name", hid))
+			"object":
+				var obj := RoomDocument.find_object(session.get_current_room(), hid)
+				var tt := str(obj.get("tooltip_text", "")).strip_edges()
+				return tt if not tt.is_empty() else str(obj.get("name", ""))
+			"object_npc":
+				for rt in session.room_object_npcs:
+					if typeof(rt) == TYPE_DICTIONARY and str(rt.get("id", "")) == hid:
+						return str(rt.get("name", hid))
+
+	# In normalen Kulissen auch die Spielfigur (Hauptcharakter) per Maus-Tooltip benennen!
+	if name_mode == "hover_tooltip":
+		var pid := str(session.save_data.get("player", {}).get("character_id", "char_hauptfigur"))
+		var ppos := session.mover.position
+		if _compute_character_logical_rect(pid, ppos, session.mover.facing).grow(6.0).has_point(lpos):
+			var pch := CharacterDocument.find_character(session.bundle, pid)
+			if pch.is_empty():
+				pch = CharacterDocument.find_main_hero(session.bundle)
+			return str(pch.get("name", "Hauptfigur"))
 	return ""
 
 
@@ -158,6 +224,8 @@ func _is_room_npc_visible(npc: Dictionary) -> bool:
 
 
 func _draw() -> void:
+	_drawn_head_top_y.clear()
+	_drawn_onpc_top_y.clear()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.06, 0.08, 1.0), true)
 	if session == null or not session.is_active:
 		var font := ThemeDB.fallback_font
@@ -330,24 +398,7 @@ func _draw() -> void:
 	if fade_alpha > 0.01:
 		draw_rect(rect, Color(0.0, 0.0, 0.0, clampf(fade_alpha, 0.0, 1.0)), true)
 
-	# Klassischer Schwebetext / Tooltip direkt über dem Mauszeiger (aus aktiver UI-Schablone!)
-	if not _hover_tooltip.is_empty() and not session.is_action_bar_locked():
-		var ui_style := UiStyleDocument.get_active_style(session.bundle)
-		var tt_font := FontManager.load_font(str(ui_style.get("ui_font_id", "")), session.bundle)
-		if tt_font == null:
-			tt_font = font
-		var tt_fsize := 13
-		var measured_w := tt_font.get_string_size(_hover_tooltip, HORIZONTAL_ALIGNMENT_LEFT, -1, tt_fsize).x
-		var tw := clampf(measured_w + 20.0, 64.0, rect.size.x - 16.0)
-		var th := 26.0
-		var tx := clampf(_hover_screen_pos.x - tw * 0.5, rect.position.x + 6.0, rect.end.x - tw - 6.0)
-		var ty := clampf(_hover_screen_pos.y - th - 10.0, rect.position.y + 6.0, rect.end.y - th - 6.0)
-		var tt_box := Rect2(tx, ty, tw, th)
-		draw_rect(tt_box, Color.html(str(ui_style.get("tooltip_bg_color", "#FFF7CC"))), true)
-		draw_rect(tt_box, Color.html(str(ui_style.get("tooltip_border_color", "#222222"))), false, 1.4)
-		draw_string(tt_font, tt_box.position + Vector2(10, 18), _hover_tooltip, HORIZONTAL_ALIGNMENT_LEFT, tw - 16.0, tt_fsize, Color.html(str(ui_style.get("tooltip_text_color", "#111111"))))
-
-	# Aktive v2.0 Schritt-Sequenz (Prolog, Epilog oder einzelne Zwischensequenz)
+	# Aktive v2.0–v2.1 Schritt-Sequenz (Prolog, Epilog oder einzelne Zwischensequenz)
 	if session.is_story_sequence_active():
 		_draw_story_sequence_overlay(rect, scale_f, font)
 	# Aktive Dialogzeile oder Cutscene-Textlabel (immer strikt innerhalb der Szene!)
@@ -359,11 +410,13 @@ func _draw() -> void:
 			rect,
 			scale_f,
 			speaker_lpos,
-			"%s: %s" % [str(line.get("speaker_name", "")), str(line.get("text", ""))],
+			str(line.get("text", "")),
 			Color.html(str(line.get("text_color", "#FFE066"))),
 			"Klick oder „Weiter“ für nächste Zeile",
 			font,
-			speaker_id
+			speaker_id,
+			str(line.get("speaker_name", "")),
+			str(line.get("font_id_override", ""))
 		)
 	elif not session.cutscene_runner.active_text_label.is_empty():
 		var tinfo := session.cutscene_runner.active_text_label
@@ -371,8 +424,32 @@ func _draw() -> void:
 	elif session.phase == "game_completed":
 		_draw_speech_overlay(rect, scale_f, player_pos, "🎉 Ende des Adventures erreicht!", Color(0.5, 0.95, 0.65), "Du kannst jederzeit einen anderen Kapitel-Test starten.", font)
 
+	# Schwebetext / Tooltip direkt über dem Mauszeiger (Kulisse + Prolog/Epilog/Zwischensequenz!)
+	var show_tt := not _hover_tooltip.is_empty() and (
+		not session.is_action_bar_locked() or (session.is_story_sequence_active() and _get_character_name_display_mode() == "hover_tooltip")
+	)
+	if show_tt:
+		_draw_hover_tooltip(rect, _hover_tooltip, font)
+
 	# Rahmen
 	draw_rect(rect, Color(0.28, 0.35, 0.45, 0.9), false, 2.0)
+
+
+func _draw_hover_tooltip(stage_rect: Rect2, tip_text: String, fallback_font: Font) -> void:
+	var ui_style := UiStyleDocument.get_active_style(session.bundle)
+	var tt_font := FontManager.load_font(str(ui_style.get("ui_font_id", "")), session.bundle)
+	if tt_font == null:
+		tt_font = fallback_font
+	var tt_fsize := 13
+	var measured_w := tt_font.get_string_size(tip_text, HORIZONTAL_ALIGNMENT_LEFT, -1, tt_fsize).x
+	var tw := clampf(measured_w + 20.0, 64.0, stage_rect.size.x - 16.0)
+	var th := 26.0
+	var tx := clampf(_hover_screen_pos.x - tw * 0.5, stage_rect.position.x + 6.0, stage_rect.end.x - tw - 6.0)
+	var ty := clampf(_hover_screen_pos.y - th - 12.0, stage_rect.position.y + 6.0, stage_rect.end.y - th - 6.0)
+	var tt_box := Rect2(tx, ty, tw, th)
+	draw_rect(tt_box, Color.html(str(ui_style.get("tooltip_bg_color", "#FFF7CC"))), true)
+	draw_rect(tt_box, Color.html(str(ui_style.get("tooltip_border_color", "#222222"))), false, 1.4)
+	draw_string(tt_font, tt_box.position + Vector2(10, 18), tip_text, HORIZONTAL_ALIGNMENT_LEFT, tw - 16.0, tt_fsize, Color.html(str(ui_style.get("tooltip_text_color", "#111111"))))
 
 
 func _draw_room_object(obj: Dictionary, current_state: int, stage_rect: Rect2, scale_f: float, font: Font, state_key: String = "A") -> void:
@@ -401,6 +478,7 @@ func _draw_object_npc(rt: Dictionary, stage_rect: Rect2, scale_f: float, font: F
 	var alpha := clampf(float(rt.get("alpha", 1.0)), 0.0, 1.0)
 	if alpha <= 0.005:
 		return
+	var oid := str(rt.get("id", ""))
 	var lpos: Vector2 = rt.get("pos", Vector2(360.0, 220.0))
 	var spos := stage_rect.position + lpos * scale_f
 	var fpath := ObjectNpcDocument.get_current_frame_path(rt)
@@ -409,11 +487,16 @@ func _draw_object_npc(rt: Dictionary, stage_rect: Rect2, scale_f: float, font: F
 	if tex != null:
 		var sw := float(tex.get_width()) * sc * scale_f
 		var sh := float(tex.get_height()) * sc * scale_f
-		draw_texture_rect(tex, Rect2(spos.x - sw * 0.5, spos.y - sh * 0.5, sw, sh), false, Color(1, 1, 1, alpha))
+		var orect := Rect2(spos.x - sw * 0.5, spos.y - sh * 0.5, sw, sh)
+		draw_texture_rect(tex, orect, false, Color(1, 1, 1, alpha))
+		if not oid.is_empty():
+			_drawn_onpc_top_y[oid] = orect.position.y
 	else:
 		var r := maxf(12.0, 20.0 * sc * scale_f)
 		draw_circle(spos, r, Color(0.24, 0.78, 0.68, 0.88 * alpha))
 		draw_arc(spos, r, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.9 * alpha), 1.6)
+		if not oid.is_empty():
+			_drawn_onpc_top_y[oid] = spos.y - r
 		draw_string(font, spos + Vector2(-45, -r - 6), str(rt.get("name", "ObjektNPC")), HORIZONTAL_ALIGNMENT_CENTER, 90.0, 11, Color(0.88, 1.0, 0.95, alpha))
 
 
@@ -540,10 +623,153 @@ func _draw_character(info: Dictionary, is_player: bool, stage_rect: Rect2, scale
 		draw_rect(body_rect, Color(1, 1, 1, 0.85 * char_alpha), false, 1.8)
 		top_y = body_rect.position.y
 
-	# Name exakt zentriert über dem Kopf + per-Figur Feinjustierung (X/Y)
-	var name_pos := Vector2(spos.x - label_box_w * 0.5 + name_off_x, top_y + name_off_y)
-	draw_string_outline(font, name_pos, label, HORIZONTAL_ALIGNMENT_CENTER, label_box_w, 12, 3, Color(0, 0, 0, 0.9 * char_alpha))
-	draw_string(font, name_pos, label, HORIZONTAL_ALIGNMENT_CENTER, label_box_w, 12, col)
+	var effective_top_y := top_y
+	var name_mode := _get_character_name_display_mode()
+	if name_mode == "above_head":
+		# Name exakt zentriert über dem Kopf + per-Figur Feinjustierung (X/Y)
+		var name_pos := Vector2(spos.x - label_box_w * 0.5 + name_off_x, top_y + name_off_y)
+		draw_string_outline(font, name_pos, label, HORIZONTAL_ALIGNMENT_CENTER, label_box_w, 12, 3, Color(0, 0, 0, 0.9 * char_alpha))
+		draw_string(font, name_pos, label, HORIZONTAL_ALIGNMENT_CENTER, label_box_w, 12, col)
+		effective_top_y = minf(top_y, name_pos.y - 16.0)
+
+	var canonical_cid := str(ch.get("id", cid))
+	if not cid.is_empty():
+		_drawn_head_top_y[cid] = effective_top_y
+	if not canonical_cid.is_empty():
+		_drawn_head_top_y[canonical_cid] = effective_top_y
+
+
+func compute_character_head_top_y(
+	speaker_id: String,
+	speaker_lpos: Vector2,
+	stage_rect: Rect2,
+	scale_f: float,
+	is_object_npc: bool = false
+) -> float:
+	if is_object_npc:
+		if not speaker_id.is_empty() and _drawn_onpc_top_y.has(speaker_id):
+			return float(_drawn_onpc_top_y[speaker_id])
+		return stage_rect.position.y + (speaker_lpos.y - 48.0) * scale_f
+	if not speaker_id.is_empty() and _drawn_head_top_y.has(speaker_id):
+		return float(_drawn_head_top_y[speaker_id])
+	var lrect := _compute_character_logical_rect(speaker_id, speaker_lpos, "front")
+	var top_sy := stage_rect.position.y + lrect.position.y * scale_f
+	if _get_character_name_display_mode() == "above_head":
+		top_sy -= 24.0 * scale_f
+	return top_sy
+
+
+func compute_floating_dialog_rect(
+	stage_rect: Rect2,
+	anchor_screen_x: float,
+	head_top_screen_y: float,
+	box_w: float,
+	box_h: float,
+	scale_f: float = 1.0,
+	bottom_safe_pad: float = 14.0
+) -> Rect2:
+	var margin := 12.0 * clampf(scale_f, 0.75, 1.5)
+	var max_w := maxf(80.0, stage_rect.size.x - margin * 2.0)
+	var max_h := maxf(32.0, stage_rect.size.y - margin - bottom_safe_pad)
+	var w := minf(box_w, max_w)
+	var h := minf(box_h, max_h)
+
+	var gap := maxf(14.0, 18.0 * scale_f)
+	var min_x := stage_rect.position.x + margin
+	var max_x := maxf(min_x, stage_rect.end.x - w - margin)
+	var min_y := stage_rect.position.y + margin
+	var max_y := maxf(min_y, stage_rect.end.y - h - bottom_safe_pad)
+
+	var bx := clampf(anchor_screen_x - w * 0.5, min_x, max_x)
+	var desired_by := head_top_screen_y - gap - h
+	var by := clampf(desired_by, min_y, max_y)
+
+	# Falls die Figur sehr weit oben am Bildrand steht und über dem Kopf kein Platz mehr ist,
+	# seitlich neben dem Kopf platzieren, statt den Kopf zu verdecken – immer strikt im Bild!
+	if desired_by < min_y and (by + h) > (head_top_screen_y - 4.0):
+		var side_offset := maxf(46.0, 56.0 * scale_f)
+		var space_right := (stage_rect.end.x - margin) - (anchor_screen_x + side_offset)
+		var space_left := (anchor_screen_x - side_offset) - min_x
+		if space_right >= w or space_right >= space_left:
+			bx = clampf(anchor_screen_x + side_offset, min_x, max_x)
+		else:
+			bx = clampf(anchor_screen_x - side_offset - w, min_x, max_x)
+	return Rect2(bx, by, w, h)
+
+
+func _draw_styled_dialog_box(
+	box: Rect2,
+	style_id: String,
+	accent_col: Color,
+	anchor_x: float,
+	show_pointer: bool = false
+) -> void:
+	match style_id:
+		"floating_outline":
+			# Nur schwebender Text mit starker dunkler Umrandung – kein Kasten!
+			return
+		"modern_accent":
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.03, 0.04, 0.08, 0.78)
+			sb.corner_radius_top_left = 8
+			sb.corner_radius_top_right = 8
+			sb.corner_radius_bottom_left = 8
+			sb.corner_radius_bottom_right = 8
+			sb.border_width_left = 1
+			sb.border_width_top = 1
+			sb.border_width_right = 1
+			sb.border_width_bottom = 1
+			sb.border_color = Color(1.0, 1.0, 1.0, 0.10)
+			sb.shadow_color = Color(0.0, 0.0, 0.0, 0.32)
+			sb.shadow_size = 5
+			draw_style_box(sb, box)
+			var bar_x := box.position.x + 9.0
+			var bar_top := box.position.y + 8.0
+			var bar_h := maxf(10.0, box.size.y - 16.0)
+			draw_rect(Rect2(bar_x, bar_top, 3.5, bar_h), accent_col, true)
+			var mid_y := bar_top + bar_h * 0.5
+			var dm := PackedVector2Array([
+				Vector2(bar_x + 1.75, mid_y - 4.5),
+				Vector2(bar_x + 6.25, mid_y),
+				Vector2(bar_x + 1.75, mid_y + 4.5),
+				Vector2(bar_x - 2.75, mid_y),
+			])
+			draw_colored_polygon(dm, accent_col)
+		"framed_bubble":
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.04, 0.06, 0.11, 0.90)
+			sb.corner_radius_top_left = 10
+			sb.corner_radius_top_right = 10
+			sb.corner_radius_bottom_left = 10
+			sb.corner_radius_bottom_right = 10
+			sb.border_width_left = 2
+			sb.border_width_top = 2
+			sb.border_width_right = 2
+			sb.border_width_bottom = 2
+			sb.border_color = accent_col.darkened(0.12)
+			draw_style_box(sb, box)
+			if show_pointer and box.size.x >= 44.0:
+				var tip_x := clampf(anchor_x, box.position.x + 20.0, box.end.x - 20.0)
+				var base_y := box.end.y - 1.0
+				var tri := PackedVector2Array([
+					Vector2(tip_x - 8.0, base_y),
+					Vector2(tip_x + 8.0, base_y),
+					Vector2(tip_x, base_y + 9.0),
+				])
+				draw_colored_polygon(tri, Color(0.04, 0.06, 0.11, 0.90))
+				draw_line(Vector2(tip_x - 8.0, base_y), Vector2(tip_x, base_y + 9.0), accent_col.darkened(0.12), 2.0, true)
+				draw_line(Vector2(tip_x + 8.0, base_y), Vector2(tip_x, base_y + 9.0), accent_col.darkened(0.12), 2.0, true)
+		_:
+			# "shadow_box" (Standard): weicher, leicht transparenter dunkler Schatten-Hintergrund ohne harten Rahmen
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.02, 0.03, 0.06, 0.66)
+			sb.corner_radius_top_left = 10
+			sb.corner_radius_top_right = 10
+			sb.corner_radius_bottom_left = 10
+			sb.corner_radius_bottom_right = 10
+			sb.shadow_color = Color(0.0, 0.0, 0.0, 0.36)
+			sb.shadow_size = 6
+			draw_style_box(sb, box)
 
 
 func _find_speaker_logical_pos(speaker_id: String, player_id: String, player_pos: Vector2, room: Dictionary) -> Vector2:
@@ -643,6 +869,11 @@ func _draw_story_sequence_overlay(stage_rect: Rect2, scale_f: float, fallback_fo
 	if stage_rect.end.y < size.y - 0.5:
 		draw_rect(Rect2(0.0, stage_rect.end.y, size.x, size.y - stage_rect.end.y), mask_col, true)
 
+	# Aktiver Dialog-Stil aus dem Spiel-Design (Standard: weicher Schatten-Hintergrund)
+	var ui_style := UiStyleDocument.get_active_style(session.bundle) if (session != null and not session.bundle.is_empty()) else {}
+	var dlg_box_style := str(ui_style.get("dialog_box_style", "shadow_box"))
+	var show_prefix := bool(ui_style.get("show_speaker_prefix_above_head", false))
+
 	# Aktive Wegpunkt-, Startpunkt- & Flug-Dialoge (Figuren, NPCs und sprechende ObjektNPCs!)
 	var active_pt_dialogs := session.get_active_story_point_dialogs()
 	for pd in active_pt_dialogs:
@@ -650,41 +881,45 @@ func _draw_story_sequence_overlay(stage_rect: Rect2, scale_f: float, fallback_fo
 		if pd_text.is_empty():
 			continue
 		var pd_name := str(pd.get("name", "")).strip_edges()
+		var pd_id := str(pd.get("id", "")).strip_edges()
+		var is_onpc := str(pd.get("kind", "char")) == "onpc"
 		var pd_lpos: Vector2 = pd.get("pos", Vector2(512.0, 480.0))
 		var pd_col := Color.html(str(pd.get("color", "#FFF1A8")))
 		var pd_out_col := Color.html(str(pd.get("outline_color", "#000000")))
 		var pd_out_sz := clampi(int(roundf(float(pd.get("outline_size", 3)) * scale_f)), 0, 12)
+		if dlg_box_style == "floating_outline":
+			pd_out_sz = maxi(pd_out_sz, maxi(3, int(roundf(4.0 * scale_f))))
 		var pd_font := FontManager.load_font(str(pd.get("font_id", "")), session.bundle)
 		if pd_font == null:
 			pd_font = FontManager.load_font(str(step.get("font_id", "")), session.bundle)
 		if pd_font == null:
 			pd_font = fallback_font
 		var pd_fsize := clampi(int(roundf(float(pd.get("font_size", 20)) * scale_f)), 11, 44)
-		var pd_pad_x := 12.0 * scale_f
-		var max_bubble_w := minf(480.0 * scale_f, stage_rect.size.x - 24.0)
-		var full_line := ("%s: %s" % [pd_name, pd_text]) if not pd_name.is_empty() else pd_text
-		var pd_wrapped := _wrap_text_lines(pd_font, full_line, pd_fsize, maxf(100.0, max_bubble_w - pd_pad_x * 2.0))
-		var longest_w := 140.0 * scale_f
+		var pd_pad_x := 14.0 * scale_f
+		var extra_left := 12.0 * scale_f if dlg_box_style == "modern_accent" else 0.0
+		var max_bubble_w := minf(500.0 * scale_f, stage_rect.size.x - 24.0)
+		var full_line := ("%s: %s" % [pd_name, pd_text]) if (show_prefix and not pd_name.is_empty()) else pd_text
+		var pd_wrapped := _wrap_text_lines(pd_font, full_line, pd_fsize, maxf(100.0, max_bubble_w - pd_pad_x * 2.0 - extra_left))
+		var longest_w := 120.0 * scale_f
 		for wln in pd_wrapped:
 			longest_w = maxf(longest_w, pd_font.get_string_size(wln, HORIZONTAL_ALIGNMENT_LEFT, -1, pd_fsize).x)
-		var b_w := clampf(longest_w + pd_pad_x * 2.0, 160.0 * scale_f, max_bubble_w)
-		var b_line_h := float(pd_fsize) + 5.0 * scale_f
-		var b_h := clampf(14.0 * scale_f + float(pd_wrapped.size()) * b_line_h + 8.0 * scale_f, 34.0 * scale_f, stage_rect.size.y * 0.45)
+		var b_w := clampf(longest_w + pd_pad_x * 2.0 + extra_left, 140.0 * scale_f, max_bubble_w)
+		var b_line_h := float(pd_fsize) + 6.0 * scale_f
+		var b_h := clampf(12.0 * scale_f + float(pd_wrapped.size()) * b_line_h + 10.0 * scale_f, 34.0 * scale_f, stage_rect.size.y * 0.45)
 		var sp_s := stage_rect.position + pd_lpos * scale_f
-		var offset_up := (128.0 if str(pd.get("kind", "char")) == "char" else 68.0) * scale_f
-		var b_x := clampf(sp_s.x - b_w * 0.5, stage_rect.position.x + 10.0, stage_rect.end.x - b_w - 10.0)
-		var b_y := clampf(sp_s.y - offset_up - b_h, stage_rect.position.y + 10.0, stage_rect.end.y - b_h - 32.0)
-		var b_rect := Rect2(b_x, b_y, b_w, b_h)
-		draw_rect(b_rect, Color(0.04, 0.06, 0.11, 0.88), true)
-		draw_rect(b_rect, pd_col.darkened(0.15), false, 2.0)
-		var py := b_rect.position.y + float(pd_fsize) + 7.0 * scale_f
+		var head_top_y := compute_character_head_top_y(pd_id, pd_lpos, stage_rect, scale_f, is_onpc)
+		var b_rect := compute_floating_dialog_rect(stage_rect, sp_s.x, head_top_y, b_w, b_h, scale_f, 30.0)
+		_draw_styled_dialog_box(b_rect, dlg_box_style, pd_col, sp_s.x, true)
+		var align_mode := HORIZONTAL_ALIGNMENT_LEFT if dlg_box_style == "modern_accent" else HORIZONTAL_ALIGNMENT_CENTER
+		var py := b_rect.position.y + float(pd_fsize) + 8.0 * scale_f
 		for wln in pd_wrapped:
 			if py > b_rect.end.y - 3.0:
 				break
-			var tpos := Vector2(b_rect.position.x + pd_pad_x, py)
+			var tpos := Vector2(b_rect.position.x + pd_pad_x + extra_left, py)
+			var text_w := maxf(40.0, b_rect.size.x - pd_pad_x * 2.0 - extra_left)
 			if pd_out_sz > 0:
-				draw_string_outline(pd_font, tpos, wln, HORIZONTAL_ALIGNMENT_CENTER, b_rect.size.x - pd_pad_x * 2.0, pd_fsize, pd_out_sz, pd_out_col)
-			draw_string(pd_font, tpos, wln, HORIZONTAL_ALIGNMENT_CENTER, b_rect.size.x - pd_pad_x * 2.0, pd_fsize, pd_col)
+				draw_string_outline(pd_font, tpos, wln, align_mode, text_w, pd_fsize, pd_out_sz, pd_out_col)
+			draw_string(pd_font, tpos, wln, align_mode, text_w, pd_fsize, pd_col)
 			py += b_line_h
 
 	# Frei auf 1024×768 positionierter Text dieses Unterschritts
@@ -755,11 +990,15 @@ func _draw_speech_overlay(
 	color: Color,
 	hint: String,
 	font: Font,
-	speaker_id: String = ""
+	speaker_id: String = "",
+	speaker_name: String = "",
+	font_id_override: String = ""
 ) -> void:
 	var dlg_font := font
 	var dlg_size := 18
 	var pos_mode := "bottom"
+	var dlg_box_style := "shadow_box"
+	var show_prefix_above := false
 	var out_col := Color(0.0, 0.0, 0.0, 1.0)
 	var out_sz := 2
 	if session != null and not session.bundle.is_empty():
@@ -767,6 +1006,8 @@ func _draw_speech_overlay(
 		var chosen_font_id := str(st.get("dialog_font_id", ""))
 		dlg_size = clampi(int(st.get("dialog_font_size", 18)), 12, 36)
 		pos_mode = str(st.get("dialog_position_mode", "bottom"))
+		dlg_box_style = str(st.get("dialog_box_style", "shadow_box"))
+		show_prefix_above = bool(st.get("show_speaker_prefix_above_head", false))
 		out_col = Color.html(str(st.get("dialog_outline_color", "#000000")))
 		out_sz = clampi(int(st.get("dialog_outline_size", 2)), 0, 12)
 
@@ -786,54 +1027,73 @@ func _draw_speech_overlay(
 				if style_src.has("outline_size"):
 					out_sz = clampi(int(style_src.get("outline_size", out_sz)), 0, 12)
 
+		# Zeilen-spezifische Schriftart aus dem Dialogeditor hat höchste Priorität!
+		if not font_id_override.strip_edges().is_empty():
+			chosen_font_id = font_id_override.strip_edges()
+
 		var loaded_f := FontManager.load_font(chosen_font_id, session.bundle)
 		if loaded_f != null:
 			dlg_font = loaded_f
 
+	var display_text := text
+	if pos_mode == "above_speaker" and not show_prefix_above and not speaker_name.strip_edges().is_empty():
+		var pref := "%s: " % speaker_name.strip_edges()
+		if display_text.begins_with(pref):
+			display_text = display_text.substr(pref.length())
+
+	var eff_out_sz := maxi(out_sz, 4) if dlg_box_style == "floating_outline" else out_sz
 	var pad_x := 16.0
+	var extra_left := 12.0 if dlg_box_style == "modern_accent" else 0.0
 	var margin := 14.0
 	var max_box_w := maxf(180.0, stage_rect.size.x - margin * 2.0)
 	if pos_mode == "above_speaker":
 		max_box_w = minf(max_box_w, maxf(260.0, stage_rect.size.x * 0.62))
 
-	var wrapped := _wrap_text_lines(dlg_font, text, dlg_size, max_box_w - pad_x * 2.0)
+	var wrapped := _wrap_text_lines(dlg_font, display_text, dlg_size, maxf(80.0, max_box_w - pad_x * 2.0 - extra_left))
 	var line_h := float(dlg_size) + 6.0
 	var box_w := max_box_w
 	if pos_mode == "above_speaker":
-		var longest := 180.0
+		var longest := 140.0
 		for ln in wrapped:
 			longest = maxf(longest, dlg_font.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, dlg_size).x)
-		box_w = clampf(longest + pad_x * 2.0, 220.0, max_box_w)
+		box_w = clampf(longest + pad_x * 2.0 + extra_left, 160.0, max_box_w)
 
-	var box_h := minf(stage_rect.size.y - margin * 2.0, 22.0 + float(wrapped.size()) * line_h + 24.0)
-	var bx := stage_rect.position.x + (stage_rect.size.x - box_w) * 0.5
-	var by := stage_rect.end.y - box_h - margin # Standard "bottom": feste Leiste direkt oberhalb des Inventars!
+	var show_hint := pos_mode != "above_speaker" and not hint.is_empty()
+	var bottom_extra := 24.0 if show_hint else 10.0
+	var box_h := minf(stage_rect.size.y - margin * 2.0, 14.0 + float(wrapped.size()) * line_h + bottom_extra)
 
-	if pos_mode == "top":
-		by = stage_rect.position.y + margin
-	elif pos_mode == "above_speaker":
-		var sp_screen := stage_rect.position + speaker_lpos * scale_f
-		bx = sp_screen.x - box_w * 0.5
-		by = sp_screen.y - 125.0 * scale_f - box_h
+	var sp_screen := stage_rect.position + speaker_lpos * scale_f
+	var box: Rect2
+	if pos_mode == "above_speaker":
+		var head_top_y := compute_character_head_top_y(speaker_id, speaker_lpos, stage_rect, scale_f, false)
+		box = compute_floating_dialog_rect(stage_rect, sp_screen.x, head_top_y, box_w, box_h, scale_f, margin)
+	else:
+		var bx := stage_rect.position.x + (stage_rect.size.x - box_w) * 0.5
+		var by := stage_rect.end.y - box_h - margin # Standard "bottom": feste Leiste direkt oberhalb des Inventars!
+		if pos_mode == "top":
+			by = stage_rect.position.y + margin
+		bx = clampf(bx, stage_rect.position.x + margin, stage_rect.end.x - box_w - margin)
+		by = clampf(by, stage_rect.position.y + margin, stage_rect.end.y - box_h - margin)
+		box = Rect2(bx, by, box_w, box_h)
 
-	# Strikt per clamp() innerhalb der 1024-px-Szene einpassen!
-	bx = clampf(bx, stage_rect.position.x + margin, stage_rect.end.x - box_w - margin)
-	by = clampf(by, stage_rect.position.y + margin, stage_rect.end.y - box_h - margin)
+	_draw_styled_dialog_box(box, dlg_box_style, color, sp_screen.x, pos_mode == "above_speaker")
 
-	var box := Rect2(bx, by, box_w, box_h)
-	draw_rect(box, Color(0.06, 0.08, 0.12, 0.93), true)
-	draw_rect(box, color, false, 2.0)
-
-	var ty := box.position.y + float(dlg_size) + 10.0
+	var align_mode := HORIZONTAL_ALIGNMENT_LEFT
+	if pos_mode == "above_speaker" and dlg_box_style != "modern_accent":
+		align_mode = HORIZONTAL_ALIGNMENT_CENTER
+	var text_w := maxf(40.0, box.size.x - pad_x * 2.0 - extra_left)
+	var ty := box.position.y + float(dlg_size) + 8.0
+	var max_ty := box.end.y - (20.0 if show_hint else 4.0)
 	for ln in wrapped:
-		if ty > box.end.y - 20.0:
+		if ty > max_ty:
 			break
-		var pos := Vector2(box.position.x + pad_x, ty)
-		if out_sz > 0:
-			draw_string_outline(dlg_font, pos, ln, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - pad_x * 2.0, dlg_size, out_sz, out_col)
-		draw_string(dlg_font, pos, ln, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - pad_x * 2.0, dlg_size, color)
+		var pos := Vector2(box.position.x + pad_x + extra_left, ty)
+		if eff_out_sz > 0:
+			draw_string_outline(dlg_font, pos, ln, align_mode, text_w, dlg_size, eff_out_sz, out_col)
+		draw_string(dlg_font, pos, ln, align_mode, text_w, dlg_size, color)
 		ty += line_h
-	draw_string(font, Vector2(box.position.x + pad_x, box.end.y - 8.0), hint, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - pad_x * 2.0, 12, Color(0.68, 0.74, 0.82))
+	if show_hint:
+		draw_string(font, Vector2(box.position.x + pad_x + extra_left, box.end.y - 8.0), hint, HORIZONTAL_ALIGNMENT_LEFT, text_w, 12, Color(0.68, 0.74, 0.82))
 
 
 func _compute_stage_rect(lsize: Vector2i) -> Rect2:

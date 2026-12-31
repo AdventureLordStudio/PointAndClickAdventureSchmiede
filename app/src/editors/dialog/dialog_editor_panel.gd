@@ -40,11 +40,13 @@ var _selected_dialog_id: String = ""
 var _selected_node_idx: int = -1
 var _char_ids: Array[String] = []
 var _updating_ui: bool = false
+var line_font_option: OptionButton
 
 
 func _ready() -> void:
 	AppTheme.style_primary_button(save_btn)
 	_populate_static_options()
+	_build_line_font_selector()
 
 	add_dialog_btn.pressed.connect(_on_add_dialog)
 	del_dialog_btn.pressed.connect(_on_delete_dialog)
@@ -78,10 +80,89 @@ func _ready() -> void:
 	refresh_from_project()
 
 
+func _build_line_font_selector() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var lbl := Label.new()
+	lbl.text = "Schriftart (Live-Vorschau):"
+	line_font_option = OptionButton.new()
+	line_font_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line_font_option.tooltip_text = "Mit Maus drüberfahren oder Pfeiltasten Hoch/Runter zeigt die Schrift sofort live im Textfeld!"
+	line_font_option.item_selected.connect(func(_i: int) -> void: _apply_node_props())
+	row.add_child(lbl)
+	row.add_child(line_font_option)
+
+	var parent := line_text_edit.get_parent()
+	if parent != null:
+		parent.add_child(row)
+		parent.move_child(row, clampi(line_text_edit.get_index(), 0, parent.get_child_count() - 1))
+	else:
+		node_props_box.add_child(row)
+
+	FontLivePreviewHelper.bind(
+		line_font_option,
+		func(fid: String, _idx: int) -> void: _apply_live_font_to_fields(fid),
+		func() -> void:
+			var cur_fid := ""
+			if line_font_option.selected >= 0:
+				cur_fid = str(line_font_option.get_item_metadata(line_font_option.selected))
+			_apply_live_font_to_fields(cur_fid)
+	)
+
+
+func _refresh_font_dropdown() -> void:
+	if line_font_option == null:
+		return
+	var prev_id := str(line_font_option.get_item_metadata(line_font_option.selected)) if line_font_option.selected >= 0 else ""
+	line_font_option.clear()
+	line_font_option.add_item("(Standard der Figur / Spiel-Design)")
+	line_font_option.set_item_metadata(0, "")
+	var bundle := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
+	for f in FontManager.get_all_fonts(bundle):
+		var idx := line_font_option.item_count
+		line_font_option.add_item("%s (%s)" % [str(f.get("name", f.get("id", ""))), FontManager.get_category_label(str(f.get("category", "")))])
+		line_font_option.set_item_metadata(idx, str(f.get("id", "")))
+	_select_font_option(prev_id)
+
+
+func _select_font_option(font_id: String) -> void:
+	if line_font_option == null:
+		return
+	line_font_option.select(0)
+	for i in range(line_font_option.item_count):
+		if str(line_font_option.get_item_metadata(i)) == font_id:
+			line_font_option.select(i)
+			return
+
+
+func _resolve_fallback_dialog_font_id() -> String:
+	var bundle := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
+	if not bundle.is_empty():
+		var sp_idx := speaker_option.selected
+		if sp_idx >= 0 and sp_idx < _char_ids.size():
+			var sp_id := _char_ids[sp_idx]
+			if not sp_id.is_empty():
+				var ch := CharacterDocument.find_character(bundle, sp_id)
+				var cfid := str(ch.get("dialog_font_id", "")).strip_edges()
+				if not cfid.is_empty():
+					return cfid
+		var st := UiStyleDocument.get_active_style(bundle)
+		return str(st.get("dialog_font_id", FontManager.DEFAULT_DIALOG_FONT_ID))
+	return FontManager.DEFAULT_DIALOG_FONT_ID
+
+
+func _apply_live_font_to_fields(font_id_override: String) -> void:
+	var bundle := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
+	var fb := _resolve_fallback_dialog_font_id()
+	FontLivePreviewHelper.apply_font_to_control(line_text_edit, font_id_override, bundle, fb)
+	FontLivePreviewHelper.apply_font_to_control(preview_text_label, font_id_override, bundle, fb)
+
+
 func refresh_from_project() -> void:
 	if not ProjectManager.is_project_open:
 		return
 	_refresh_character_dropdowns()
+	_refresh_font_dropdown()
 	var dialogs := DialogDocument.get_dialogs(ProjectManager.current_bundle)
 	if not dialogs.is_empty() and DialogDocument.find_dialog(ProjectManager.current_bundle, _selected_dialog_id).is_empty():
 		_selected_dialog_id = str(dialogs[0]["id"])
@@ -225,6 +306,7 @@ func _load_selected_node() -> void:
 
 	var sp_idx := _char_ids.find(str(n["speaker_id"]))
 	speaker_option.select(sp_idx if sp_idx >= 0 else 0)
+	_select_font_option(str(n.get("font_id_override", "")))
 	line_text_edit.text = str(n["text"])
 
 	var override_col := str(n["text_color_override"]).strip_edges()
@@ -273,6 +355,7 @@ func _update_preview(n: Dictionary) -> void:
 	preview_speaker_label.text = "%s spricht (%s):" % [sp_name, "Sprechblase" if str(n["display_mode"]) == "speech_bubble" else "Textzeile"]
 	preview_text_label.text = "„%s“" % str(n.get("text", ""))
 	preview_text_label.add_theme_color_override("font_color", Color(col_hex))
+	_apply_live_font_to_fields(str(n.get("font_id_override", "")))
 
 
 func _apply_dialog_meta() -> void:
@@ -299,6 +382,8 @@ func _apply_node_props() -> void:
 	var n: Dictionary = nodes[_selected_node_idx]
 	n["speaker_id"] = _char_ids[clampi(speaker_option.selected, 0, _char_ids.size() - 1)]
 	n["text"] = line_text_edit.text
+	if line_font_option != null and line_font_option.selected >= 0:
+		n["font_id_override"] = str(line_font_option.get_item_metadata(line_font_option.selected))
 	n["text_color_override"] = ("#" + custom_color_picker.color.to_html(false)) if custom_color_check.button_pressed else ""
 	n["display_mode"] = str(DialogDocument.DISPLAY_MODES[clampi(display_mode_option.selected, 0, DialogDocument.DISPLAY_MODES.size() - 1)]["id"])
 	n["label_position"] = [roundf(label_x_spin.value), roundf(label_y_spin.value)]

@@ -351,7 +351,7 @@ func get_active_story_point_dialogs() -> Array[Dictionary]:
 			continue
 		var cid := str(cd.get("character_id", cid_k))
 		var col := str(ln.get("text_color", "")).strip_edges()
-		var font_id := ""
+		var font_id := str(ln.get("font_id", "")).strip_edges()
 		var font_size := 20
 		var outline_col := "#000000"
 		var outline_sz := 3
@@ -359,11 +359,12 @@ func get_active_story_point_dialogs() -> Array[Dictionary]:
 			var ch := CharacterDocument.find_character(bundle, cid)
 			if not ch.is_empty():
 				if col.is_empty():
-					col = str(ch.get("dialog_color", "#FFF1A8"))
-				font_id = str(ch.get("dialog_font_id", ""))
+					col = str(ch.get("text_color", ch.get("dialog_color", "#FFF1A8")))
+				if font_id.is_empty():
+					font_id = str(ch.get("dialog_font_id", ch.get("font_id", "")))
 				font_size = int(ch.get("dialog_font_size", 20))
-				outline_col = str(ch.get("dialog_outline_color", "#000000"))
-				outline_sz = int(ch.get("dialog_outline_size", 3))
+				outline_col = str(ch.get("outline_color", ch.get("dialog_outline_color", "#000000")))
+				outline_sz = int(ch.get("outline_size", ch.get("dialog_outline_size", 3)))
 		if col.is_empty():
 			col = "#FFF1A8"
 		out.append({
@@ -398,7 +399,7 @@ func get_active_story_point_dialogs() -> Array[Dictionary]:
 			"pos": srt.get("pos", Vector2(512.0, 300.0)),
 			"text": txt,
 			"color": col,
-			"font_id": "",
+			"font_id": str(ln.get("font_id", "")).strip_edges(),
 			"font_size": 19,
 			"outline_color": "#000000",
 			"outline_size": 3,

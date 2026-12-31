@@ -56,7 +56,7 @@ var _selected_anim_id: String = "walk_front"
 var _voice_profiles: Array[Dictionary] = []
 var _updating_ui: bool = false
 
-# v2.0.6: Startraum der Hauptfigur + NPC-Gestaltswechsel (z. B. normal / duester)
+# v2.0.6: Startraum der Hauptfigur + NPC-Gestaltswechsel (z. B. normal / düster)
 var _hero_start_room_row: VBoxContainer
 var _hero_start_room_option: OptionButton
 var _vstate_box: VBoxContainer
@@ -65,11 +65,13 @@ var _vstate_id_edit: LineEdit
 var _vstate_flag_edit: LineEdit
 var _vstate_img_edit: LineEdit
 var _vstate_img_dialog: FileDialog
+var char_dialog_font_preview_label: Label
 
 
 func _ready() -> void:
 	AppTheme.style_primary_button(save_char_btn)
 	_build_v206_character_sections()
+	_build_v211_font_live_preview()
 	_populate_static_dropdowns()
 
 	add_char_btn.pressed.connect(_on_add_character)
@@ -114,6 +116,46 @@ func _ready() -> void:
 	save_char_btn.pressed.connect(_on_save_all_characters)
 
 	refresh_from_project()
+
+
+func _build_v211_font_live_preview() -> void:
+	char_dialog_font_preview_label = Label.new()
+	char_dialog_font_preview_label.text = "Vorschau: „Hallo! So sieht meine Dialog-Schrift aus.“"
+	char_dialog_font_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	char_dialog_font_preview_label.custom_minimum_size = Vector2(0, 26)
+	char_dialog_font_option.tooltip_text = "Mit Maus drüberfahren oder Pfeiltasten Hoch/Runter zeigt die Schrift sofort live darunter!"
+
+	var p := char_dialog_font_option.get_parent()
+	if p != null:
+		var host := p.get_parent() if p is HBoxContainer else p
+		var idx := (p.get_index() + 1) if (p is HBoxContainer and host != null) else (char_dialog_font_option.get_index() + 1)
+		if host != null:
+			host.add_child(char_dialog_font_preview_label)
+			host.move_child(char_dialog_font_preview_label, clampi(idx, 0, host.get_child_count() - 1))
+
+	FontLivePreviewHelper.bind(
+		char_dialog_font_option,
+		func(fid: String, _i: int) -> void: _refresh_char_font_preview(fid),
+		func() -> void:
+			var cur := str(char_dialog_font_option.get_item_metadata(char_dialog_font_option.selected)) if char_dialog_font_option.selected >= 0 else ""
+			_refresh_char_font_preview(cur)
+	)
+
+
+func _refresh_char_font_preview(font_id_override: String = "") -> void:
+	if char_dialog_font_preview_label == null:
+		return
+	var bundle := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
+	var fb := FontManager.DEFAULT_DIALOG_FONT_ID
+	if not bundle.is_empty():
+		fb = str(UiStyleDocument.get_active_style(bundle).get("dialog_font_id", fb))
+	FontLivePreviewHelper.apply_font_to_control(char_dialog_font_preview_label, font_id_override, bundle, fb)
+	var cname := char_name_input.text.strip_edges()
+	if cname.is_empty():
+		cname = "Figur"
+	char_dialog_font_preview_label.text = "%s: „Hallo! So sieht meine Schrift im Spiel aus.“" % cname
+	char_dialog_font_preview_label.add_theme_color_override("font_color", text_color_picker.color)
+	char_dialog_font_preview_label.add_theme_font_size_override("font_size", clampi(int(char_dialog_font_size_spin.value), 12, 26))
 
 
 func refresh_from_project() -> void:
@@ -231,6 +273,7 @@ func _load_selected_character() -> void:
 	char_dialog_font_size_spin.value = float(ch.get("dialog_font_size", 18))
 	char_outline_color_picker.color = Color.html(str(ch.get("outline_color", "#000000")))
 	char_outline_size_spin.value = float(ch.get("outline_size", 2))
+	_refresh_char_font_preview(cfid)
 	name_offset_x_spin.value = float(ch.get("name_offset_x", 0.0))
 	name_offset_y_spin.value = float(ch.get("name_offset_y", -8.0))
 	var ib: Dictionary = ch.get("idle_behavior", {})
@@ -647,6 +690,7 @@ func _apply_char_props() -> void:
 		ch["default_facing"] = str(CharacterDocument.FACING_OPTIONS[default_facing_option.selected]["id"])
 	ProjectManager.mark_dirty()
 	_rebuild_character_list()
+	_refresh_char_font_preview(str(ch.get("dialog_font_id", "")))
 
 
 func _set_feedback(msg: String, is_error: bool = false) -> void:

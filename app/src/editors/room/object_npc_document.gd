@@ -108,7 +108,8 @@ static func create_point_dialog_line(
 	duration_sec: float = 3.0,
 	voice_file: String = "",
 	pause_movement: bool = true,
-	text_color: String = ""
+	text_color: String = "",
+	font_id: String = ""
 ) -> Dictionary:
 	return {
 		"text": text,
@@ -117,6 +118,7 @@ static func create_point_dialog_line(
 		"voice_file": voice_file,
 		"pause_movement": pause_movement,
 		"text_color": text_color,
+		"font_id": font_id.strip_edges(),
 	}
 
 
@@ -142,7 +144,8 @@ static func normalize_point_dialogs(raw: Variant) -> Dictionary:
 				float(d.get("duration_sec", 3.0)),
 				str(d.get("voice_file", "")).strip_edges(),
 				bool(d.get("pause_movement", true)),
-				str(d.get("text_color", "")).strip_edges()
+				str(d.get("text_color", "")).strip_edges(),
+				str(d.get("font_id", "")).strip_edges()
 			))
 		if not clean_lines.is_empty():
 			out[key] = clean_lines

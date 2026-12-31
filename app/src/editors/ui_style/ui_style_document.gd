@@ -23,6 +23,19 @@ const DIALOG_POSITIONS := [
 	{"id": "above_speaker", "label": "Über der sprechenden Figur (Sprechblase, immer im Bild)"},
 ]
 
+const DIALOG_BOX_STYLES := [
+	{"id": "shadow_box", "label": "Halbtransparentes Textfeld (Standard – ohne harten Rahmen)"},
+	{"id": "floating_outline", "label": "Freischwebender Text mit Umrandung (Retro-Klassik)"},
+	{"id": "modern_accent", "label": "Moderne dunkle Box mit Akzentstrich links"},
+	{"id": "framed_bubble", "label": "Eingerahmte Sprechblase (Klassik-Rahmen)"},
+]
+
+const CHARACTER_NAME_DISPLAY_MODES := [
+	{"id": "hover_tooltip", "label": "Als Tooltip über dem Mauspfeil (Standard)"},
+	{"id": "above_head", "label": "Dauerhaft über der Figur anzeigen"},
+	{"id": "hidden", "label": "Figuren-Namen ausblenden"},
+]
+
 
 static func create_default_ui_styles() -> Dictionary:
 	return {
@@ -85,6 +98,12 @@ static func ensure_style_defaults(st: Dictionary) -> Dictionary:
 		st["enable_open_close_verbs"] = true
 	if not st.has("dialog_position_mode"):
 		st["dialog_position_mode"] = "bottom"
+	if not st.has("dialog_box_style"):
+		st["dialog_box_style"] = "shadow_box"
+	if not st.has("character_name_display_mode"):
+		st["character_name_display_mode"] = "hover_tooltip"
+	if not st.has("show_speaker_prefix_above_head"):
+		st["show_speaker_prefix_above_head"] = false
 	if not st.has("dialog_outline_color"):
 		st["dialog_outline_color"] = "#000000"
 	if not st.has("dialog_outline_size"):

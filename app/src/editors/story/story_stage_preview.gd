@@ -50,6 +50,7 @@ var selected_point_key: String = "start" # "start" | "wp_0" .. | "target"
 var simulated_positions: Dictionary = {} # char_id -> {pos: Vector2, facing: String}
 var active_substep: Dictionary = {}
 var show_black_fade_badge: bool = false
+var preview_font_override_id: String = ""
 
 var _tex_cache: Dictionary = {}
 var _drag_kind: String = "" # "", "text", "char", "walk_target", "actor_wp", "onpc_start", "onpc_target", "onpc_wp"
@@ -73,6 +74,11 @@ func _ready() -> void:
 
 func invalidate_textures() -> void:
 	_tex_cache.clear()
+	queue_redraw()
+
+
+func set_preview_font_override(font_id: String) -> void:
+	preview_font_override_id = font_id.strip_edges()
 	queue_redraw()
 
 
@@ -816,7 +822,8 @@ func _draw() -> void:
 	_last_text_rect_screen = Rect2()
 	var text := str(active_substep.get("text", "")).strip_edges()
 	if not text.is_empty():
-		var step_font := FontManager.load_font(str(active_substep.get("font_id", "")), bundle)
+		var eff_font_id := preview_font_override_id if not preview_font_override_id.is_empty() else str(active_substep.get("font_id", ""))
+		var step_font := FontManager.load_font(eff_font_id, bundle)
 		if step_font == null:
 			step_font = font
 		var fsize := clampi(int(roundf(float(active_substep.get("font_size", 22)) * scale_f)), 10, 48)

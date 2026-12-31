@@ -166,6 +166,7 @@ func advance_line() -> Dictionary:
 		"speaker_name": speaker_name,
 		"text": str(node.get("text", "")),
 		"text_color": color_hex,
+		"font_id_override": str(node.get("font_id_override", "")).strip_edges(),
 		"display_mode": str(node.get("display_mode", "speech_bubble")),
 		"label_position": node.get("label_position", [512, 110]),
 		"duration_sec": float(node.get("duration_sec", 3.0)),
