@@ -59,6 +59,8 @@ var active_story_sequence: Dictionary = {}
 var story_flat_steps: Array[Dictionary] = []
 var story_step_index: int = -1
 var story_step_timer: float = 0.0
+var story_step_elapsed_sec: float = 0.0
+var _story_pending_onpc_controls: Array[Dictionary] = []
 var story_return_mode: String = "" # "", "prolog", "cutscene", "epilog", "epilog_only", "single_section"
 var story_single_section_only: bool = false
 var story_section_end_flat_idx: int = -1
@@ -322,7 +324,20 @@ func _apply_story_char_after_reach(cd: Dictionary) -> void:
 
 func has_pending_story_actions() -> bool:
 	## Liefert true, solange eine Figur oder ein ObjektNPC in diesem Abschnitt noch läuft,
-	## einen Wegpunkt-Dialog spricht, auf Start-Verzögerung wartet oder aus dem Bildschirmrand läuft.
+	## einen Wegpunkt-Dialog spricht, auf Start-Verzögerung wartet, eine verzögerte ObjektNPC-Regel
+	## ansteht oder ein zeitgesteuertes Szenen-Textfeld noch aktiv ist.
+	if not _story_pending_onpc_controls.is_empty():
+		return true
+	var cur_step := get_current_story_step()
+	for ft in cur_step.get("free_texts", []):
+		if typeof(ft) != TYPE_DICTIONARY:
+			continue
+		var dly := maxf(0.0, float((ft as Dictionary).get("start_delay_sec", 0.0)))
+		var dur := maxf(0.0, float((ft as Dictionary).get("duration_sec", 0.0)))
+		if dur > 0.0 and story_step_elapsed_sec < dly + dur:
+			return true
+		elif dly > 0.0 and story_step_elapsed_sec < dly:
+			return true
 	for cid_k in story_characters.keys():
 		var cd: Dictionary = story_characters[cid_k]
 		if float(cd.get("start_delay_rem", 0.0)) > 0.0:
@@ -337,6 +352,50 @@ func has_pending_story_actions() -> bool:
 		if typeof(srt) == TYPE_DICTIONARY and ObjectNpcDocument.has_pending_runtime_work(srt):
 			return true
 	return false
+
+
+func get_active_story_free_texts() -> Array[Dictionary]:
+	## Liefert alle aktuell sichtbaren freien Szenen-/Ereignis-/Off-Stimmen-Textfelder (bis zu 5 pro Unterschritt).
+	var out: Array[Dictionary] = []
+	var step := get_current_story_step()
+	if step.is_empty():
+		return out
+	for ft in step.get("free_texts", []):
+		if typeof(ft) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = ft
+		if str(d.get("text", "")).strip_edges().is_empty():
+			continue
+		var dly := maxf(0.0, float(d.get("start_delay_sec", 0.0)))
+		var dur := maxf(0.0, float(d.get("duration_sec", 0.0)))
+		if story_step_elapsed_sec + 0.0001 < dly:
+			continue
+		if dur > 0.0 and story_step_elapsed_sec >= dly + dur:
+			continue
+		out.append(d)
+	return out
+
+
+func _apply_story_object_npc_control(ctrl: Dictionary) -> int:
+	## Wendet eine ObjektNPC-Steuerungsregel (keep / hide / restart) auf alle passenden laufenden ObjektNPCs an.
+	var tmode := str(ctrl.get("target_mode", "group"))
+	var tval := str(ctrl.get("target_value", "")).strip_edges()
+	var act := str(ctrl.get("action", "keep"))
+	if tval.is_empty() or act == "keep":
+		return 0
+	var affected := 0
+	for srt in story_object_npcs:
+		if typeof(srt) != TYPE_DICTIONARY:
+			continue
+		if not ObjectNpcDocument.matches_control_target(srt, tmode, tval):
+			continue
+		if act == "hide":
+			ObjectNpcDocument.hide_runtime_state(srt)
+			affected += 1
+		elif act == "restart":
+			ObjectNpcDocument.restart_runtime_state(srt)
+			affected += 1
+	return affected
 
 
 func get_active_story_point_dialogs() -> Array[Dictionary]:
@@ -424,6 +483,8 @@ func get_active_story_point_dialogs() -> Array[Dictionary]:
 
 func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false, pre_persistent_onpcs: Array = []) -> void:
 	story_step_index = idx
+	story_step_elapsed_sec = 0.0
+	_story_pending_onpc_controls.clear()
 	var step := get_current_story_step()
 	var adv := str(step.get("advance_mode", "click"))
 	story_step_timer = maxf(0.1, float(step.get("duration_sec", 4.0))) if (adv == "timer" or adv == "both") else 0.0
@@ -531,6 +592,18 @@ func _enter_story_step(idx: int, preserve_preloaded_chars: bool = false, pre_per
 					break
 			if not replaced:
 				story_object_npcs.append(ObjectNpcDocument.create_runtime_state(so, "A", true, false))
+
+	# 4b. Steuerungsregeln dieses Unterschritts für bestehende/dauerhafte ObjektNPCs (keep / hide / restart, optional verzögert!)
+	for ctrl_v in step.get("object_npc_controls", []):
+		if typeof(ctrl_v) != TYPE_DICTIONARY:
+			continue
+		var ctrl: Dictionary = (ctrl_v as Dictionary).duplicate(true)
+		var dly := maxf(0.0, float(ctrl.get("delay_sec", 0.0)))
+		if dly <= 0.001:
+			_apply_story_object_npc_control(ctrl)
+		else:
+			ctrl["remaining_sec"] = dly
+			_story_pending_onpc_controls.append(ctrl)
 
 	# Sofort fällige Start-Sprachdateien von ObjektNPCs auslösen
 	for srt in story_object_npcs:
@@ -1336,6 +1409,19 @@ func advance(delta: float) -> void:
 				story_black_fade_state = ""
 			state_changed.emit()
 			return
+
+		# 1b. Schritt-Zeit hochzählen & verzögerte ObjektNPC-Steuerungsregeln ausführen
+		story_step_elapsed_sec += delta
+		if not _story_pending_onpc_controls.is_empty():
+			var still_pending: Array[Dictionary] = []
+			for pc in _story_pending_onpc_controls:
+				var rem_c := float(pc.get("remaining_sec", 0.0)) - delta
+				if rem_c <= 0.0:
+					_apply_story_object_npc_control(pc)
+				else:
+					pc["remaining_sec"] = rem_c
+					still_pending.append(pc)
+			_story_pending_onpc_controls = still_pending
 
 		# 2. Walkmap-freie Laufbewegung, Start-/Wegpunkt-Dialoge, Blickwechsel & Rand-Verlassen der Figuren
 		for cid_k in story_characters.keys():

@@ -13,7 +13,8 @@ extends Control
 ## 5. Bestehender Gesamt-Testbutton ganz oben („Prolog testen“) + neuer Button „Ab gewähltem Schritt testen“ direkt unter der Liste!
 
 signal test_sequence_requested(seq_data: Dictionary, start_main_idx: int, start_sub_idx: int, single_section_only: bool, section_is_main_step: bool)
-signal partial_fullscreen_toggled(enabled: bool)
+signal window_profile_selected(profile_id: String)
+signal window_profile_save_requested(profile_id: String)
 
 const MAX_UNDO := 60
 
@@ -22,7 +23,8 @@ const MAX_UNDO := 60
 @onready var redo_btn: Button = %SeqRedoBtn
 @onready var test_this_seq_btn: Button = %TestThisSeqBtn
 @onready var test_from_selected_btn: Button = %TestFromSelectedBtn
-var partial_fullscreen_btn: Button
+var window_profile_option: OptionButton
+var save_window_profile_btn: Button
 
 @onready var cutscene_picker_row: HBoxContainer = %CutscenePickerRow
 @onready var seq_select_option: OptionButton = %SeqSelectOption
@@ -114,10 +116,12 @@ var _audio_browse_target: String = "music" # "music", "ambient", "nature", "voic
 var _undo_stack: Array[Dictionary] = []
 var _redo_stack: Array[Dictionary] = []
 
-# Kompakte ObjektNPC-Baukasten-Steuerelemente (v2.0.6–v2.0.8) für Haupt- & Unterschritte
+# Kompakte ObjektNPC-Baukasten-Steuerelemente (v2.0.6–v2.1.3) für Haupt- & Unterschritte
 var _onpc_lib_opt: OptionButton
 var _onpc_list: ItemList
 var _onpc_name_edit: LineEdit
+var _onpc_group_edit: LineEdit
+var _onpc_layer_opt: OptionButton
 var _onpc_frames_lbl: Label
 var _onpc_interval_spin: SpinBox
 var _onpc_behavior_opt: OptionButton
@@ -136,6 +140,36 @@ var _onpc_img_dialog: FileDialog
 var _selected_onpc_idx: int = -1
 var _selected_onpc_id: String = ""
 var _onpc_row_refs: Array[Dictionary] = [] # [{owner: Dictionary, index: int, entry: Dictionary}]
+
+# v2.1.3: Steuerung bestehender/dauerhafter ObjektNPCs pro Unterschritt (weiterlaufen / ausblenden / neu starten)
+var _onpc_ctrl_box: VBoxContainer
+var _onpc_ctrl_list: ItemList
+var _onpc_ctrl_edit_box: VBoxContainer
+var _onpc_ctrl_target_opt: OptionButton
+var _onpc_ctrl_action_opt: OptionButton
+var _onpc_ctrl_delay_spin: SpinBox
+var _selected_onpc_ctrl_idx: int = -1
+
+# v2.1.3: Bis zu 5 freie Szenen-/Ereignis-/Off-Stimmen-Textfelder pro Unterschritt
+var _ftxt_box: VBoxContainer
+var _ftxt_list: ItemList
+var _ftxt_add_btn: Button
+var _ftxt_edit_box: VBoxContainer
+var _ftxt_text_edit: TextEdit
+var _ftxt_font_opt: OptionButton
+var _ftxt_size_spin: SpinBox
+var _ftxt_color_btn: ColorPickerButton
+var _ftxt_out_color_btn: ColorPickerButton
+var _ftxt_out_size_spin: SpinBox
+var _ftxt_show_bg_check: CheckBox
+var _ftxt_bg_color_btn: ColorPickerButton
+var _ftxt_bg_alpha_spin: SpinBox
+var _ftxt_x_spin: SpinBox
+var _ftxt_y_spin: SpinBox
+var _ftxt_w_spin: SpinBox
+var _ftxt_delay_spin: SpinBox
+var _ftxt_dur_spin: SpinBox
+var _selected_ftxt_idx: int = -1
 
 # Gegenseitig exklusiver Fokus (v2.0.9–v2.1.0): "" (kein Fokus), "char" (Spielfigur/NPC), "onpc" (ObjektNPC)
 var _focus_kind: String = ""
@@ -189,6 +223,7 @@ func _ready() -> void:
 		walk_target_y_spin.max_value = ObjectNpcDocument.OFFSCREEN_MAX_Y
 	_build_v209_selected_char_panel()
 	_build_v208_actor_walk_controls()
+	_build_v213_free_scene_texts_section()
 	_build_story_object_npc_section()
 	_build_v208_dialogs()
 	_populate_static_options()
@@ -233,6 +268,8 @@ func _connect_signals() -> void:
 	stage_preview.edit_started.connect(_push_undo)
 	stage_preview.empty_stage_clicked.connect(_on_preview_empty_stage_clicked)
 	stage_preview.text_pos_changed.connect(_on_preview_text_pos_dragged)
+	stage_preview.free_text_selected.connect(_on_preview_free_text_selected)
+	stage_preview.free_text_pos_changed.connect(_on_preview_free_text_pos_dragged)
 	stage_preview.point_dialog_pos_changed.connect(_on_preview_point_dialog_dragged)
 	stage_preview.character_selected.connect(_on_preview_character_selected)
 	stage_preview.character_point_selected.connect(_on_preview_character_point_selected)
@@ -251,18 +288,32 @@ func _connect_signals() -> void:
 	stage_preview.object_npc_waypoint_added.connect(_on_preview_object_npc_waypoint_added)
 	stage_preview.object_npc_waypoint_removed.connect(_on_preview_object_npc_waypoint_removed)
 
-	# v2.1.2: Teils-Vollbild-Umschalter in der Kopfzeile (lässt „≡ Werkzeuge“ unter „Neues Projekt“ frei!)
+	# v2.1.3 (*X3): Gemeinsame manuelle Fenster-Profile (Standard v2.1.1 + Profil 1–3) in der Kopfzeile!
 	if undo_btn != null and undo_btn.get_parent() != null:
-		partial_fullscreen_btn = Button.new()
-		partial_fullscreen_btn.toggle_mode = true
-		partial_fullscreen_btn.text = "⛶ Teils-Vollbild"
-		partial_fullscreen_btn.tooltip_text = "Zwischen zentriertem Fenster und großem Teils-Vollbild umschalten (Werkzeug-Reiter bleibt frei sichtbar!)"
-		partial_fullscreen_btn.toggled.connect(func(pressed_v: bool) -> void:
-			partial_fullscreen_btn.text = "❐ Zentriert" if pressed_v else "⛶ Teils-Vollbild"
-			partial_fullscreen_toggled.emit(pressed_v)
+		window_profile_option = OptionButton.new()
+		window_profile_option.tooltip_text = "Fenster-Profil wählen (Standard v2.1.1 oder manuell gespeicherte Profile 1–3 – gilt gemeinsam für Prolog, Epilog & Zwischensequenzen)"
+		window_profile_option.item_selected.connect(func(idx: int) -> void:
+			if _syncing or idx < 0:
+				return
+			var pid := str(window_profile_option.get_item_metadata(idx))
+			window_profile_selected.emit(pid)
 		)
-		undo_btn.get_parent().add_child(partial_fullscreen_btn)
-		undo_btn.get_parent().move_child(partial_fullscreen_btn, undo_btn.get_index())
+		save_window_profile_btn = Button.new()
+		save_window_profile_btn.text = "📌 Pos. fixieren"
+		save_window_profile_btn.tooltip_text = "Aktuelle Fenster-Position & Größe im gewählten Profil (Profil 1–3) dauerhaft speichern (gilt gemeinsam für Prolog, Epilog & Zwischensequenzen!)"
+		save_window_profile_btn.pressed.connect(func() -> void:
+			var cur_pid := str(window_profile_option.get_item_metadata(window_profile_option.selected)) if window_profile_option.selected >= 0 else "profile_1"
+			if cur_pid == "standard":
+				cur_pid = "profile_1"
+			window_profile_save_requested.emit(cur_pid)
+		)
+		var bar := undo_btn.get_parent()
+		var insert_at := undo_btn.get_index()
+		bar.add_child(window_profile_option)
+		bar.move_child(window_profile_option, insert_at)
+		bar.add_child(save_window_profile_btn)
+		bar.move_child(save_window_profile_btn, insert_at + 1)
+		refresh_window_profile_dropdown()
 
 	browse_img_btn.pressed.connect(func() -> void: image_dialog.popup_centered(Vector2i(780, 520)))
 	image_dialog.file_selected.connect(_on_image_selected)
@@ -781,14 +832,12 @@ func _refresh_detail_and_preview() -> void:
 	_sync_track_controls(tracks["nature"], track_nature_action, track_nature_edit, track_nature_vol)
 	_syncing = false
 
-	# Live-1024×768-Vorschau mit exakt aufgelösten Figuren-Positionen dieses Abschnitts (inkl. geerbter Endpositionen!)
+	# Live-1024×768-Vorschau mit exakt aufgelösten Figuren-Positionen & Live-Blickrichtung dieses Abschnitts!
 	var sim_chars: Dictionary = {}
 	for sc_r in resolved_chars:
 		var rcid := str(sc_r.get("character_id", ""))
 		var rsp: Array = sc_r.get("start_pos", [512.0, 580.0])
-		var rfac := str(sc_r.get("start_facing", "front"))
-		if motion_map.has(rcid) and str(motion_map[rcid].get("action", "none")) == "stand_look":
-			rfac = str(motion_map[rcid].get("facing", rfac))
+		var rfac := _get_live_preview_facing_for_char(rcid, str(sc_r.get("start_facing", "front")), motion_map)
 		sim_chars[rcid] = {
 			"character_id": rcid,
 			"name": str(sc_r.get("name", "Figur")),
@@ -800,8 +849,11 @@ func _refresh_detail_and_preview() -> void:
 	for ref in _collect_visible_story_onpc_refs():
 		preview_onpcs.append(ref["entry"])
 	_refresh_story_object_npc_ui()
+	_refresh_free_scene_texts_ui(sub if has_sub else {})
+	_refresh_onpc_controls_ui(sub if has_sub else {})
 
 	stage_preview.set_selected_point_key(_char_dlg_point_key if _focus_kind == "char" else (_onpc_dlg_point_key if _focus_kind == "onpc" else "start"))
+	stage_preview.set_selected_free_text_idx(_selected_ftxt_idx if has_sub else -1)
 	stage_preview.set_preview_state(
 		str(ms.get("image", "")),
 		resolved_chars,
@@ -814,6 +866,7 @@ func _refresh_detail_and_preview() -> void:
 		motion_map
 	)
 	_sync_stage_point_dialog_preview()
+	_sync_stage_live_character_facing()
 
 
 func _sync_track_controls(td: Dictionary, act_opt: OptionButton, ed: LineEdit, vol_spin: SpinBox) -> void:
@@ -1972,6 +2025,34 @@ func _build_story_object_npc_section() -> void:
 	name_row.add_child(_onpc_name_edit)
 	detail_vbox.add_child(name_row)
 
+	var grp_row := HBoxContainer.new()
+	grp_row.add_theme_constant_override("separation", 4)
+	var gl := Label.new()
+	gl.text = "Gruppe:"
+	_onpc_group_edit = LineEdit.new()
+	_onpc_group_edit.placeholder_text = "Optional (z. B. Schneeflocken)"
+	_onpc_group_edit.tooltip_text = "Gleicher Gruppenname erlaubt es, mehrere ObjektNPCs in späteren Unterschritten gemeinsam auszublenden oder neu zu starten!"
+	_onpc_group_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_onpc_group_edit.text_changed.connect(func(_t: String) -> void: _apply_story_object_npc_changes())
+	grp_row.add_child(gl)
+	grp_row.add_child(_onpc_group_edit)
+	detail_vbox.add_child(grp_row)
+
+	var layer_row := HBoxContainer.new()
+	layer_row.add_theme_constant_override("separation", 4)
+	var lyl := Label.new()
+	lyl.text = "Ebene:"
+	_onpc_layer_opt = OptionButton.new()
+	_onpc_layer_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_onpc_layer_opt.tooltip_text = "Hinter Figuren = Boden/Schnee (NPCs laufen drüber); Vor Figuren = Wolken/Vögel/Vordergrund"
+	for lo in ObjectNpcDocument.STORY_LAYER_OPTIONS:
+		_onpc_layer_opt.add_item(str(lo["label"]))
+		_onpc_layer_opt.set_item_metadata(_onpc_layer_opt.item_count - 1, int(lo["level"]))
+	_onpc_layer_opt.item_selected.connect(func(_i: int) -> void: _apply_story_object_npc_changes())
+	layer_row.add_child(lyl)
+	layer_row.add_child(_onpc_layer_opt)
+	detail_vbox.add_child(layer_row)
+
 	var img_row := HBoxContainer.new()
 	_onpc_frames_lbl = Label.new()
 	_onpc_frames_lbl.text = "0 Bilder"
@@ -2118,6 +2199,9 @@ func _build_story_object_npc_section() -> void:
 	# Kompakter Wegpunkt-/Flug-Dialog-Baukasten auch für ObjektNPCs (v2.1.0!)
 	_onpc_pdlg_ui = _build_point_dialog_editor_box("onpc")
 	detail_vbox.add_child(_onpc_pdlg_ui["root"])
+
+	# v2.1.3: Steuerung bestehender ObjektNPCs / Gruppen in späteren Unterschritten (liegen lassen / ausblenden / neu starten)
+	_build_v213_onpc_controls_section()
 
 	_onpc_img_dialog = FileDialog.new()
 	_onpc_img_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES
@@ -2272,9 +2356,12 @@ func _refresh_story_object_npc_ui() -> void:
 		var o: Dictionary = _onpc_row_refs[i]["entry"]
 		ObjectNpcDocument.ensure_defaults(o)
 		var oid := str(o.get("id", ""))
+		var grp := str(o.get("group_name", "")).strip_edges()
+		var g_tag := " [%s]" % grp if not grp.is_empty() else ""
+		var l_tag := " ⬇" if int(o.get("layer_level", 4)) <= 3 else ""
 		var d_tag := " 💬" if not (o.get("point_dialogs", {}) as Dictionary).is_empty() else ""
 		var p_tag := " ↻" if bool(o.get("persist_across_substeps", false)) else ""
-		_onpc_list.add_item("🐦 %s (%d Bilder%s%s)" % [str(o.get("name", "ObjektNPC")), (o.get("frames", []) as Array).size(), d_tag, p_tag])
+		_onpc_list.add_item("🐦 %s%s (%d Bilder%s%s%s)" % [str(o.get("name", "ObjektNPC")), g_tag, (o.get("frames", []) as Array).size(), l_tag, d_tag, p_tag])
 		_onpc_list.set_item_metadata(i, oid)
 		if _focus_kind == "onpc" and oid == _selected_onpc_id:
 			match_idx = i
@@ -2296,7 +2383,7 @@ func _refresh_story_object_npc_ui() -> void:
 func _sync_selected_story_object_npc() -> void:
 	var ref := _get_selected_story_onpc_ref()
 	var has_sel := not ref.is_empty()
-	for ctrl in [_onpc_name_edit, _onpc_interval_spin, _onpc_behavior_opt, _onpc_path_profile_opt, _onpc_sx_spin, _onpc_sy_spin, _onpc_tx_spin, _onpc_ty_spin, _onpc_speed_spin, _onpc_after_opt, _onpc_start_preset_opt, _onpc_delay_spin, _onpc_persist_check, _onpc_text_color_btn]:
+	for ctrl in [_onpc_name_edit, _onpc_group_edit, _onpc_layer_opt, _onpc_interval_spin, _onpc_behavior_opt, _onpc_path_profile_opt, _onpc_sx_spin, _onpc_sy_spin, _onpc_tx_spin, _onpc_ty_spin, _onpc_speed_spin, _onpc_after_opt, _onpc_start_preset_opt, _onpc_delay_spin, _onpc_persist_check, _onpc_text_color_btn]:
 		if ctrl != null:
 			ctrl.visible = has_sel
 	_onpc_frames_lbl.visible = has_sel
@@ -2309,6 +2396,11 @@ func _sync_selected_story_object_npc() -> void:
 	var prev_sync := _syncing
 	_syncing = true
 	_onpc_name_edit.text = str(o.get("name", "ObjektNPC"))
+	if _onpc_group_edit != null and _onpc_group_edit.text != str(o.get("group_name", "")):
+		_onpc_group_edit.text = str(o.get("group_name", ""))
+	if _onpc_layer_opt != null:
+		var lv := 2 if int(o.get("layer_level", 4)) <= 3 else 4
+		_select_option_by_meta(_onpc_layer_opt, str(lv))
 	_onpc_frames_lbl.text = "%d Bilder geladen" % (o.get("frames", []) as Array).size()
 	_onpc_interval_spin.value = float(o.get("frame_interval_sec", 0.25))
 	var beh := str(o.get("behavior", "animate_in_place"))
@@ -2417,6 +2509,10 @@ func _apply_story_object_npc_changes() -> void:
 		return
 	var o: Dictionary = ref["entry"]
 	o["name"] = _onpc_name_edit.text.strip_edges() if not _onpc_name_edit.text.strip_edges().is_empty() else "ObjektNPC"
+	if _onpc_group_edit != null:
+		o["group_name"] = _onpc_group_edit.text.strip_edges()
+	if _onpc_layer_opt != null and _onpc_layer_opt.selected >= 0:
+		o["layer_level"] = int(_onpc_layer_opt.get_item_metadata(_onpc_layer_opt.selected))
 	o["frame_interval_sec"] = float(_onpc_interval_spin.value)
 	if _onpc_behavior_opt.selected >= 0:
 		o["behavior"] = str(_onpc_behavior_opt.get_item_metadata(_onpc_behavior_opt.selected))
@@ -2877,6 +2973,15 @@ func _refresh_pdlg_font_dropdowns(bundle: Dictionary) -> void:
 	for ui in [_char_pdlg_ui, _onpc_pdlg_ui]:
 		if not ui.is_empty() and ui.has("font_opt"):
 			_populate_single_pdlg_font_opt(ui["font_opt"] as OptionButton, bundle)
+	if _ftxt_font_opt != null:
+		var prev_ft := str(_ftxt_font_opt.get_item_metadata(_ftxt_font_opt.selected)) if _ftxt_font_opt.selected >= 0 else FontManager.DEFAULT_DIALOG_FONT_ID
+		_ftxt_font_opt.clear()
+		for fe in FontManager.get_all_fonts(bundle):
+			var idx := _ftxt_font_opt.item_count
+			var cat_lbl := FontManager.get_category_label(str(fe.get("category", "")))
+			_ftxt_font_opt.add_item("[%s] %s" % [cat_lbl, str(fe["name"])] if not cat_lbl.is_empty() else str(fe["name"]))
+			_ftxt_font_opt.set_item_metadata(idx, str(fe["id"]))
+		_select_option_by_meta(_ftxt_font_opt, prev_ft)
 
 
 func _resolve_pdlg_fallback_font_id(target_kind: String) -> String:
@@ -3167,6 +3272,8 @@ func _sync_point_dialog_line_fields(target_kind: String) -> void:
 		edit_box.visible = false
 		if _focus_kind == target_kind:
 			_sync_stage_point_dialog_preview()
+			if target_kind == "char":
+				_sync_stage_live_character_facing()
 		return
 	edit_box.visible = true
 	var ln: Dictionary = lines[idx]
@@ -3198,6 +3305,8 @@ func _sync_point_dialog_line_fields(target_kind: String) -> void:
 	stage_preview.set_point_dialog_font_override("")
 	if _focus_kind == target_kind:
 		_sync_stage_point_dialog_preview()
+		if target_kind == "char":
+			_sync_stage_live_character_facing()
 
 
 func _on_pdlg_add_line(target_kind: String) -> void:
@@ -3294,5 +3403,632 @@ func _apply_point_dialog_line_edit(target_kind: String) -> void:
 		var pause_lbl := "" if bool(ln.get("pause_movement", true)) else " [weiterfliegen]"
 		line_list.set_item_text(idx, "%d. [%s%.1fs]%s %s" % [idx + 1, fac_lbl, float(ln.get("duration_sec", 3.0)), pause_lbl, txt if not txt.is_empty() else "(leer)"])
 	_sync_stage_point_dialog_preview()
+	if target_kind == "char":
+		_sync_stage_live_character_facing()
 	stage_preview.queue_redraw()
+
+
+# ==============================================================================
+# v2.1.3: Fenster-Profile (*X3), Live-Blickrichtung, Freie Szenen-Textfelder (max 5)
+# & Steuerung bestehender/dauerhafter ObjektNPCs pro Unterschritt
+# ==============================================================================
+func refresh_window_profile_dropdown(select_id: String = "", store_path: String = "") -> void:
+	if window_profile_option == null:
+		return
+	var target := select_id if not select_id.is_empty() else StoryWindowProfiles.get_active_profile_id(store_path)
+	var prev_sync := _syncing
+	_syncing = true
+	window_profile_option.clear()
+	for pid in StoryWindowProfiles.PROFILE_IDS:
+		window_profile_option.add_item(StoryWindowProfiles.get_profile_display_label(pid, store_path))
+		window_profile_option.set_item_metadata(window_profile_option.item_count - 1, pid)
+	_select_option_by_meta(window_profile_option, target)
+	_syncing = prev_sync
+
+
+func _get_live_preview_facing_for_char(cid: String, default_facing: String, motion_map: Dictionary) -> String:
+	var fac := default_facing if default_facing in ["front", "back", "left", "right"] else "front"
+	if motion_map.has(cid) and str(motion_map[cid].get("action", "none")) == "stand_look":
+		var mf := str(motion_map[cid].get("facing", fac))
+		if mf in ["front", "back", "left", "right"]:
+			fac = mf
+	if _focus_kind == "char" and cid == _selected_char_id and not cid.is_empty():
+		var pmap := _read_point_dialogs_map("char")
+		var lines: Array = pmap.get(_char_dlg_point_key, []) if pmap.has(_char_dlg_point_key) else []
+		if _char_dlg_line_idx >= 0 and _char_dlg_line_idx < lines.size():
+			var ln: Dictionary = lines[_char_dlg_line_idx]
+			var lf := str(ln.get("facing", ""))
+			if lf in ["front", "back", "left", "right"]:
+				return lf
+	return fac
+
+
+func _sync_stage_live_character_facing() -> void:
+	if stage_preview == null or _focus_kind != "char" or _selected_char_id.is_empty():
+		return
+	var msub := _get_motion_substep(false)
+	var motion_map := StorySequenceDocument.get_substep_actor_motions(msub) if not msub.is_empty() else {}
+	var base_fac := "front"
+	for sc in stage_preview.scene_characters:
+		if typeof(sc) == TYPE_DICTIONARY and str(sc.get("character_id", "")) == _selected_char_id:
+			base_fac = str(sc.get("start_facing", "front"))
+			break
+	var live_fac := _get_live_preview_facing_for_char(_selected_char_id, base_fac, motion_map)
+	stage_preview.set_character_live_facing(_selected_char_id, live_fac)
+
+
+# --- Bis zu 5 freie Szenen-/Ereignis-/Off-Stimmen-Textfelder (v2.1.3) ---
+func _build_v213_free_scene_texts_section() -> void:
+	if sub_sec_box == null:
+		return
+	_ftxt_box = VBoxContainer.new()
+	_ftxt_box.add_theme_constant_override("separation", 4)
+	_ftxt_box.add_child(HSeparator.new())
+
+	var hdr := Label.new()
+	hdr.text = "✦ Freie Szenen-Textfelder (max. 5 – Effekte / Off-Stimmen)"
+	hdr.add_theme_color_override("font_color", Color("#E9D5FF"))
+	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ftxt_box.add_child(hdr)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 4)
+	_ftxt_add_btn = Button.new()
+	_ftxt_add_btn.text = "+ Szenen-Textfeld (max. 5)"
+	_ftxt_add_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ftxt_add_btn.pressed.connect(_on_add_free_scene_text)
+	var del_b := Button.new()
+	del_b.text = "✕"
+	del_b.tooltip_text = "Markiertes Szenen-Textfeld entfernen"
+	del_b.pressed.connect(_on_remove_free_scene_text)
+	btn_row.add_child(_ftxt_add_btn)
+	btn_row.add_child(del_b)
+	_ftxt_box.add_child(btn_row)
+
+	_ftxt_list = ItemList.new()
+	_ftxt_list.custom_minimum_size = Vector2(0, 62)
+	_ftxt_list.item_selected.connect(func(idx: int) -> void:
+		if _syncing:
+			return
+		_selected_ftxt_idx = idx
+		stage_preview.set_selected_free_text_idx(idx)
+		_sync_selected_free_scene_text()
+	)
+	_ftxt_box.add_child(_ftxt_list)
+
+	_ftxt_edit_box = VBoxContainer.new()
+	_ftxt_edit_box.add_theme_constant_override("separation", 4)
+	_ftxt_edit_box.visible = false
+
+	_ftxt_text_edit = TextEdit.new()
+	_ftxt_text_edit.custom_minimum_size = Vector2(0, 48)
+	_ftxt_text_edit.placeholder_text = "z. B. * * DOING * * oder Stimme aus dem Nebenzimmer …"
+	_ftxt_text_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	_ftxt_text_edit.text_changed.connect(_apply_free_scene_text_changes)
+	_ftxt_edit_box.add_child(_ftxt_text_edit)
+
+	var frow := HBoxContainer.new()
+	frow.add_theme_constant_override("separation", 4)
+	var fl := Label.new()
+	fl.text = "Schrift:"
+	_ftxt_font_opt = OptionButton.new()
+	_ftxt_font_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ftxt_font_opt.tooltip_text = "Maus drüberfahren oder Pfeiltasten zeigt Schrift sofort live im Textfeld & auf der Kulisse!"
+	_ftxt_font_opt.item_selected.connect(func(_i: int) -> void: _apply_free_scene_text_changes())
+	_ftxt_size_spin = SpinBox.new()
+	_ftxt_size_spin.min_value = 10
+	_ftxt_size_spin.max_value = 64
+	_ftxt_size_spin.value = 24
+	_ftxt_size_spin.suffix = " px"
+	_ftxt_size_spin.custom_minimum_size = Vector2(78, 0)
+	_ftxt_size_spin.value_changed.connect(func(_v: float) -> void: _apply_free_scene_text_changes())
+	frow.add_child(fl)
+	frow.add_child(_ftxt_font_opt)
+	frow.add_child(_ftxt_size_spin)
+	_ftxt_edit_box.add_child(frow)
+
+	FontLivePreviewHelper.bind(
+		_ftxt_font_opt,
+		func(fid: String, _idx: int) -> void:
+			var b := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
+			FontLivePreviewHelper.apply_font_to_control(_ftxt_text_edit, fid, b, FontManager.DEFAULT_DIALOG_FONT_ID)
+			stage_preview.set_free_text_font_override(_selected_ftxt_idx, fid),
+		func() -> void:
+			var b := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
+			var cur_fid := str(_ftxt_font_opt.get_item_metadata(_ftxt_font_opt.selected)) if _ftxt_font_opt.selected >= 0 else FontManager.DEFAULT_DIALOG_FONT_ID
+			FontLivePreviewHelper.apply_font_to_control(_ftxt_text_edit, cur_fid, b, FontManager.DEFAULT_DIALOG_FONT_ID)
+			stage_preview.set_free_text_font_override(-1, "")
+	)
+
+	var col_row := HBoxContainer.new()
+	col_row.add_theme_constant_override("separation", 4)
+	var tc_l := Label.new()
+	tc_l.text = "Text:"
+	_ftxt_color_btn = ColorPickerButton.new()
+	_ftxt_color_btn.color = Color.html("#FFF1A8")
+	_ftxt_color_btn.custom_minimum_size = Vector2(32, 24)
+	_ftxt_color_btn.color_changed.connect(func(_c: Color) -> void: _apply_free_scene_text_changes())
+	var oc_l := Label.new()
+	oc_l.text = "Rand:"
+	_ftxt_out_color_btn = ColorPickerButton.new()
+	_ftxt_out_color_btn.color = Color.html("#000000")
+	_ftxt_out_color_btn.custom_minimum_size = Vector2(32, 24)
+	_ftxt_out_color_btn.color_changed.connect(func(_c: Color) -> void: _apply_free_scene_text_changes())
+	_ftxt_out_size_spin = SpinBox.new()
+	_ftxt_out_size_spin.min_value = 0
+	_ftxt_out_size_spin.max_value = 12
+	_ftxt_out_size_spin.value = 3
+	_ftxt_out_size_spin.suffix = " px"
+	_ftxt_out_size_spin.value_changed.connect(func(_v: float) -> void: _apply_free_scene_text_changes())
+	col_row.add_child(tc_l)
+	col_row.add_child(_ftxt_color_btn)
+	col_row.add_child(oc_l)
+	col_row.add_child(_ftxt_out_color_btn)
+	col_row.add_child(_ftxt_out_size_spin)
+	_ftxt_edit_box.add_child(col_row)
+
+	var bg_row := HBoxContainer.new()
+	bg_row.add_theme_constant_override("separation", 4)
+	_ftxt_show_bg_check = CheckBox.new()
+	_ftxt_show_bg_check.text = "Hintergrund"
+	_ftxt_show_bg_check.button_pressed = true
+	_ftxt_show_bg_check.toggled.connect(func(_v: bool) -> void: _apply_free_scene_text_changes())
+	_ftxt_bg_color_btn = ColorPickerButton.new()
+	_ftxt_bg_color_btn.color = Color.html("#0A0F1A")
+	_ftxt_bg_color_btn.custom_minimum_size = Vector2(32, 24)
+	_ftxt_bg_color_btn.color_changed.connect(func(_c: Color) -> void: _apply_free_scene_text_changes())
+	_ftxt_bg_alpha_spin = SpinBox.new()
+	_ftxt_bg_alpha_spin.min_value = 0
+	_ftxt_bg_alpha_spin.max_value = 100
+	_ftxt_bg_alpha_spin.step = 5
+	_ftxt_bg_alpha_spin.value = 84
+	_ftxt_bg_alpha_spin.suffix = " %"
+	_ftxt_bg_alpha_spin.value_changed.connect(func(_v: float) -> void: _apply_free_scene_text_changes())
+	bg_row.add_child(_ftxt_show_bg_check)
+	bg_row.add_child(_ftxt_bg_color_btn)
+	bg_row.add_child(_ftxt_bg_alpha_spin)
+	_ftxt_edit_box.add_child(bg_row)
+
+	var pos_row := HBoxContainer.new()
+	pos_row.add_theme_constant_override("separation", 4)
+	var pl := Label.new()
+	pl.text = "X/Y/B:"
+	_ftxt_x_spin = SpinBox.new()
+	_ftxt_x_spin.min_value = 36
+	_ftxt_x_spin.max_value = 988
+	_ftxt_x_spin.value = 512
+	_ftxt_x_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ftxt_x_spin.value_changed.connect(func(_v: float) -> void: _apply_free_scene_text_changes())
+	_ftxt_y_spin = SpinBox.new()
+	_ftxt_y_spin.min_value = 28
+	_ftxt_y_spin.max_value = 740
+	_ftxt_y_spin.value = 220
+	_ftxt_y_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ftxt_y_spin.value_changed.connect(func(_v: float) -> void: _apply_free_scene_text_changes())
+	_ftxt_w_spin = SpinBox.new()
+	_ftxt_w_spin.min_value = 120
+	_ftxt_w_spin.max_value = 960
+	_ftxt_w_spin.step = 10
+	_ftxt_w_spin.value = 380
+	_ftxt_w_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ftxt_w_spin.value_changed.connect(func(_v: float) -> void: _apply_free_scene_text_changes())
+	pos_row.add_child(pl)
+	pos_row.add_child(_ftxt_x_spin)
+	pos_row.add_child(_ftxt_y_spin)
+	pos_row.add_child(_ftxt_w_spin)
+	_ftxt_edit_box.add_child(pos_row)
+
+	var tm_row := HBoxContainer.new()
+	tm_row.add_theme_constant_override("separation", 4)
+	var dl := Label.new()
+	dl.text = "Start nach:"
+	_ftxt_delay_spin = SpinBox.new()
+	_ftxt_delay_spin.min_value = 0.0
+	_ftxt_delay_spin.max_value = 60.0
+	_ftxt_delay_spin.step = 0.2
+	_ftxt_delay_spin.suffix = "s"
+	_ftxt_delay_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ftxt_delay_spin.value_changed.connect(func(_v: float) -> void: _apply_free_scene_text_changes())
+	var dur_l := Label.new()
+	dur_l.text = "Dauer:"
+	_ftxt_dur_spin = SpinBox.new()
+	_ftxt_dur_spin.min_value = 0.0
+	_ftxt_dur_spin.max_value = 60.0
+	_ftxt_dur_spin.step = 0.5
+	_ftxt_dur_spin.suffix = "s"
+	_ftxt_dur_spin.tooltip_text = "0 s = bleibt den gesamten Unterschritt sichtbar; > 0 = blendet danach automatisch aus"
+	_ftxt_dur_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ftxt_dur_spin.value_changed.connect(func(_v: float) -> void: _apply_free_scene_text_changes())
+	tm_row.add_child(dl)
+	tm_row.add_child(_ftxt_delay_spin)
+	tm_row.add_child(dur_l)
+	tm_row.add_child(_ftxt_dur_spin)
+	_ftxt_edit_box.add_child(tm_row)
+
+	_ftxt_box.add_child(_ftxt_edit_box)
+	sub_sec_box.add_child(_ftxt_box)
+
+
+func _refresh_free_scene_texts_ui(sub: Dictionary) -> void:
+	if _ftxt_box == null:
+		return
+	var has_sub := not sub.is_empty()
+	_ftxt_box.visible = has_sub
+	if not has_sub:
+		_selected_ftxt_idx = -1
+		return
+	StorySequenceDocument.ensure_substep_defaults(sub)
+	var arr: Array = sub.get("free_texts", [])
+	var prev_sync := _syncing
+	_syncing = true
+	_ftxt_list.clear()
+	for i in range(arr.size()):
+		var ft: Dictionary = arr[i]
+		var preview := str(ft.get("text", "")).replace("\n", " ").strip_edges()
+		if preview.length() > 22:
+			preview = preview.substr(0, 22) + "…"
+		var pa: Array = ft.get("pos", [512, 220])
+		_ftxt_list.add_item("#%d %s (%d,%d)" % [i + 1, preview if not preview.is_empty() else "(leer)", int(pa[0]), int(pa[1])])
+	if _ftxt_add_btn != null:
+		_ftxt_add_btn.disabled = (arr.size() >= StorySequenceDocument.MAX_FREE_SCENE_TEXTS)
+		_ftxt_add_btn.text = "+ Szenen-Textfeld (%d/%d)" % [arr.size(), StorySequenceDocument.MAX_FREE_SCENE_TEXTS]
+	if arr.is_empty():
+		_selected_ftxt_idx = -1
+	else:
+		_selected_ftxt_idx = clampi(_selected_ftxt_idx, 0, arr.size() - 1) if _selected_ftxt_idx >= 0 else 0
+		_ftxt_list.select(_selected_ftxt_idx)
+	_syncing = prev_sync
+	_sync_selected_free_scene_text()
+
+
+func _sync_selected_free_scene_text() -> void:
+	if _ftxt_edit_box == null:
+		return
+	var sub := _get_selected_substep()
+	var arr: Array = sub.get("free_texts", []) if not sub.is_empty() else []
+	if _selected_ftxt_idx < 0 or _selected_ftxt_idx >= arr.size():
+		_ftxt_edit_box.visible = false
+		return
+	_ftxt_edit_box.visible = true
+	var ft: Dictionary = arr[_selected_ftxt_idx]
+	var prev_sync := _syncing
+	_syncing = true
+	if _ftxt_text_edit.text != str(ft.get("text", "")):
+		_ftxt_text_edit.text = str(ft.get("text", ""))
+	var fid := str(ft.get("font_id", FontManager.DEFAULT_DIALOG_FONT_ID))
+	_select_option_by_meta(_ftxt_font_opt, fid)
+	_ftxt_size_spin.value = int(ft.get("font_size", 24))
+	_ftxt_color_btn.color = Color.html(str(ft.get("text_color", "#FFF1A8")))
+	_ftxt_out_color_btn.color = Color.html(str(ft.get("outline_color", "#000000")))
+	_ftxt_out_size_spin.value = int(ft.get("outline_size", 3))
+	_ftxt_show_bg_check.button_pressed = bool(ft.get("show_bg", true))
+	_ftxt_bg_color_btn.color = Color.html(str(ft.get("bg_color", "#0A0F1A")))
+	_ftxt_bg_alpha_spin.value = int(roundf(float(ft.get("bg_alpha", 0.84)) * 100.0))
+	var pa: Array = ft.get("pos", [512.0, 220.0])
+	_ftxt_x_spin.value = float(pa[0]) if pa.size() >= 2 else 512.0
+	_ftxt_y_spin.value = float(pa[1]) if pa.size() >= 2 else 220.0
+	_ftxt_w_spin.value = float(ft.get("width", 380.0))
+	_ftxt_delay_spin.value = float(ft.get("start_delay_sec", 0.0))
+	_ftxt_dur_spin.value = float(ft.get("duration_sec", 0.0))
+	_syncing = prev_sync
+	var b := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
+	FontLivePreviewHelper.apply_font_to_control(_ftxt_text_edit, fid, b, FontManager.DEFAULT_DIALOG_FONT_ID)
+	stage_preview.set_free_text_font_override(-1, "")
+
+
+func _on_add_free_scene_text() -> void:
+	var sub := _get_selected_substep()
+	if sub.is_empty():
+		return
+	var arr: Array = sub.get("free_texts", [])
+	if arr.size() >= StorySequenceDocument.MAX_FREE_SCENE_TEXTS:
+		info_label.text = "Maximal 5 freie Szenen-Textfelder pro Unterschritt möglich."
+		return
+	_push_undo()
+	StorySequenceDocument.add_free_scene_text(sub, "* * EFFEKT %d * *" % (arr.size() + 1))
+	_selected_ftxt_idx = (sub["free_texts"] as Array).size() - 1
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+	info_label.text = "Freies Szenen-Textfeld #%d angelegt – ziehe es direkt in der 1024×768-Kulisse an die gewünschte Stelle!" % (_selected_ftxt_idx + 1)
+
+
+func _on_remove_free_scene_text() -> void:
+	var sub := _get_selected_substep()
+	if sub.is_empty() or _selected_ftxt_idx < 0:
+		return
+	_push_undo()
+	StorySequenceDocument.remove_free_scene_text(sub, _selected_ftxt_idx)
+	var rem_sz := (sub.get("free_texts", []) as Array).size()
+	_selected_ftxt_idx = mini(_selected_ftxt_idx, rem_sz - 1) if rem_sz > 0 else -1
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+
+
+func _apply_free_scene_text_changes() -> void:
+	if _syncing:
+		return
+	var sub := _get_selected_substep()
+	if sub.is_empty():
+		return
+	var arr: Array = sub.get("free_texts", [])
+	if _selected_ftxt_idx < 0 or _selected_ftxt_idx >= arr.size():
+		return
+	var ft: Dictionary = arr[_selected_ftxt_idx]
+	ft["text"] = _ftxt_text_edit.text
+	if _ftxt_font_opt.selected >= 0:
+		var fid := str(_ftxt_font_opt.get_item_metadata(_ftxt_font_opt.selected))
+		ft["font_id"] = fid
+		var b := ProjectManager.current_bundle if ProjectManager.is_project_open else {}
+		FontLivePreviewHelper.apply_font_to_control(_ftxt_text_edit, fid, b, FontManager.DEFAULT_DIALOG_FONT_ID)
+		stage_preview.set_free_text_font_override(-1, "")
+	ft["font_size"] = int(_ftxt_size_spin.value)
+	ft["text_color"] = "#" + _ftxt_color_btn.color.to_html(false).to_upper()
+	ft["outline_color"] = "#" + _ftxt_out_color_btn.color.to_html(false).to_upper()
+	ft["outline_size"] = int(_ftxt_out_size_spin.value)
+	ft["show_bg"] = _ftxt_show_bg_check.button_pressed
+	ft["bg_color"] = "#" + _ftxt_bg_color_btn.color.to_html(false).to_upper()
+	ft["bg_alpha"] = clampf(float(_ftxt_bg_alpha_spin.value) / 100.0, 0.0, 1.0)
+	ft["pos"] = [roundf(_ftxt_x_spin.value), roundf(_ftxt_y_spin.value)]
+	ft["width"] = float(_ftxt_w_spin.value)
+	ft["start_delay_sec"] = float(_ftxt_delay_spin.value)
+	ft["duration_sec"] = float(_ftxt_dur_spin.value)
+	arr[_selected_ftxt_idx] = ft
+	if _selected_ftxt_idx < _ftxt_list.item_count:
+		var preview := str(ft["text"]).replace("\n", " ").strip_edges()
+		if preview.length() > 22:
+			preview = preview.substr(0, 22) + "…"
+		_ftxt_list.set_item_text(_selected_ftxt_idx, "#%d %s (%d,%d)" % [_selected_ftxt_idx + 1, preview if not preview.is_empty() else "(leer)", int(ft["pos"][0]), int(ft["pos"][1])])
+	ProjectManager.mark_dirty()
+	stage_preview.queue_redraw()
+
+
+func _on_preview_free_text_selected(ft_idx: int) -> void:
+	_selected_ftxt_idx = ft_idx
+	if _ftxt_list != null and ft_idx >= 0 and ft_idx < _ftxt_list.item_count:
+		var prev_sync := _syncing
+		_syncing = true
+		_ftxt_list.select(ft_idx)
+		_syncing = prev_sync
+	_sync_selected_free_scene_text()
+
+
+func _on_preview_free_text_pos_dragged(ft_idx: int, new_pos: Vector2) -> void:
+	var sub := _get_selected_substep()
+	if sub.is_empty():
+		return
+	var arr: Array = sub.get("free_texts", [])
+	if ft_idx < 0 or ft_idx >= arr.size():
+		return
+	var ft: Dictionary = arr[ft_idx]
+	ft["pos"] = [roundf(new_pos.x), roundf(new_pos.y)]
+	arr[ft_idx] = ft
+	_selected_ftxt_idx = ft_idx
+	var prev_sync := _syncing
+	_syncing = true
+	if _ftxt_x_spin != null:
+		_ftxt_x_spin.value = roundf(new_pos.x)
+	if _ftxt_y_spin != null:
+		_ftxt_y_spin.value = roundf(new_pos.y)
+	_syncing = prev_sync
+	if ft_idx < _ftxt_list.item_count:
+		var preview := str(ft.get("text", "")).replace("\n", " ").strip_edges()
+		if preview.length() > 22:
+			preview = preview.substr(0, 22) + "…"
+		_ftxt_list.set_item_text(ft_idx, "#%d %s (%d,%d)" % [ft_idx + 1, preview if not preview.is_empty() else "(leer)", int(new_pos.x), int(new_pos.y)])
+	ProjectManager.mark_dirty()
+	stage_preview.queue_redraw()
+
+
+# --- Steuerung bestehender / dauerhafter ObjektNPCs in späteren Unterschritten (v2.1.3) ---
+func _build_v213_onpc_controls_section() -> void:
+	_onpc_ctrl_box = VBoxContainer.new()
+	_onpc_ctrl_box.add_theme_constant_override("separation", 4)
+	_onpc_ctrl_box.add_child(HSeparator.new())
+
+	var hdr := Label.new()
+	hdr.text = "⚙ Steuerung laufender ObjektNPCs in diesem Unterschritt"
+	hdr.add_theme_color_override("font_color", Color("#5EEAD4"))
+	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_onpc_ctrl_box.add_child(hdr)
+
+	var brow := HBoxContainer.new()
+	brow.add_theme_constant_override("separation", 4)
+	var add_b := Button.new()
+	add_b.text = "+ Regel (Ausblenden / Neu starten)"
+	add_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_b.pressed.connect(_on_add_onpc_control)
+	var del_b := Button.new()
+	del_b.text = "✕"
+	del_b.pressed.connect(_on_remove_onpc_control)
+	brow.add_child(add_b)
+	brow.add_child(del_b)
+	_onpc_ctrl_box.add_child(brow)
+
+	_onpc_ctrl_list = ItemList.new()
+	_onpc_ctrl_list.custom_minimum_size = Vector2(0, 54)
+	_onpc_ctrl_list.item_selected.connect(func(idx: int) -> void:
+		if _syncing:
+			return
+		_selected_onpc_ctrl_idx = idx
+		_sync_selected_onpc_control()
+	)
+	_onpc_ctrl_box.add_child(_onpc_ctrl_list)
+
+	_onpc_ctrl_edit_box = VBoxContainer.new()
+	_onpc_ctrl_edit_box.add_theme_constant_override("separation", 4)
+	_onpc_ctrl_edit_box.visible = false
+
+	var trow := HBoxContainer.new()
+	trow.add_theme_constant_override("separation", 4)
+	var tl := Label.new()
+	tl.text = "Ziel:"
+	_onpc_ctrl_target_opt = OptionButton.new()
+	_onpc_ctrl_target_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_onpc_ctrl_target_opt.item_selected.connect(func(_i: int) -> void: _apply_onpc_control_changes())
+	trow.add_child(tl)
+	trow.add_child(_onpc_ctrl_target_opt)
+	_onpc_ctrl_edit_box.add_child(trow)
+
+	var arow := HBoxContainer.new()
+	arow.add_theme_constant_override("separation", 4)
+	_onpc_ctrl_action_opt = OptionButton.new()
+	_onpc_ctrl_action_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for ca in ObjectNpcDocument.CONTROL_ACTIONS:
+		_onpc_ctrl_action_opt.add_item(str(ca["label"]))
+		_onpc_ctrl_action_opt.set_item_metadata(_onpc_ctrl_action_opt.item_count - 1, str(ca["id"]))
+	_onpc_ctrl_action_opt.item_selected.connect(func(_i: int) -> void: _apply_onpc_control_changes())
+	var dl := Label.new()
+	dl.text = "Nach:"
+	_onpc_ctrl_delay_spin = SpinBox.new()
+	_onpc_ctrl_delay_spin.min_value = 0.0
+	_onpc_ctrl_delay_spin.max_value = 60.0
+	_onpc_ctrl_delay_spin.step = 0.2
+	_onpc_ctrl_delay_spin.suffix = "s"
+	_onpc_ctrl_delay_spin.value_changed.connect(func(_v: float) -> void: _apply_onpc_control_changes())
+	arow.add_child(_onpc_ctrl_action_opt)
+	arow.add_child(dl)
+	arow.add_child(_onpc_ctrl_delay_spin)
+	_onpc_ctrl_edit_box.add_child(arow)
+
+	_onpc_ctrl_box.add_child(_onpc_ctrl_edit_box)
+	detail_vbox.add_child(_onpc_ctrl_box)
+
+
+func _refresh_onpc_controls_ui(sub: Dictionary) -> void:
+	if _onpc_ctrl_box == null:
+		return
+	var has_sub := not sub.is_empty()
+	_onpc_ctrl_box.visible = has_sub
+	if not has_sub:
+		_selected_onpc_ctrl_idx = -1
+		return
+	StorySequenceDocument.ensure_substep_defaults(sub)
+	var prev_sync := _syncing
+	_syncing = true
+
+	# Ziel-Dropdown mit allen vorhandenen Gruppen & einzelnen ObjektNPCs der Szene befüllen
+	_onpc_ctrl_target_opt.clear()
+	var seen_groups: Dictionary = {}
+	var visible_refs := _collect_visible_story_onpc_refs()
+	for r in visible_refs:
+		var o: Dictionary = r["entry"]
+		var grp := str(o.get("group_name", "")).strip_edges()
+		if not grp.is_empty() and not seen_groups.has(grp.to_lower()):
+			seen_groups[grp.to_lower()] = true
+			_onpc_ctrl_target_opt.add_item("Gruppe: %s" % grp)
+			_onpc_ctrl_target_opt.set_item_metadata(_onpc_ctrl_target_opt.item_count - 1, "group:" + grp)
+	for r in visible_refs:
+		var o: Dictionary = r["entry"]
+		var oid := str(o.get("id", ""))
+		_onpc_ctrl_target_opt.add_item("ObjektNPC: %s" % str(o.get("name", "ObjektNPC")))
+		_onpc_ctrl_target_opt.set_item_metadata(_onpc_ctrl_target_opt.item_count - 1, "id:" + oid)
+	if _onpc_ctrl_target_opt.item_count == 0:
+		_onpc_ctrl_target_opt.add_item("(Noch keine ObjektNPCs in dieser Szene)")
+		_onpc_ctrl_target_opt.set_item_metadata(0, "")
+
+	var ctrls: Array = sub.get("object_npc_controls", [])
+	_onpc_ctrl_list.clear()
+	var act_names := {"keep": "Weiter", "hide": "Ausblenden", "restart": "Neu starten"}
+	for i in range(ctrls.size()):
+		var c: Dictionary = ctrls[i]
+		var tgt_txt := str(c.get("target_value", "(offen)"))
+		if str(c.get("target_mode", "group")) == "id":
+			for r in visible_refs:
+				if str(r["entry"].get("id", "")) == tgt_txt:
+					tgt_txt = str(r["entry"].get("name", tgt_txt))
+					break
+		var dly := float(c.get("delay_sec", 0.0))
+		var d_suf := " nach %.1fs" % dly if dly > 0.0 else ""
+		_onpc_ctrl_list.add_item("%d. %s → %s%s" % [i + 1, tgt_txt, str(act_names.get(str(c.get("action", "keep")), "Weiter")), d_suf])
+
+	if ctrls.is_empty():
+		_selected_onpc_ctrl_idx = -1
+	else:
+		_selected_onpc_ctrl_idx = clampi(_selected_onpc_ctrl_idx, 0, ctrls.size() - 1) if _selected_onpc_ctrl_idx >= 0 else 0
+		_onpc_ctrl_list.select(_selected_onpc_ctrl_idx)
+	_syncing = prev_sync
+	_sync_selected_onpc_control()
+
+
+func _sync_selected_onpc_control() -> void:
+	if _onpc_ctrl_edit_box == null:
+		return
+	var sub := _get_selected_substep()
+	var ctrls: Array = sub.get("object_npc_controls", []) if not sub.is_empty() else []
+	if _selected_onpc_ctrl_idx < 0 or _selected_onpc_ctrl_idx >= ctrls.size():
+		_onpc_ctrl_edit_box.visible = false
+		return
+	_onpc_ctrl_edit_box.visible = true
+	var c: Dictionary = ctrls[_selected_onpc_ctrl_idx]
+	var prev_sync := _syncing
+	_syncing = true
+	var meta_key := "%s:%s" % [str(c.get("target_mode", "group")), str(c.get("target_value", ""))]
+	_select_option_by_meta(_onpc_ctrl_target_opt, meta_key)
+	_select_option_by_meta(_onpc_ctrl_action_opt, str(c.get("action", "hide")))
+	_onpc_ctrl_delay_spin.value = float(c.get("delay_sec", 0.0))
+	_syncing = prev_sync
+
+
+func _on_add_onpc_control() -> void:
+	var sub := _get_selected_substep()
+	if sub.is_empty():
+		return
+	StorySequenceDocument.ensure_substep_defaults(sub)
+	_push_undo()
+	var tmode := "group"
+	var tval := ""
+	if _onpc_ctrl_target_opt != null and _onpc_ctrl_target_opt.item_count > 0:
+		var m := str(_onpc_ctrl_target_opt.get_item_metadata(0))
+		if m.begins_with("group:"):
+			tmode = "group"
+			tval = m.substr(6)
+		elif m.begins_with("id:"):
+			tmode = "id"
+			tval = m.substr(3)
+	var rule := StorySequenceDocument.create_object_npc_control(tmode, tval, "hide", 0.0)
+	(sub["object_npc_controls"] as Array).append(rule)
+	_selected_onpc_ctrl_idx = (sub["object_npc_controls"] as Array).size() - 1
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+
+
+func _on_remove_onpc_control() -> void:
+	var sub := _get_selected_substep()
+	if sub.is_empty() or _selected_onpc_ctrl_idx < 0:
+		return
+	var ctrls: Array = sub.get("object_npc_controls", [])
+	if _selected_onpc_ctrl_idx >= ctrls.size():
+		return
+	_push_undo()
+	ctrls.remove_at(_selected_onpc_ctrl_idx)
+	_selected_onpc_ctrl_idx = mini(_selected_onpc_ctrl_idx, ctrls.size() - 1) if not ctrls.is_empty() else -1
+	ProjectManager.mark_dirty()
+	_refresh_detail_and_preview()
+
+
+func _apply_onpc_control_changes() -> void:
+	if _syncing:
+		return
+	var sub := _get_selected_substep()
+	if sub.is_empty():
+		return
+	var ctrls: Array = sub.get("object_npc_controls", [])
+	if _selected_onpc_ctrl_idx < 0 or _selected_onpc_ctrl_idx >= ctrls.size():
+		return
+	var c: Dictionary = ctrls[_selected_onpc_ctrl_idx]
+	if _onpc_ctrl_target_opt.selected >= 0:
+		var m := str(_onpc_ctrl_target_opt.get_item_metadata(_onpc_ctrl_target_opt.selected))
+		if m.begins_with("group:"):
+			c["target_mode"] = "group"
+			c["target_value"] = m.substr(6)
+		elif m.begins_with("id:"):
+			c["target_mode"] = "id"
+			c["target_value"] = m.substr(3)
+	if _onpc_ctrl_action_opt.selected >= 0:
+		c["action"] = str(_onpc_ctrl_action_opt.get_item_metadata(_onpc_ctrl_action_opt.selected))
+	c["delay_sec"] = float(_onpc_ctrl_delay_spin.value)
+	ctrls[_selected_onpc_ctrl_idx] = c
+	ProjectManager.mark_dirty()
+	_refresh_onpc_controls_ui(sub)
+
 

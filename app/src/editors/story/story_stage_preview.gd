@@ -31,6 +31,8 @@ signal object_npc_waypoint_removed(onpc_id: String, wp_idx: int)
 signal character_point_selected(char_id: String, point_key: String)
 signal object_npc_point_selected(onpc_id: String, point_key: String)
 signal point_dialog_pos_changed(new_pos: Vector2)
+signal free_text_selected(ft_idx: int)
+signal free_text_pos_changed(ft_idx: int, new_pos: Vector2)
 
 enum PreviewTool {
 	DRAG_ELEMENTS = 0,
@@ -48,25 +50,30 @@ var active_actor_motions: Dictionary = {} # char_id -> {action, facing, target_p
 var selected_object_npc_id: String = ""
 var selected_character_id: String = ""
 var selected_point_key: String = "start" # "start" | "wp_0" .. | "target"
+var selected_free_text_idx: int = -1
 var simulated_positions: Dictionary = {} # char_id -> {pos: Vector2, facing: String}
 var active_substep: Dictionary = {}
 var show_black_fade_badge: bool = false
 var preview_font_override_id: String = ""
 var preview_point_dialog: Dictionary = {}
 var point_dialog_font_override_id: String = ""
+var free_text_font_override_idx: int = -1
+var free_text_font_override_id: String = ""
 
 var _tex_cache: Dictionary = {}
-var _drag_kind: String = "" # "", "text", "point_dialog", "char", "walk_target", "actor_wp", "onpc_start", "onpc_target", "onpc_wp"
+var _drag_kind: String = "" # "", "text", "free_text", "point_dialog", "char", "walk_target", "actor_wp", "onpc_start", "onpc_target", "onpc_wp"
 var _drag_char_id: String = ""
 var _drag_onpc_id: String = ""
 var _drag_wp_idx: int = -1
+var _drag_ft_idx: int = -1
 var _drag_offset: Vector2 = Vector2.ZERO
 var _last_text_rect_screen: Rect2 = Rect2()
 var _last_pdlg_rect_screen: Rect2 = Rect2()
 var _last_pdlg_center_logical: Vector2 = Vector2(512.0, 320.0)
+var _last_free_text_rects: Array[Rect2] = []
 
 # Zuletzt ausgewähltes Element für Pfeiltasten-Feinjustierung!
-var _nudge_kind: String = "" # "onpc_start", "onpc_target", "onpc_wp", "char", "walk_target", "actor_wp", "text", "point_dialog"
+var _nudge_kind: String = "" # "onpc_start", "onpc_target", "onpc_wp", "char", "walk_target", "actor_wp", "text", "free_text", "point_dialog"
 var _nudge_id: String = ""
 var _nudge_wp_idx: int = -1
 
@@ -94,6 +101,39 @@ func set_preview_point_dialog(data: Dictionary) -> void:
 
 func set_point_dialog_font_override(font_id: String) -> void:
 	point_dialog_font_override_id = font_id.strip_edges()
+	queue_redraw()
+
+
+func set_free_text_font_override(ft_idx: int, font_id: String) -> void:
+	free_text_font_override_idx = ft_idx
+	free_text_font_override_id = font_id.strip_edges()
+	queue_redraw()
+
+
+func set_selected_free_text_idx(ft_idx: int) -> void:
+	selected_free_text_idx = ft_idx
+	if ft_idx >= 0:
+		_nudge_kind = "free_text"
+		_nudge_wp_idx = ft_idx
+	elif _nudge_kind == "free_text":
+		_nudge_kind = ""
+		_nudge_wp_idx = -1
+	queue_redraw()
+
+
+func set_character_live_facing(char_id: String, facing: String) -> void:
+	## Aktualisiert die Blickrichtung einer Figur sofort live in der 1024×768-Vorschau (v2.1.3 Bugfix!).
+	if char_id.is_empty() or not (facing in ["front", "back", "left", "right"]):
+		return
+	if simulated_positions.has(char_id) and typeof(simulated_positions[char_id]) == TYPE_DICTIONARY:
+		simulated_positions[char_id]["facing"] = facing
+	else:
+		simulated_positions[char_id] = {
+			"character_id": char_id,
+			"name": _get_char_name(char_id),
+			"pos": _get_char_display_pos(char_id),
+			"facing": facing,
+		}
 	queue_redraw()
 
 
@@ -159,6 +199,7 @@ func clear_selection() -> void:
 	selected_object_npc_id = ""
 	selected_character_id = ""
 	selected_point_key = "start"
+	selected_free_text_idx = -1
 	_nudge_kind = ""
 	_nudge_id = ""
 	_nudge_wp_idx = -1
@@ -331,6 +372,26 @@ func _gui_input(event: InputEvent) -> void:
 					accept_event()
 					return
 
+				# 0b. Freie Szenen-Textfelder (bis zu 5, v2.1.3) treffen? Direkt auswählbar & frei verschiebbar!
+				var ftxts: Array = active_substep.get("free_texts", []) if typeof(active_substep.get("free_texts", [])) == TYPE_ARRAY else []
+				for fi in range(mini(_last_free_text_rects.size(), ftxts.size()) - 1, -1, -1):
+					var fr := _last_free_text_rects[fi]
+					if fr.size.x > 4.0 and fr.has_point(mb.position):
+						edit_started.emit()
+						selected_free_text_idx = fi
+						free_text_selected.emit(fi)
+						var ft_d: Dictionary = ftxts[fi]
+						var fp_arr: Array = ft_d.get("pos", [512.0, 220.0])
+						var cur_fp := Vector2(float(fp_arr[0]), float(fp_arr[1])) if fp_arr.size() >= 2 else Vector2(512.0, 220.0)
+						_drag_kind = "free_text"
+						_drag_ft_idx = fi
+						_drag_offset = cur_fp - lpos
+						_nudge_kind = "free_text"
+						_nudge_wp_idx = fi
+						queue_redraw()
+						accept_event()
+						return
+
 				# 1. Figuren-Geh-Zwischenwegpunkt treffen? (für JEDE Figur unabhängig!)
 				for cid in _ordered_motion_char_ids():
 					var a_pts := _get_actor_walk_full_path_for(cid)
@@ -499,6 +560,7 @@ func _gui_input(event: InputEvent) -> void:
 				_drag_char_id = ""
 				_drag_onpc_id = ""
 				_drag_wp_idx = -1
+				_drag_ft_idx = -1
 				accept_event()
 				return
 
@@ -508,6 +570,9 @@ func _gui_input(event: InputEvent) -> void:
 		if _drag_kind == "text":
 			var np := Vector2(clampf(roundf(lpos.x + _drag_offset.x), 24.0, 1000.0), clampf(roundf(lpos.y + _drag_offset.y), 24.0, 744.0))
 			text_pos_changed.emit(np)
+		elif _drag_kind == "free_text" and _drag_ft_idx >= 0:
+			var np_ft := Vector2(clampf(roundf(lpos.x + _drag_offset.x), 36.0, 988.0), clampf(roundf(lpos.y + _drag_offset.y), 28.0, 740.0))
+			free_text_pos_changed.emit(_drag_ft_idx, np_ft)
 		elif _drag_kind == "point_dialog":
 			var np_pd := Vector2(clampf(roundf(lpos.x + _drag_offset.x), 24.0, 1000.0), clampf(roundf(lpos.y + _drag_offset.y), 24.0, 744.0))
 			_last_pdlg_center_logical = np_pd
@@ -670,6 +735,14 @@ func _apply_keyboard_nudge(delta: Vector2) -> bool:
 			var wp := apts[_nudge_wp_idx + 1] + delta
 			actor_waypoint_moved_for.emit(_nudge_id, _nudge_wp_idx, Vector2(clampf(wp.x, 8.0, 1016.0), clampf(wp.y, 8.0, 760.0)))
 			return true
+	if _nudge_kind == "free_text" and not active_substep.is_empty():
+		var ftxts: Array = active_substep.get("free_texts", []) if typeof(active_substep.get("free_texts", [])) == TYPE_ARRAY else []
+		if _nudge_wp_idx >= 0 and _nudge_wp_idx < ftxts.size() and typeof(ftxts[_nudge_wp_idx]) == TYPE_DICTIONARY:
+			var fpa: Array = (ftxts[_nudge_wp_idx] as Dictionary).get("pos", [512.0, 220.0])
+			if fpa.size() >= 2:
+				var np_f := Vector2(clampf(float(fpa[0]) + delta.x, 36.0, 988.0), clampf(float(fpa[1]) + delta.y, 28.0, 740.0))
+				free_text_pos_changed.emit(_nudge_wp_idx, np_f)
+				return true
 	if _nudge_kind == "text" and not active_substep.is_empty():
 		var tpa: Array = active_substep.get("text_pos", [512.0, 645.0])
 		if tpa.size() >= 2:
@@ -753,6 +826,11 @@ func _draw() -> void:
 			Color("#FEF08A") if is_sel_char else Color("#67E8F9")
 		)
 
+	# 2b. Boden-/Hintergrund-ObjektNPCs (layer_level <= 3, z. B. Schneeflocken am Boden – Figuren laufen drüber!)
+	for onpc_bg in scene_object_npcs:
+		if typeof(onpc_bg) == TYPE_DICTIONARY and int((onpc_bg as Dictionary).get("layer_level", 4)) <= 3:
+			_draw_preview_object_npc(onpc_bg, scale_f, font)
+
 	# 3. Platzierte Figuren (ohne Walkmap!) – mit goldenem Fokus-Rahmen & Start-Dialog-Badge!
 	for sc in scene_characters:
 		if typeof(sc) != TYPE_DICTIONARY:
@@ -784,74 +862,10 @@ func _draw() -> void:
 			draw_rect(Rect2(edge_s.x - 52.0, edge_s.y - 12.0, 104.0, 20.0), Color("#FACC15") if is_sel_c else Color("#38BDF8"), false, 1.4)
 			draw_string(font, Vector2(edge_s.x - 50.0, edge_s.y + 2.0), "⇢ Außen: %s" % str(sc.get("name", "Figur")), HORIZONTAL_ALIGNMENT_CENTER, 100.0, 10, Color("#FEF08A"))
 
-	# 4. Platzierte ObjektNPCs inkl. ziehbarer Start-/Zielpunkte, Dialog-Badges & Kurven-/Wegpunkt-Linien!
+	# 4. Vordergrund-/Luft-ObjektNPCs (layer_level >= 4, z. B. Gewitterwolken, fliegende Krähen)
 	for onpc in scene_object_npcs:
-		if typeof(onpc) != TYPE_DICTIONARY:
-			continue
-		var oid := str(onpc.get("id", ""))
-		var is_sel := (oid == selected_object_npc_id and not oid.is_empty())
-		var osp: Array = onpc.get("start_pos", [360.0, 220.0])
-		var start_l := Vector2(float(osp[0]), float(osp[1])) if osp.size() >= 2 else Vector2(360.0, 220.0)
-		var start_s := stage_to_screen(start_l)
-		var frames: Array = onpc.get("frames", [])
-		var tex: Texture2D = _load_tex(str(frames[0])) if not frames.is_empty() else null
-		var sc_f := clampf(float(onpc.get("scale", 1.0)), 0.1, 4.0)
-		var opmap: Dictionary = onpc.get("point_dialogs", {})
-
-		if str(onpc.get("behavior", "animate_in_place")) == "move_to_target":
-			var pts := _get_onpc_display_waypoints(onpc)
-			var line_col := Color("#FACC15") if is_sel else Color("#2DD4BF")
-			var line_w := 2.8 if is_sel else 2.0
-			for pi in range(pts.size() - 1):
-				draw_dashed_line(stage_to_screen(pts[pi]), stage_to_screen(pts[pi + 1]), line_col, line_w, 6.0)
-			for wi in range(1, pts.size() - 1):
-				var ws := stage_to_screen(pts[wi])
-				var wp_key := "wp_%d" % (wi - 1)
-				var odlg_cnt := (opmap.get(wp_key, []) as Array).size() if opmap.has(wp_key) else 0
-				if is_sel and selected_point_key == wp_key:
-					draw_arc(ws, 10.5, 0.0, TAU, 20, Color("#38BDF8"), 2.4)
-				draw_circle(ws, 6.5 if is_sel else 4.8, Color("#F97316") if is_sel else Color("#FB923C"))
-				draw_arc(ws, 6.5 if is_sel else 4.8, 0.0, TAU, 16, Color("#FFF7ED"), 1.4)
-				if is_sel or odlg_cnt > 0:
-					var olbl := ("P%d 💬%d" % [wi, odlg_cnt]) if odlg_cnt > 0 else ("P%d" % wi)
-					draw_string(font, Vector2(ws.x - 28.0, ws.y - 10.0), olbl, HORIZONTAL_ALIGNMENT_CENTER, 56.0, 10, Color("#FEF08A") if odlg_cnt > 0 else Color("#FDBA74"))
-			var tgt_l := pts[pts.size() - 1]
-			var tgt_s := stage_to_screen(tgt_l)
-			var tgt_r := 8.5 if is_sel else 6.8
-			var otgt_cnt := (opmap.get("target", []) as Array).size() if opmap.has("target") else 0
-			if is_sel and selected_point_key == "target":
-				draw_arc(tgt_s, tgt_r + 4.0, 0.0, TAU, 20, Color("#38BDF8"), 2.4)
-			draw_circle(tgt_s, tgt_r, line_col)
-			draw_arc(tgt_s, tgt_r, 0.0, TAU, 18, Color("#0F172A"), 1.8)
-			draw_circle(tgt_s, 2.8, Color("#0F172A"))
-			var oar := str(onpc.get("after_reach", "hide_at_target"))
-			if ObjectNpcDocument.is_offscreen_exit_mode(oar):
-				var oexit_l := ObjectNpcDocument.compute_offscreen_exit_point(tgt_l, oar)
-				draw_dashed_line(tgt_s, stage_to_screen(oexit_l), Color("#F87171"), 2.2, 5.0)
-			if is_sel or otgt_cnt > 0:
-				var osuf := (" 💬%d" % otgt_cnt) if otgt_cnt > 0 else ""
-				draw_string(font, Vector2(tgt_s.x - 62.0, tgt_s.y - 12.0), "Ziel (%d,%d)%s" % [int(tgt_l.x), int(tgt_l.y), osuf], HORIZONTAL_ALIGNMENT_CENTER, 124.0, 10, Color("#FEF08A"))
-
-		if tex != null:
-			var sw := float(tex.get_width()) * sc_f * scale_f
-			var sh := float(tex.get_height()) * sc_f * scale_f
-			var trect := Rect2(start_s.x - sw * 0.5, start_s.y - sh * 0.5, sw, sh)
-			draw_texture_rect(tex, trect, false)
-			if is_sel:
-				draw_rect(trect.grow(3.0), Color("#FACC15"), false, 2.2)
-		else:
-			draw_circle(start_s, 14.0, Color("#14B8A6"))
-			draw_arc(start_s, 14.0, 0.0, TAU, 20, Color("#FACC15") if is_sel else Color("#CCFBF1"), 2.2 if is_sel else 1.6)
-		var ostart_cnt := (opmap.get("start", []) as Array).size() if opmap.has("start") else 0
-		if is_sel and selected_point_key == "start":
-			draw_arc(start_s, 18.0, 0.0, TAU, 20, Color("#38BDF8"), 2.0)
-		var lbl_col := Color("#FEF08A") if is_sel else Color("#5EEAD4")
-		var o_name_lbl := "🐦 %s" % str(onpc.get("name", "ObjektNPC"))
-		if ostart_cnt > 0:
-			o_name_lbl += " 💬%d" % ostart_cnt
-		if bool(onpc.get("persist_across_substeps", false)):
-			o_name_lbl += " ↻"
-		draw_string(font, Vector2(start_s.x - 75.0, start_s.y - 18.0), o_name_lbl, HORIZONTAL_ALIGNMENT_CENTER, 150.0, 11, lbl_col)
+		if typeof(onpc) == TYPE_DICTIONARY and int((onpc as Dictionary).get("layer_level", 4)) >= 4:
+			_draw_preview_object_npc(onpc, scale_f, font)
 
 	# 5. Frei ziehbare Textbox des aktuellen Unterschritts
 	_last_text_rect_screen = Rect2()
@@ -897,6 +911,9 @@ func _draw() -> void:
 			draw_string(step_font, pos, ln, HORIZONTAL_ALIGNMENT_CENTER, box.size.x - pad_x * 2.0, fsize, text_col)
 			ty += line_h
 
+	# 5a. Bis zu 5 freie Szenen-/Ereignis-/Off-Stimmen-Textfelder (v2.1.3)
+	_draw_preview_free_texts(bundle, stage_rect, scale_f, font)
+
 	# 5b. Live-Vorschau des gerade ausgewählten Start-/Wegpunkt-Dialogs (Figuren, NPCs & ObjektNPCs)
 	_draw_preview_point_dialog(bundle, stage_rect, scale_f, font)
 
@@ -906,6 +923,144 @@ func _draw() -> void:
 		draw_rect(br, Color(0.05, 0.05, 0.08, 0.85), true)
 		draw_rect(br, Color("#94A3B8"), false, 1.0)
 		draw_string(font, Vector2(br.position.x + 6.0, br.end.y - 6.0), "◐ Blende: Black.bmp", HORIZONTAL_ALIGNMENT_LEFT, 156.0, 11, Color("#E2E8F0"))
+
+
+func _draw_preview_object_npc(onpc: Dictionary, scale_f: float, font: Font) -> void:
+	var oid := str(onpc.get("id", ""))
+	var is_sel := (oid == selected_object_npc_id and not oid.is_empty())
+	var osp: Array = onpc.get("start_pos", [360.0, 220.0])
+	var start_l := Vector2(float(osp[0]), float(osp[1])) if osp.size() >= 2 else Vector2(360.0, 220.0)
+	var start_s := stage_to_screen(start_l)
+	var frames: Array = onpc.get("frames", [])
+	var tex: Texture2D = _load_tex(str(frames[0])) if not frames.is_empty() else null
+	var sc_f := clampf(float(onpc.get("scale", 1.0)), 0.1, 4.0)
+	var opmap: Dictionary = onpc.get("point_dialogs", {})
+
+	if str(onpc.get("behavior", "animate_in_place")) == "move_to_target":
+		var pts := _get_onpc_display_waypoints(onpc)
+		var line_col := Color("#FACC15") if is_sel else Color("#2DD4BF")
+		var line_w := 2.8 if is_sel else 2.0
+		for pi in range(pts.size() - 1):
+			draw_dashed_line(stage_to_screen(pts[pi]), stage_to_screen(pts[pi + 1]), line_col, line_w, 6.0)
+		for wi in range(1, pts.size() - 1):
+			var ws := stage_to_screen(pts[wi])
+			var wp_key := "wp_%d" % (wi - 1)
+			var odlg_cnt := (opmap.get(wp_key, []) as Array).size() if opmap.has(wp_key) else 0
+			if is_sel and selected_point_key == wp_key:
+				draw_arc(ws, 10.5, 0.0, TAU, 20, Color("#38BDF8"), 2.4)
+			draw_circle(ws, 6.5 if is_sel else 4.8, Color("#F97316") if is_sel else Color("#FB923C"))
+			draw_arc(ws, 6.5 if is_sel else 4.8, 0.0, TAU, 16, Color("#FFF7ED"), 1.4)
+			if is_sel or odlg_cnt > 0:
+				var olbl := ("P%d 💬%d" % [wi, odlg_cnt]) if odlg_cnt > 0 else ("P%d" % wi)
+				draw_string(font, Vector2(ws.x - 28.0, ws.y - 10.0), olbl, HORIZONTAL_ALIGNMENT_CENTER, 56.0, 10, Color("#FEF08A") if odlg_cnt > 0 else Color("#FDBA74"))
+		var tgt_l := pts[pts.size() - 1]
+		var tgt_s := stage_to_screen(tgt_l)
+		var tgt_r := 8.5 if is_sel else 6.8
+		var otgt_cnt := (opmap.get("target", []) as Array).size() if opmap.has("target") else 0
+		if is_sel and selected_point_key == "target":
+			draw_arc(tgt_s, tgt_r + 4.0, 0.0, TAU, 20, Color("#38BDF8"), 2.4)
+		draw_circle(tgt_s, tgt_r, line_col)
+		draw_arc(tgt_s, tgt_r, 0.0, TAU, 18, Color("#0F172A"), 1.8)
+		draw_circle(tgt_s, 2.8, Color("#0F172A"))
+		var oar := str(onpc.get("after_reach", "hide_at_target"))
+		if ObjectNpcDocument.is_offscreen_exit_mode(oar):
+			var oexit_l := ObjectNpcDocument.compute_offscreen_exit_point(tgt_l, oar)
+			draw_dashed_line(tgt_s, stage_to_screen(oexit_l), Color("#F87171"), 2.2, 5.0)
+		if is_sel or otgt_cnt > 0:
+			var osuf := (" 💬%d" % otgt_cnt) if otgt_cnt > 0 else ""
+			draw_string(font, Vector2(tgt_s.x - 62.0, tgt_s.y - 12.0), "Ziel (%d,%d)%s" % [int(tgt_l.x), int(tgt_l.y), osuf], HORIZONTAL_ALIGNMENT_CENTER, 124.0, 10, Color("#FEF08A"))
+
+	if tex != null:
+		var sw := float(tex.get_width()) * sc_f * scale_f
+		var sh := float(tex.get_height()) * sc_f * scale_f
+		var trect := Rect2(start_s.x - sw * 0.5, start_s.y - sh * 0.5, sw, sh)
+		draw_texture_rect(tex, trect, false)
+		if is_sel:
+			draw_rect(trect.grow(3.0), Color("#FACC15"), false, 2.2)
+	else:
+		draw_circle(start_s, 14.0, Color("#14B8A6"))
+		draw_arc(start_s, 14.0, 0.0, TAU, 20, Color("#FACC15") if is_sel else Color("#CCFBF1"), 2.2 if is_sel else 1.6)
+	var ostart_cnt := (opmap.get("start", []) as Array).size() if opmap.has("start") else 0
+	if is_sel and selected_point_key == "start":
+		draw_arc(start_s, 18.0, 0.0, TAU, 20, Color("#38BDF8"), 2.0)
+	var lbl_col := Color("#FEF08A") if is_sel else Color("#5EEAD4")
+	var o_name_lbl := "🐦 %s" % str(onpc.get("name", "ObjektNPC"))
+	if int(onpc.get("layer_level", 4)) <= 3:
+		o_name_lbl += " ⬇"
+	if ostart_cnt > 0:
+		o_name_lbl += " 💬%d" % ostart_cnt
+	if bool(onpc.get("persist_across_substeps", false)):
+		o_name_lbl += " ↻"
+	draw_string(font, Vector2(start_s.x - 85.0, start_s.y - 18.0), o_name_lbl, HORIZONTAL_ALIGNMENT_CENTER, 170.0, 11, lbl_col)
+
+
+func _draw_preview_free_texts(bundle: Dictionary, stage_rect: Rect2, scale_f: float, fallback_font: Font) -> void:
+	_last_free_text_rects.clear()
+	if active_substep.is_empty():
+		return
+	var ftxts: Variant = active_substep.get("free_texts", [])
+	if typeof(ftxts) != TYPE_ARRAY:
+		return
+	var arr: Array = ftxts
+	for i in range(arr.size()):
+		if typeof(arr[i]) != TYPE_DICTIONARY:
+			_last_free_text_rects.append(Rect2())
+			continue
+		var ft: Dictionary = arr[i]
+		var txt := str(ft.get("text", "")).strip_edges()
+		if txt.is_empty():
+			txt = "(Szenen-Text %d)" % (i + 1)
+		var eff_fid := free_text_font_override_id if (free_text_font_override_idx == i and not free_text_font_override_id.is_empty()) else str(ft.get("font_id", ""))
+		var ft_font := FontManager.load_font(eff_fid, bundle)
+		if ft_font == null:
+			ft_font = fallback_font
+		var fsize := clampi(int(roundf(float(ft.get("font_size", 24)) * scale_f)), 10, 64)
+		var text_col := Color.html(str(ft.get("text_color", "#FFF1A8")))
+		var out_col := Color.html(str(ft.get("outline_color", "#000000")))
+		var out_sz := clampi(int(roundf(float(ft.get("outline_size", 3)) * scale_f)), 0, 14)
+		var show_bg := bool(ft.get("show_bg", true))
+		var bg_col := Color.html(str(ft.get("bg_color", "#0A0F1A")))
+		bg_col.a = clampf(float(ft.get("bg_alpha", 0.84)), 0.0, 1.0)
+
+		var pa: Array = ft.get("pos", [512.0, 220.0])
+		var lx := float(pa[0]) if pa.size() >= 2 else 512.0
+		var ly := float(pa[1]) if pa.size() >= 2 else 220.0
+		var desired_w := clampf(float(ft.get("width", 380.0)), 120.0, 960.0) * scale_f
+		var pad_x := 14.0 * scale_f
+		var wrapped := _wrap_lines(ft_font, txt, fsize, maxf(80.0, desired_w - pad_x * 2.0))
+		var longest := 80.0 * scale_f
+		for fln in wrapped:
+			longest = maxf(longest, ft_font.get_string_size(fln, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x)
+		var box_w := clampf(longest + pad_x * 2.0, 110.0 * scale_f, minf(desired_w, stage_rect.size.x - 16.0))
+		var line_h := float(fsize) + 6.0 * scale_f
+		var box_h := clampf(14.0 * scale_f + float(wrapped.size()) * line_h + 10.0 * scale_f, 34.0 * scale_f, stage_rect.size.y - 16.0)
+		var cs := stage_to_screen(Vector2(lx, ly))
+		var bx := clampf(cs.x - box_w * 0.5, stage_rect.position.x + 8.0, maxf(stage_rect.position.x + 8.0, stage_rect.end.x - box_w - 8.0))
+		var by := clampf(cs.y - box_h * 0.5, stage_rect.position.y + 8.0, maxf(stage_rect.position.y + 8.0, stage_rect.end.y - box_h - 8.0))
+		var box := Rect2(bx, by, box_w, box_h)
+		_last_free_text_rects.append(box)
+
+		if show_bg and bg_col.a > 0.01:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = bg_col
+			sb.corner_radius_top_left = 8
+			sb.corner_radius_top_right = 8
+			sb.corner_radius_bottom_left = 8
+			sb.corner_radius_bottom_right = 8
+			draw_style_box(sb, box)
+		var is_sel_ft := (i == selected_free_text_idx)
+		draw_rect(box.grow(2.0), Color("#FACC15") if is_sel_ft else Color("#C084FC"), false, 2.0 if is_sel_ft else 1.4)
+		draw_string(fallback_font, Vector2(box.position.x + 4.0, box.position.y - 4.0), "✦ Szenen-Text #%d (ziehbar)" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, 210.0, 10, Color("#FEF08A") if is_sel_ft else Color("#E9D5FF"))
+
+		var ty := box.position.y + float(fsize) + 8.0 * scale_f
+		for fln in wrapped:
+			if ty > box.end.y - 3.0:
+				break
+			var tpos := Vector2(box.position.x + pad_x, ty)
+			if out_sz > 0:
+				draw_string_outline(ft_font, tpos, fln, HORIZONTAL_ALIGNMENT_CENTER, box.size.x - pad_x * 2.0, fsize, out_sz, out_col)
+			draw_string(ft_font, tpos, fln, HORIZONTAL_ALIGNMENT_CENTER, box.size.x - pad_x * 2.0, fsize, text_col)
+			ty += line_h
 
 
 func _draw_preview_point_dialog(bundle: Dictionary, stage_rect: Rect2, scale_f: float, fallback_font: Font) -> void:

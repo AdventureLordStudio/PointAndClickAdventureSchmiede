@@ -35,6 +35,136 @@ const ACTOR_ACTIONS := [
 	{"id": "walk_to", "label": "Gehen bis Zielpunkt"},
 ]
 
+const MAX_FREE_SCENE_TEXTS := 5
+
+
+static func create_free_scene_text(text: String = "Text …", pos: Vector2 = Vector2(512.0, 220.0)) -> Dictionary:
+	return {
+		"id": IdGenerator.generate("ftxt", "szenentext"),
+		"text": text,
+		"pos": [clampf(roundf(pos.x), 36.0, 988.0), clampf(roundf(pos.y), 28.0, 740.0)],
+		"width": 380.0,
+		"font_id": FontManager.DEFAULT_DIALOG_FONT_ID,
+		"font_size": 24,
+		"text_color": "#FFF1A8",
+		"outline_color": "#000000",
+		"outline_size": 3,
+		"show_bg": true,
+		"bg_color": "#0A0F1A",
+		"bg_alpha": 0.84,
+		"start_delay_sec": 0.0,
+		"duration_sec": 0.0, # 0.0 = bleibt den gesamten Unterschritt sichtbar
+	}
+
+
+static func normalize_free_scene_texts(raw: Variant) -> Array:
+	var out: Array = []
+	if typeof(raw) != TYPE_ARRAY:
+		return out
+	for item in (raw as Array):
+		if out.size() >= MAX_FREE_SCENE_TEXTS:
+			break
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = item
+		var raw_p: Variant = d.get("pos", [512.0, 220.0])
+		var px := 512.0
+		var py := 220.0
+		if typeof(raw_p) == TYPE_ARRAY and (raw_p as Array).size() >= 2:
+			px = clampf(float((raw_p as Array)[0]), 36.0, 988.0)
+			py = clampf(float((raw_p as Array)[1]), 28.0, 740.0)
+		var fid := str(d.get("font_id", FontManager.DEFAULT_DIALOG_FONT_ID)).strip_edges()
+		if fid.is_empty():
+			fid = FontManager.DEFAULT_DIALOG_FONT_ID
+		var entry := {
+			"id": str(d.get("id", "")).strip_edges() if not str(d.get("id", "")).strip_edges().is_empty() else IdGenerator.generate("ftxt", "szenentext"),
+			"text": str(d.get("text", "")),
+			"pos": [roundf(px), roundf(py)],
+			"width": clampf(float(d.get("width", 380.0)), 120.0, 960.0),
+			"font_id": fid,
+			"font_size": clampi(int(d.get("font_size", 24)), 10, 64),
+			"text_color": str(d.get("text_color", "#FFF1A8")) if not str(d.get("text_color", "")).strip_edges().is_empty() else "#FFF1A8",
+			"outline_color": str(d.get("outline_color", "#000000")) if not str(d.get("outline_color", "")).strip_edges().is_empty() else "#000000",
+			"outline_size": clampi(int(d.get("outline_size", 3)), 0, 12),
+			"show_bg": bool(d.get("show_bg", true)),
+			"bg_color": str(d.get("bg_color", "#0A0F1A")) if not str(d.get("bg_color", "")).strip_edges().is_empty() else "#0A0F1A",
+			"bg_alpha": clampf(float(d.get("bg_alpha", 0.84)), 0.0, 1.0),
+			"start_delay_sec": maxf(0.0, float(d.get("start_delay_sec", 0.0))),
+			"duration_sec": maxf(0.0, float(d.get("duration_sec", 0.0))),
+		}
+		out.append(entry)
+	return out
+
+
+static func add_free_scene_text(sub: Dictionary, text: String = "* * EFFEKT * *", pos: Vector2 = Vector2(-1.0, -1.0)) -> Dictionary:
+	ensure_substep_defaults(sub)
+	var arr: Array = sub["free_texts"]
+	if arr.size() >= MAX_FREE_SCENE_TEXTS:
+		return {}
+	var p := pos
+	if p.x < 0.0 or p.y < 0.0:
+		var presets := [
+			Vector2(512.0, 180.0),
+			Vector2(280.0, 260.0),
+			Vector2(744.0, 260.0),
+			Vector2(310.0, 420.0),
+			Vector2(714.0, 420.0),
+		]
+		p = presets[mini(arr.size(), presets.size() - 1)]
+	var created := create_free_scene_text(text, p)
+	arr.append(created)
+	return created
+
+
+static func remove_free_scene_text(sub: Dictionary, idx: int) -> bool:
+	ensure_substep_defaults(sub)
+	var arr: Array = sub["free_texts"]
+	if idx < 0 or idx >= arr.size():
+		return false
+	arr.remove_at(idx)
+	return true
+
+
+static func create_object_npc_control(
+	target_mode: String = "group",
+	target_value: String = "",
+	action: String = "hide",
+	delay_sec: float = 0.0
+) -> Dictionary:
+	var cmode := target_mode if target_mode in ["group", "id"] else "group"
+	var cact := action if action in ["keep", "hide", "restart"] else "keep"
+	return {
+		"id": IdGenerator.generate("onpc_ctrl", "regel"),
+		"target_mode": cmode,
+		"target_value": target_value.strip_edges(),
+		"action": cact,
+		"delay_sec": maxf(0.0, delay_sec),
+	}
+
+
+static func normalize_object_npc_controls(raw: Variant) -> Array:
+	var out: Array = []
+	if typeof(raw) != TYPE_ARRAY:
+		return out
+	for item in (raw as Array):
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = item
+		var cmode := str(d.get("target_mode", "group"))
+		if not (cmode in ["group", "id"]):
+			cmode = "group"
+		var cact := str(d.get("action", "keep"))
+		if not (cact in ["keep", "hide", "restart"]):
+			cact = "keep"
+		out.append({
+			"id": str(d.get("id", "")).strip_edges() if not str(d.get("id", "")).strip_edges().is_empty() else IdGenerator.generate("onpc_ctrl", "regel"),
+			"target_mode": cmode,
+			"target_value": str(d.get("target_value", "")).strip_edges(),
+			"action": cact,
+			"delay_sec": maxf(0.0, float(d.get("delay_sec", 0.0))),
+		})
+	return out
+
 
 static func percent_to_db(pct: float) -> float:
 	var clamped := clampf(pct, 0.0, 150.0)
@@ -113,6 +243,7 @@ static func create_default_substep(text: String = "Hier steht dein Text …") ->
 		"text_color": "#FFFFFF",
 		"outline_color": "#000000",
 		"outline_size": 3,
+		"free_texts": [], # v2.1.3: Bis zu 5 freie Szenen-/Ereignis-/Off-Stimmen-Textfelder!
 		"actor_character_id": "",
 		"actor_action": "none", # "none", "stand_look", "walk_to"
 		"actor_facing": "front",
@@ -127,6 +258,7 @@ static func create_default_substep(text: String = "Hier steht dein Text …") ->
 		"char_start_overrides": {}, # char_id -> [x, y] (Start-Überschreibung nur für DIESEN Unterschritt!)
 		"char_facing_overrides": {}, # char_id -> facing (nur für DIESEN Unterschritt!)
 		"object_npcs": [], # ObjektNPCs, die exakt bei diesem Unterschritt starten
+		"object_npc_controls": [], # v2.1.3: Steuerung bestehender/dauerhafter ObjektNPCs (keep/hide/restart + Verzögerung)
 		"voice_file": "",
 		"voice_volume_pct": 100,
 		"audio_tracks": create_default_audio_tracks(),
@@ -181,6 +313,7 @@ static func ensure_substep_defaults(sub: Dictionary) -> Dictionary:
 		sub["outline_color"] = "#000000"
 	if not sub.has("outline_size"):
 		sub["outline_size"] = 3
+	sub["free_texts"] = normalize_free_scene_texts(sub.get("free_texts", []))
 	if not sub.has("actor_character_id"):
 		sub["actor_character_id"] = ""
 	if not sub.has("actor_action") or not (str(sub["actor_action"]) in ["none", "stand_look", "walk_to"]):
@@ -226,6 +359,7 @@ static func ensure_substep_defaults(sub: Dictionary) -> Dictionary:
 		}
 	if not sub.has("object_npcs") or typeof(sub["object_npcs"]) != TYPE_ARRAY:
 		sub["object_npcs"] = []
+	sub["object_npc_controls"] = normalize_object_npc_controls(sub.get("object_npc_controls", []))
 	if not sub.has("voice_file"):
 		sub["voice_file"] = str(sub.get("audio_file", ""))
 	if not sub.has("voice_volume_pct"):
@@ -941,6 +1075,7 @@ static func _make_flat_entry(
 		"scene_characters": (ms.get("scene_characters", []) as Array).duplicate(true),
 		"main_object_npcs": (ms.get("object_npcs", []) as Array).duplicate(true),
 		"sub_object_npcs": (sub.get("object_npcs", []) as Array).duplicate(true),
+		"object_npc_controls": normalize_object_npc_controls(sub.get("object_npc_controls", [])),
 		"is_first_in_main": is_first_in_main,
 		"fade_after_this_step": fade_after,
 		"main_audio_tracks": (ms.get("audio_tracks", create_default_audio_tracks()) as Dictionary).duplicate(true),
@@ -955,6 +1090,7 @@ static func _make_flat_entry(
 		"text_color": str(sub.get("text_color", "#FFFFFF")),
 		"outline_color": str(sub.get("outline_color", "#000000")),
 		"outline_size": int(sub.get("outline_size", 3)),
+		"free_texts": normalize_free_scene_texts(sub.get("free_texts", [])),
 		"actor_character_id": str(sub.get("actor_character_id", "")),
 		"actor_action": str(sub.get("actor_action", "none")),
 		"actor_facing": str(sub.get("actor_facing", "front")),

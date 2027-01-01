@@ -164,34 +164,20 @@ func _run_all() -> void:
 		"Button '↺ Über Kopf' setzt verschobenen Dialog sauber auf Automatik zurück")
 
 	# ------------------------------------------------------------------
-	# 3. Teils-Vollbild-Geometrie & Vollbild-Sequenz-Test
+	# 3. Fenster-Profile (*X3, ab v2.1.3 statt Teils-Vollbild) & Test-Panel
 	# ------------------------------------------------------------------
-	print("[3] Teils-Vollbild im Prolog-Editor & Vollbild-Präsentation im Sequenz-Test")
-	_assert(story_panel.partial_fullscreen_btn != null, "Prolog/Epilog/Zwischensequenz-Editor besitzt '⛶ Teils-Vollbild'-Button")
+	print("[3] Fenster-Profile (*X3) & reguläres Test-Panel (v2.1.1 Standard)")
+	_assert(story_panel.window_profile_option != null and story_panel.save_window_profile_btn != null,
+		"Prolog/Epilog/Zwischensequenz-Editor besitzt gemeinsame Fenster-Profile (*X3) + Fixier-Button")
 	var shell: Control = load("res://src/ui/single_window_shell.tscn").instantiate()
 	root.add_child(shell)
-	# FullHD 1920×1080: Werkzeuge-Button (~206 px links) & Reihe 1 (~38 px oben) bleiben frei!
-	var r_fhd: Rect2i = shell.compute_story_partial_fullscreen_rect(Vector2i(0, 0), Vector2i(1920, 1080), 206, 38, 76, 26)
-	_assert(r_fhd.position.x >= 206 and r_fhd.position.y >= 38,
-		"FullHD Teils-Vollbild lässt Reihe 1 & '☰ Werkzeuge' komplett frei (pos=%s)" % str(r_fhd.position))
-	_assert(r_fhd.size.x >= 1700 and r_fhd.size.y >= 1000,
-		"FullHD Teils-Vollbild nutzt volle Restfläche ohne Abschneiden (size=%s)" % str(r_fhd.size))
-	# Schmalerer Laptop 1280×720: startet unterhalb der kompletten Kopfzeile (y >= 78) über volle Breite!
-	var r_hd: Rect2i = shell.compute_story_partial_fullscreen_rect(Vector2i(0, 0), Vector2i(1280, 720), 206, 38, 76, 26)
-	_assert(r_hd.position.y >= 78 and r_hd.size.x >= 1260,
-		"Kleiner Bildschirm startet unterhalb '☰ Werkzeuge' über volle Breite (pos=%s, size=%s)" % [str(r_hd.position), str(r_hd.size)])
-
+	_assert(shell.has_method("apply_story_window_profile") and shell.has_method("save_story_window_profile"),
+		"SingleWindowShell stellt apply_story_window_profile & save_story_window_profile bereit")
 	var test_panel: Control = load("res://src/editors/testing/test_mode_panel.tscn").instantiate()
 	root.add_child(test_panel)
-	test_panel.set_story_fullscreen_presentation(true)
 	var left_scroll := test_panel.get_node_or_null("RootMargin/Columns/LeftScroll") as Control
-	_assert(left_scroll != null and not left_scroll.visible,
-		"Vollbild-Sequenztest blendet linke Debug-Leiste sauber aus")
-	_assert(test_panel._exit_fullscreen_btn != null and test_panel._exit_fullscreen_btn.visible,
-		"Vollbild-Sequenztest zeigt '✕ Vollbild beenden (Esc)'-Button an")
-	test_panel.set_story_fullscreen_presentation(false)
-	_assert(left_scroll.visible and not test_panel._exit_fullscreen_btn.visible,
-		"Normaler Testmodus stellt linke Leiste sauber wieder her")
+	_assert(left_scroll != null and left_scroll.visible,
+		"Testmodus-Fenster bleibt im regulären v2.1.1-Fenstermodus mit sichtbarer Leiste")
 
 	# ------------------------------------------------------------------
 	# 4. Bugfix Sprech- & Geh-Animation in Prolog / Epilog / Zwischensequenzen

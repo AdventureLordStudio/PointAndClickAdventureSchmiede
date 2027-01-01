@@ -64,6 +64,17 @@ const VALID_ACTOR_AFTER_REACH_IDS := [
 	"exit_left", "exit_right", "exit_bottom", "exit_top",
 ]
 
+const STORY_LAYER_OPTIONS := [
+	{"level": 2, "label": "Hinter Figuren (Boden / Schnee – Figuren laufen drüber)"},
+	{"level": 4, "label": "Vor Figuren (Luft / Wolken / Vordergrund)"},
+]
+
+const CONTROL_ACTIONS := [
+	{"id": "keep", "label": "Weiterlaufen / liegen lassen"},
+	{"id": "hide", "label": "Ausblenden / entfernen"},
+	{"id": "restart", "label": "Neu starten (nochmal von oben / Start starten)"},
+]
+
 const OFFSCREEN_MIN_X := -180.0
 const OFFSCREEN_MAX_X := 1204.0
 const OFFSCREEN_MIN_Y := -180.0
@@ -282,6 +293,7 @@ static func instantiate_from_library(
 	ensure_defaults(tpl)
 	var inst := create_object_npc(str(tpl.get("name", "ObjektNPC")), start_pos, active_state)
 	inst["template_id"] = str(tpl.get("id", ""))
+	inst["group_name"] = str(tpl.get("group_name", "")).strip_edges()
 	inst["category"] = str(tpl.get("category", "tiere"))
 	inst["frames"] = (tpl.get("frames", []) as Array).duplicate()
 	inst["frame_interval_sec"] = float(tpl.get("frame_interval_sec", 0.25))
@@ -614,6 +626,7 @@ static func create_object_npc(
 	return {
 		"id": IdGenerator.generate("objnpc", clean_name),
 		"name": clean_name,
+		"group_name": "", # Optionaler Gruppenname (z. B. „Schneeflocken“), um mehrere ObjektNPCs gemeinsam ein-/auszublenden oder neu zu starten!
 		"category": "tiere",
 		"template_id": "",
 		"frames": [], # 1 oder mehrere BMP/PNG-Bilder (GIF beim Import automatisch als PNG-Frames!)
@@ -648,6 +661,10 @@ static func ensure_defaults(entry: Dictionary) -> Dictionary:
 		entry["id"] = IdGenerator.generate("objnpc", "objektnpc")
 	if not entry.has("name") or str(entry["name"]).strip_edges().is_empty():
 		entry["name"] = "ObjektNPC"
+	if not entry.has("group_name"):
+		entry["group_name"] = ""
+	else:
+		entry["group_name"] = str(entry["group_name"]).strip_edges()
 	if not entry.has("category") or str(entry["category"]).is_empty():
 		entry["category"] = "tiere"
 	if not entry.has("template_id"):
@@ -756,6 +773,7 @@ static func create_runtime_state(entry: Dictionary, state_key: String = "A", aut
 	var rt := {
 		"id": str(entry["id"]),
 		"name": str(entry["name"]),
+		"group_name": str(entry.get("group_name", "")).strip_edges(),
 		"frames": (entry["frames"] as Array).duplicate(),
 		"frame_interval_sec": maxf(0.03, float(entry.get("frame_interval_sec", 0.25))),
 		"frame_index": 0,
@@ -771,6 +789,7 @@ static func create_runtime_state(entry: Dictionary, state_key: String = "A", aut
 		"after_reach": str(entry.get("after_reach", "hide")),
 		"point_dialogs": p_dialogs,
 		"text_color": str(entry.get("text_color", "#67E8F9")),
+		"initial_start_delay_sec": delay_s,
 		"start_delay_rem": delay_s,
 		"persist_across_substeps": bool(entry.get("persist_across_substeps", false)),
 		"start_dialogs_fired": false,
@@ -800,6 +819,57 @@ static func create_runtime_state(entry: Dictionary, state_key: String = "A", aut
 	if starts_now and delay_s <= 0.0:
 		_trigger_point_dialogs(rt, "start")
 	return rt
+
+
+static func matches_control_target(rt: Dictionary, target_mode: String, target_value: String) -> bool:
+	var val := target_value.strip_edges()
+	if val.is_empty():
+		return false
+	if target_mode == "id":
+		return str(rt.get("id", "")) == val
+	var grp := str(rt.get("group_name", "")).strip_edges()
+	if not grp.is_empty() and grp.to_lower() == val.to_lower():
+		return true
+	return str(rt.get("name", "")).strip_edges().to_lower() == val.to_lower()
+
+
+static func hide_runtime_state(rt: Dictionary) -> void:
+	## Blendet einen bestehenden/liegenden ObjektNPC in einem späteren Unterschritt sauber aus.
+	rt["visible"] = false
+	rt["alpha"] = 0.0
+	rt["moving"] = false
+	rt["finished"] = true
+	rt["fading_out"] = false
+	rt["exiting_offscreen"] = false
+	rt["paused_for_dialog"] = false
+	rt["active_dialog_queue"] = []
+	rt["active_dialog_line"] = {}
+	rt["active_dialog_timer"] = 0.0
+
+
+static func restart_runtime_state(rt: Dictionary) -> void:
+	## Startet einen bestehenden/ausgeblendeten ObjektNPC erneut von seiner Startposition
+	## (inkl. ursprünglicher Wellen-Verzögerung initial_start_delay_sec – ideal für 5+4 Schneeflocken!).
+	var start_v: Vector2 = rt.get("start_pos", Vector2(360.0, 220.0))
+	var delay_s := maxf(0.0, float(rt.get("initial_start_delay_sec", 0.0)))
+	rt["pos"] = start_v
+	rt["path_index"] = 1
+	rt["visible"] = true
+	rt["alpha"] = 1.0
+	rt["finished"] = false
+	rt["fading_out"] = false
+	rt["exiting_offscreen"] = false
+	rt["triggered"] = true
+	rt["moving"] = (str(rt.get("behavior", "animate_in_place")) == "move_to_target")
+	rt["start_delay_rem"] = delay_s
+	rt["start_dialogs_fired"] = false
+	rt["target_reached_pending_after"] = false
+	rt["paused_for_dialog"] = false
+	rt["active_dialog_queue"] = []
+	rt["active_dialog_line"] = {}
+	rt["active_dialog_timer"] = 0.0
+	if delay_s <= 0.0:
+		_trigger_point_dialogs(rt, "start")
 
 
 static func trigger_runtime_state(rt: Dictionary) -> bool:

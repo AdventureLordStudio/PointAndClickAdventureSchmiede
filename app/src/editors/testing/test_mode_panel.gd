@@ -54,15 +54,12 @@ extends Control
 
 signal epilog_test_closed()
 signal single_section_test_closed()
-signal fullscreen_exit_requested()
 
 var session: AdventureSession = AdventureSession.new()
 var _active_verb: String = "walk"
 var _selected_inventory_item_id: String = ""
 var _inv_page_offset: int = 0
 var _start_inv_checks: Dictionary = {} # item_id -> CheckBox
-var _story_fullscreen_active: bool = false
-var _exit_fullscreen_btn: Button
 
 
 func _ready() -> void:
@@ -83,17 +80,6 @@ func _ready() -> void:
 		stage_view.show_debug_hotspots = v
 		stage_view.queue_redraw()
 	)
-
-	# v2.1.2: Vollbild-Beenden-Button in der Kopfzeile der Test-Bühne (für Prolog/Epilog/Zwischensequenz-Vollbild)
-	if phase_status_label != null and phase_status_label.get_parent() != null:
-		_exit_fullscreen_btn = Button.new()
-		_exit_fullscreen_btn.text = "✕ Vollbild beenden (Esc)"
-		_exit_fullscreen_btn.visible = false
-		_exit_fullscreen_btn.pressed.connect(func() -> void:
-			session.stop_session()
-			fullscreen_exit_requested.emit()
-		)
-		phase_status_label.get_parent().add_child(_exit_fullscreen_btn)
 
 	verb_walk_btn.pressed.connect(func() -> void: _set_verb("walk"))
 	verb_look_btn.pressed.connect(func() -> void: _set_verb("look"))
@@ -145,36 +131,6 @@ func _ready() -> void:
 	session.log_event.connect(func(_msg: String) -> void: _refresh_log())
 
 	_set_verb("walk")
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not _story_fullscreen_active or not is_visible_in_tree():
-		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		session.stop_session()
-		fullscreen_exit_requested.emit()
-		get_viewport().set_input_as_handled()
-
-
-func set_story_fullscreen_presentation(enabled: bool) -> void:
-	## Blendet im Vollbild-Test von Prolog / Epilog / Zwischensequenzen die linke Debug-Leiste
-	## & das Ereignisprotokoll aus, damit die 1024×768-Sequenz bildschirmfüllend abgespielt wird.
-	_story_fullscreen_active = enabled
-	var left_scroll := get_node_or_null("RootMargin/Columns/LeftScroll")
-	if left_scroll is Control:
-		(left_scroll as Control).visible = not enabled
-	if log_label != null and log_label.get_parent() is Control:
-		(log_label.get_parent() as Control).visible = not enabled
-	if show_hotspots_debug_check != null:
-		show_hotspots_debug_check.visible = not enabled
-	if lock_status_label != null:
-		lock_status_label.visible = not enabled
-	if trigger_epilog_btn != null:
-		trigger_epilog_btn.visible = not enabled
-	if _exit_fullscreen_btn != null:
-		_exit_fullscreen_btn.visible = enabled
-	if stage_view != null:
-		stage_view.queue_redraw()
 
 
 func refresh_from_project() -> void:

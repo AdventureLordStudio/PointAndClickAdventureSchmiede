@@ -831,7 +831,12 @@ func _draw_story_sequence_overlay(stage_rect: Rect2, scale_f: float, fallback_fo
 	elif str(session.active_story_sequence.get("kind", "")) in ["prolog", "epilog"]:
 		draw_rect(stage_rect, Color(0.05, 0.07, 0.11, 0.94), true)
 
-	# Walkmap-freie Figuren / NPCs dieses Hauptschritts (nach Y sortiert, inkl. Lauf-/Sprechanimation & Ausblenden!)
+	# 1. Boden-/Hintergrund-ObjektNPCs (layer_level <= 3, z. B. am Boden liegende Schneeflocken – Figuren laufen drüber!)
+	for srt_bg in session.story_object_npcs:
+		if typeof(srt_bg) == TYPE_DICTIONARY and bool(srt_bg.get("visible", true)) and int(srt_bg.get("layer_level", 4)) <= 3:
+			_draw_object_npc(srt_bg, stage_rect, scale_f, fallback_font)
+
+	# 2. Walkmap-freie Figuren / NPCs dieses Hauptschritts (nach Y sortiert, inkl. Lauf-/Sprechanimation & Ausblenden!)
 	var speaker_cid := str(step.get("speaker_character_id", "")).strip_edges()
 	var chars_to_draw: Array[Dictionary] = []
 	for cid_k in session.story_characters.keys():
@@ -860,9 +865,9 @@ func _draw_story_sequence_overlay(stage_rect: Rect2, scale_f: float, fallback_fo
 			"anim_elapsed_sec": float(cd.get("anim_elapsed_sec", _anim_clock_sec)),
 		}, false, stage_rect, scale_f, fallback_font)
 
-	# Bewegliche ObjektNPCs in Prolog / Epilog / Zwischensequenz (z. B. fliegende Krähen, Zauberstab, Schneeflocken)
+	# 3. Vordergrund-/Luft-ObjektNPCs (layer_level >= 4, z. B. Gewitterwolken, fliegende Krähen, Zauberstab)
 	for srt in session.story_object_npcs:
-		if typeof(srt) == TYPE_DICTIONARY and bool(srt.get("visible", true)):
+		if typeof(srt) == TYPE_DICTIONARY and bool(srt.get("visible", true)) and int(srt.get("layer_level", 4)) >= 4:
 			_draw_object_npc(srt, stage_rect, scale_f, fallback_font)
 
 	# Saubere Bühnen-Maskierung an allen 4 Rändern der 1024×768-Kulisse,
@@ -939,6 +944,61 @@ func _draw_story_sequence_overlay(stage_rect: Rect2, scale_f: float, fallback_fo
 				draw_string_outline(pd_font, tpos, wln, align_mode, text_w, pd_fsize, pd_out_sz, pd_out_col)
 			draw_string(pd_font, tpos, wln, align_mode, text_w, pd_fsize, pd_col)
 			py += b_line_h
+
+	# Bis zu 5 freie Szenen-/Ereignis-/Off-Stimmen-Textfelder (v2.1.3)
+	for ft in session.get_active_story_free_texts():
+		var ft_text := str(ft.get("text", "")).strip_edges()
+		if ft_text.is_empty():
+			continue
+		var ft_font := FontManager.load_font(str(ft.get("font_id", "")), session.bundle)
+		if ft_font == null:
+			ft_font = fallback_font
+		var ft_size := clampi(int(roundf(float(ft.get("font_size", 24)) * scale_f)), 10, 64)
+		var ft_col := Color.html(str(ft.get("text_color", "#FFF1A8")))
+		var ft_out_col := Color.html(str(ft.get("outline_color", "#000000")))
+		var ft_out_sz := clampi(int(roundf(float(ft.get("outline_size", 3)) * scale_f)), 0, 14)
+		var ft_show_bg := bool(ft.get("show_bg", true))
+		var ft_bg_col := Color.html(str(ft.get("bg_color", "#0A0F1A")))
+		ft_bg_col.a = clampf(float(ft.get("bg_alpha", 0.84)), 0.0, 1.0)
+		var ft_pos_arr: Array = ft.get("pos", [512.0, 220.0])
+		var ft_lx := float(ft_pos_arr[0]) if ft_pos_arr.size() >= 2 else 512.0
+		var ft_ly := float(ft_pos_arr[1]) if ft_pos_arr.size() >= 2 else 220.0
+		var ft_desired_w := clampf(float(ft.get("width", 380.0)), 120.0, 960.0) * scale_f
+		var ft_pad_x := 14.0 * scale_f
+		var ft_wrapped := _wrap_text_lines(ft_font, ft_text, ft_size, maxf(80.0, ft_desired_w - ft_pad_x * 2.0))
+		var ft_longest := 80.0 * scale_f
+		for fln in ft_wrapped:
+			ft_longest = maxf(ft_longest, ft_font.get_string_size(fln, HORIZONTAL_ALIGNMENT_LEFT, -1, ft_size).x)
+		var ft_box_w := clampf(ft_longest + ft_pad_x * 2.0, 110.0 * scale_f, minf(ft_desired_w, stage_rect.size.x - 16.0))
+		var ft_line_h := float(ft_size) + 6.0 * scale_f
+		var ft_box_h := clampf(14.0 * scale_f + float(ft_wrapped.size()) * ft_line_h + 10.0 * scale_f, 34.0 * scale_f, stage_rect.size.y - 16.0)
+		var ft_sx := stage_rect.position.x + ft_lx * scale_f
+		var ft_sy := stage_rect.position.y + ft_ly * scale_f
+		var ft_bx := clampf(ft_sx - ft_box_w * 0.5, stage_rect.position.x + 8.0, maxf(stage_rect.position.x + 8.0, stage_rect.end.x - ft_box_w - 8.0))
+		var ft_by := clampf(ft_sy - ft_box_h * 0.5, stage_rect.position.y + 8.0, maxf(stage_rect.position.y + 8.0, stage_rect.end.y - ft_box_h - 8.0))
+		var ft_box := Rect2(ft_bx, ft_by, ft_box_w, ft_box_h)
+		if ft_show_bg and ft_bg_col.a > 0.01:
+			var fsb := StyleBoxFlat.new()
+			fsb.bg_color = ft_bg_col
+			fsb.corner_radius_top_left = 8
+			fsb.corner_radius_top_right = 8
+			fsb.corner_radius_bottom_left = 8
+			fsb.corner_radius_bottom_right = 8
+			fsb.border_width_left = 1
+			fsb.border_width_top = 1
+			fsb.border_width_right = 1
+			fsb.border_width_bottom = 1
+			fsb.border_color = ft_col.darkened(0.25)
+			draw_style_box(fsb, ft_box)
+		var ft_ty := ft_box.position.y + float(ft_size) + 8.0 * scale_f
+		for fln in ft_wrapped:
+			if ft_ty > ft_box.end.y - 3.0:
+				break
+			var fpos := Vector2(ft_box.position.x + ft_pad_x, ft_ty)
+			if ft_out_sz > 0:
+				draw_string_outline(ft_font, fpos, fln, HORIZONTAL_ALIGNMENT_CENTER, ft_box.size.x - ft_pad_x * 2.0, ft_size, ft_out_sz, ft_out_col)
+			draw_string(ft_font, fpos, fln, HORIZONTAL_ALIGNMENT_CENTER, ft_box.size.x - ft_pad_x * 2.0, ft_size, ft_col)
+			ft_ty += ft_line_h
 
 	# Frei auf 1024×768 positionierter Text dieses Unterschritts
 	var text := str(step.get("text", "")).strip_edges()
